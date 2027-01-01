@@ -3,6 +3,9 @@
 const CLK = 60e6;
 const LONGEST = 65000; // clocks one delay may last, longer waits are cut in parts
 export const WINDOW = 60000; // and in parts of this where our chip counts bits
+// clocks our chip needs from a sample to a next level change, at each speed of its tape, and before a sample 1 will do
+// invented/margin.py measures these on our Verilog
+const AFTER = new Map([[8, 9], [4, 5], [2, 3], [1, 1]]);
 
 // a protocol our program cannot run, with a reason
 export class Limit extends Error {
@@ -44,6 +47,19 @@ export function chunks(n, most = 16) {
 const pack = (bits, lowFirst) => bits.reduce((v, b, i) => v + (b << (lowFirst ? i : bits.length - 1 - i)), 0);
 
 const times = (list, n) => Array.from({ length: n }, () => list).flat();
+const range = (from, to) => Array.from({ length: max(0, to - from) }, (_, i) => from + i);
+
+// where to cut n bits in up to three bursts, fewest first
+const cutsOf = (n) => {
+  const one = range(1, n);
+  return [[], ...one.map((i) => [i]), ...one.flatMap((i) => range(i + 1, n).map((k) => [i, k]))];
+};
+
+// highest speed for a sample between two level changes, and where it stands
+function between(soon, last) {
+  for (const [speed, after] of AFTER) if (soon + 1 <= last - after) return [speed, half(soon + 1 + last - after)];
+  return [0, half(soon + last)];
+}
 
 // a line code, b collects lines of a program
 class Line {
@@ -51,6 +67,8 @@ class Line {
     Object.assign(this, { b, s, hearOn: hear, talkOn: talk });
     this.t = CLK / s.rate;
     this.T = delay(this.t, "a bit");
+    this.p = this.T; // between two samples
+    this.q = max(2, round(this.t / 2)); // from an edge to a first one
     this.low = !s.rest;
     [this.rest, this.mark] = this.low ? ["d0", "d1"] : ["d1", "d0"];
     this.lsb = s.lowFirst ? "lsb" : "";
@@ -70,6 +88,20 @@ class Line {
     }
   }
 
+  // clocks by which any level of up to so many bits is further off than a receiver stands, if bits last so long on our chip
+  even(steps, most) {
+    const { t } = this;
+    let worst = -t;
+    for (let i = 0; i < steps.length; i++) {
+      let off = 0;
+      steps.slice(i, i + most).forEach((step, k) => {
+        off += step - t;
+        worst = max(worst, Math.abs(off) - 0.1 * t - this.s.error * (k + 1) * t);
+      });
+    }
+    return worst;
+  }
+
   // how far a sample moves in bits without a level change
   drift(bits, whole) {
     const off = bits * this.t * this.s.error + whole * Math.abs(this.T - this.t);
@@ -78,6 +110,19 @@ class Line {
         + `${fixed(off / this.t, 2)} bits in ${fixed(bits + 0.5)} bits without a level change`);
     }
     return 0.3 * this.t - off;
+  }
+
+  // picks p and q so that our tape may play fast, a level lasts up to most bits, and with more a next sample belongs to another level
+  aim(most, more) {
+    const { t, s: { error: e } } = this;
+    let best = null;
+    for (const p of [floor(t), floor(t) + 1]) {
+      const soon = max(...range(1, most + Number(more)).map((k) => ceil(k * t * (1 + e) + 0.2 * t) - k * p));
+      const last = min(...range(0, most).map((k) => floor((k + 1) * t * (1 - e) - 0.2 * t) - k * p));
+      const [pace, q] = between(soon, last), room = last - soon;
+      if (!best || pace > best.pace || (pace === best.pace && room > best.room)) best = { pace, room, p, q };
+    }
+    Object.assign(this, { pace: best.pace, p: best.p, q: best.q });
   }
 
   // bits a frame may stay at rest, within and at its end, 0 if nobody knows
@@ -119,7 +164,8 @@ class Line {
 
   // clocks of a line our chip may play per clock while it catches up
   speed() {
-    const room = this.room();
+    if (this.pace) return this.pace;
+    const room = this.pace === null ? this.room() : 0;
     for (const s of [8, 4, 2, 1]) if (s + 1 <= room) return s;
     return stop(`too fast, a sample stands ${fixed(max(room, 0), 1)} clocks from a level change and our program needs 2`);
   }
@@ -207,6 +253,21 @@ class Line {
     this.heard(n);
   }
 
+  // whether bits come in one by one, since one delay is too short
+  slow() {
+    return false;
+  }
+
+  // n bits have to come in as held has these, a first other one goes on at h
+  same(n) {
+    const { each } = this;
+    this.each = each.replace("get", "get ismatch");
+    this.heard = () => {};
+    this.hear(n);
+    this.each = each;
+    delete this.heard;
+  }
+
   // bits of a lead, first one first
   expect(bits) {
     for (let at = 0; at < bits.length; at += 16) {
@@ -241,6 +302,7 @@ class Line {
     b.wire({ out: this.talkOn });
     b.mode(...this.tx());
     b.path.push({ kind: "leave" });
+    if (b.tight && this.flows) b.set("q", half(this.T)); // half a bit is too short for both delays
     b.pause(clocks - this.leadIn(), drive ? this.rest : "");
     this.delays();
     if (this.leadIn() > this.ahead) b.drive("do 1 { p: }", this.ahead);
@@ -261,6 +323,20 @@ class Line {
     this.b.drive(`do ${n} { ${this.out} }`, this.ahead, { clocks: n * this.t });
   }
 
+  // bits go out in bursts of so many, each with a delay of its own
+  sayParts(load, parts) {
+    const { b } = this, n = parts.reduce((sum, [k]) => sum + k, 0);
+    if (parts.length > 1) load("y");
+    let done = 0;
+    for (const [k, reg, clocks] of parts) {
+      const shift = this.s.lowFirst ? done : n - done - k;
+      if (parts.length === 1) load("io");
+      else b.op(shift ? `shr io, y, ${shift}` : "mov io, y");
+      b.drive(`do ${k} { ${this.out.replaceAll("p:", `${reg}:`)} }`, clocks, { clocks: k * this.t });
+      done += k;
+    }
+  }
+
   sayLead() {
     const bits = this.s.lead;
     for (let at = 0; at < bits.length; at += 16) {
@@ -273,8 +349,16 @@ class Line {
   sayBody() {}
 
   // back to rest, returns clocks from end of a last bit to last event, below 0 if that comes first
-  end(release) {
+  // an answer may come soon, so with mark our tape starts before this wire is free, and counts from there
+  end(release, mark = false) {
     this.delays();
+    if (release && mark) {
+      this.b.drive(`do 1 { p: ${this.rest} }`, this.ahead);
+      this.b.op("mark uio0");
+      this.b.line("do 1 { q: dz }");
+      this.marked = true;
+      return 0;
+    }
     if (release) {
       this.b.drive(`do 1 { p: ${this.rest} ; q: dz }`, this.ahead);
       return max(2, half(this.T));
@@ -292,6 +376,13 @@ Object.assign(Line.prototype, {
   want: false, // inv_in while bits come in
   turned: false, // io holds inverted bits, both ways
   ends: false, // a pause ends a broken frame
+  flows: false, // words may go out as one stream
+  off: {},
+  held: "io", // where bits wait which have to come in
+  marked: false, // our tape starts at an end of a frame, before a wire is free
+  mixedIn: false, // bits alternate between two delays
+  mixedOut: false,
+  pace: null, // highest speed of our tape, if a program counts each clock, or 0 if no sample fits
 });
 
 // level of a line is a bit, or whether it flips is
@@ -301,10 +392,56 @@ class Plain extends Line {
     this.turned = this.flips && this.s.kind === "1";
     this.want = this.flips && this.low;
     this.ahead = this.T;
-    this.tail = this.t / 2;
     this.density = 1 / this.t;
+    this.tail = this.t / 2;
+    this.off = { in: 0, out: 0 }; // clocks bits of a frame have taken too many so far
     const run = this.longest();
-    this.whole(run * this.T, run * this.t, this.t);
+    if (!this.b.tight) {
+      this.whole(run * this.T, run * this.t, this.t);
+      return;
+    }
+    this.aim(run, true);
+    this.mixedIn = !this.pace;
+    this.mixedOut = this.even(times([this.T], run), run) > 0;
+    this.band = { in: 0, out: 0.0475 * this.t }; // a level stands twice as much, and a receiver a tenth of a bit
+    if (!this.mixedIn) return;
+    for (this.pace of [2, 1]) {
+      const after = AFTER.get(this.pace), { t, s: { error: e } } = this;
+      this.q = round((t * (1 - e) - after + 1) / 2);
+      this.band.in = (t * (0.6 - (2 * run - 1) * e) - after - 3) / 4;
+      if (this.band.in > 0.75) break;
+    }
+  }
+
+  // n bits as bursts of one delay each, all of which end within a band around where these should, and a last one next to it
+  mix(n, way) {
+    const { t } = this, low = floor(t), parts = [];
+    let long = min(n, max(0, round(n * (t - low) - this.off[way]))); // so many bits take one clock more
+    for (let left = n; left > 0; left--) {
+      let clocks = parts.length ? parts.at(-1)[1] : 0;
+      if (Math.abs(this.off[way] + clocks - t) > this.band[way]) clocks = low + Number(this.off[way] < 0);
+      if (long === 0 || long === left) clocks = low + Number(long > 0);
+      if (!parts.length || parts.at(-1)[1] !== clocks) parts.push([0, clocks]);
+      parts.at(-1)[0] += 1;
+      long -= Number(clocks > low);
+      this.off[way] += clocks - t;
+    }
+    this.b.path.push({ kind: "bits", way, steps: parts.flatMap(([k, clocks]) => times([clocks], k)) });
+    return parts;
+  }
+
+  // each level of a frame with these delays is right, and no sample comes close to a level change
+  check(heard, said) {
+    const { t, s: { error: e } } = this, run = this.longest(), after = AFTER.get(this.pace);
+    if (this.mixedOut && this.even(said.slice(1), run) > 0) stop("too fast, a level lasts too many clocks or too few with any delays");
+    for (let i = 0; i < (this.mixedIn ? heard.length + 1 : 0); i++) {
+      let at = this.q;
+      [0, ...heard.slice(i, i + run)].forEach((step, k) => {
+        at += step;
+        const late = k < run && at + after > floor((k + 1) * t * (1 - e) - 0.2 * t);
+        if (late || (k && at - 1 < ceil(k * t * (1 + e) + 0.2 * t))) stop("too fast, a sample stands too close to a level change with any delays");
+      });
+    }
   }
 
   nrz() {
@@ -351,8 +488,60 @@ class Plain extends Line {
   }
 
   ready() {
-    this.b.set("p", this.T);
-    this.b.set("q", max(2, round(this.t / 2)));
+    this.b.set("p", this.p);
+    this.b.set("q", this.q);
+  }
+
+  hear(n) {
+    if (!this.mixedIn) {
+      super.hear(n);
+      return;
+    }
+    const { b, s: { lowFirst } } = this;
+    let done = 0;
+    b.set("q", this.q);
+    for (const [k, clocks] of this.mix(n, "in")) {
+      if (done && !lowFirst) b.op(`shl io, y, ${k}`); // bits so far stand above new ones
+      b.set("p", clocks);
+      b.hear(`do ${k} { ${this.each} }`, k * this.t);
+      if (done && lowFirst) {
+        b.op(`shl p, io, ${done}`, "or y, p");
+        b.lose("p");
+      } else b.op("mov y, io");
+      done += k;
+    }
+    if (this.turned) b.op(`xor y, ${(1 << n) - 1}`);
+  }
+
+  say(n, load) {
+    if (this.mixedOut) this.sayParts(load, this.mix(n, "out").map(([k, clocks]) => [k, clocks > this.t ? "q" : "p", clocks]));
+    else super.say(n, load);
+  }
+
+  delays() {
+    if (!this.mixedOut) {
+      super.delays();
+      return;
+    }
+    this.b.set("p", floor(this.t));
+    this.b.set("q", floor(this.t) + 1);
+  }
+
+  end(release, mark = false) {
+    if (!this.mixedOut) return super.end(release, mark);
+    const { b } = this, [[, clocks]] = this.mix(1, "out"), [reg, other] = clocks < this.t ? "pq" : "qp";
+    if (release) b.set(other, half(this.T));
+    if (release && !mark) {
+      b.drive(`do 1 { ${reg}: ${this.rest} ; ${other}: dz }`, clocks);
+      return half(this.T);
+    }
+    b.drive(`do 1 { ${reg}: ${this.rest} }`, clocks);
+    if (release) {
+      b.op("mark uio0");
+      b.line(`do 1 { ${other}: dz }`);
+      this.marked = true;
+    }
+    return 0;
   }
 
   lead() {
@@ -385,6 +574,11 @@ class Halves extends Line {
     this.density = 2 / this.t;
     this.whole(this.T, this.t, this.t / 2);
     this.whole(this.ahead, this.t / 2, this.t / 2);
+    this.p = round(this.t * 0.75);
+    this.q = round(this.t / 2);
+    if (!this.b.tight) return;
+    const { t, s: { error: e } } = this; // a sample stands between two edges half a bit apart
+    [this.pace, this.p] = between(ceil(t / 2 * (1 + e) + 0.1 * t), floor(t * (1 - e) - 0.1 * t));
   }
 
   room() {
@@ -392,8 +586,8 @@ class Halves extends Line {
   }
 
   ready() {
-    this.b.set("p", round(this.t * 0.75));
-    this.b.set("q", round(this.t / 2));
+    this.b.set("p", this.p);
+    this.b.set("q", this.q);
   }
 
   delays() {
@@ -401,7 +595,7 @@ class Halves extends Line {
     this.b.set("q", half(this.T));
   }
 }
-Object.assign(Halves.prototype, { level: 0.5, ends: true });
+Object.assign(Halves.prototype, { level: 0.5, ends: true, flows: true });
 
 class Manchester extends Halves {
   setup() {
@@ -464,12 +658,36 @@ class Uart extends Line {
     this.ahead = this.T;
     this.want = this.low;
     const n = s.char + (s.parity !== null) + 1; // samples after a first one, in whole clocks
-    this.tail = (n + s.stop) * t - max(2, round(t / 2)) - n * this.T;
+    if (this.b.tight) this.aim(n + 1, false);
+    this.tail = (n + s.stop) * t - this.q - n * this.p;
     this.density = 1 / t;
     this.out = this.low ? "p: putn" : "p: put";
     this.pause = (s.stop + 1) * t;
     const run = this.still()[1];
-    this.whole(run * this.T, run * t, t);
+    if (this.b.tight) this.ways();
+    else this.whole(run * this.T, run * t, t);
+  }
+
+  // delays for a start bit, for parts of a character and for stop bits, so that no level is too long or too short
+  ways() {
+    const { stop: stops } = this.s, n = this.still()[1] - stops, low = floor(this.t);
+    let best = null;
+    for (const cuts of cutsOf(n)) { // as few bursts as will do
+      const ends = [0, ...cuts, n], sizes = ends.slice(1).map((end, i) => end - ends[i]);
+      for (const p of [low, low + 1]) {
+        for (const start of "pq") {
+          for (const rest of "pq") {
+            const at = { p, q: 2 * low + 1 - p }, steps = sizes.flatMap((k, i) => times([at["pq"[i % 2]]], k));
+            const off = this.even([...steps, ...times([at[rest]], stops), at[start]], n + 1 + stops);
+            if (!best || off < best.off) best = { off, at, sizes, start, rest };
+          }
+        }
+      }
+      if (best.off <= 0) break;
+    }
+    if (best.off > 0) stop(`too fast, a level of a character is ${fixed(best.off, 2)} clocks off with any delays`);
+    Object.assign(this, { at: best.at, start: best.start, stops: best.rest });
+    this.partsOf = best.sizes.map((k, i) => [k, "pq"[i % 2], best.at["pq"[i % 2]]]);
   }
 
   still() {
@@ -498,31 +716,50 @@ class Uart extends Line {
 
   hear(n) {
     const { b, t } = this;
-    b.set("p", this.T);
+    b.set("p", this.p);
     this.edge("fall", this.window, "", this.soon);
     this.soon = (this.s.stop - 0.5) * t;
-    b.set("q", max(2, round(t / 2)));
+    b.set("q", this.q);
     b.hear("do 1 { q: is0 }", t / 2);
-    b.hear(`do ${n} { p: get }`, n * t);
+    if (this.each.includes("ismatch")) b.op("mov io, x");
+    b.hear(`do ${n} { ${this.each} }`, n * t);
     b.hear("do 1 { p: is1 }", t);
     this.heard(n);
   }
 
   say(n, load) {
     const { b } = this;
+    if (b.tight) {
+      b.drive(`do 1 { ${this.start}: ${this.mark} }`, this.at[this.start]);
+      this.sayParts(load, this.partsOf);
+      b.drive(`do ${this.s.stop} { ${this.stops}: ${this.rest} }`, this.at[this.stops]);
+      return;
+    }
     b.drive(`do 1 { p: ${this.mark} }`, this.T);
     load("io");
     b.drive(`do ${n} { ${this.out} }`, this.T, { clocks: n * this.t });
     b.drive(`do ${this.s.stop} { p: ${this.rest} }`, this.T);
   }
 
+  delays() {
+    if (!this.b.tight) super.delays();
+    else for (const reg in this.at) this.b.set(reg, this.at[reg]);
+  }
+
   end(release) {
-    if (!release) return -this.T;
-    this.b.drive("do 1 { p: dz }", this.T);
+    const last = this.b.tight ? this.at[this.start] : this.T;
+    if (!release) return -last;
+    this.b.drive(`do 1 { ${this.start}: dz }`, last);
     return 0;
   }
 }
-Object.assign(Uart.prototype, { first: null, ends: true });
+Object.assign(Uart.prototype, {
+  first: null,
+  ends: true,
+  each: "p: get",
+  start: "p", // delay before a start bit
+  held: "x", // each burst takes a word out of io, also one for a start bit
+});
 
 // a mark and a space for each bit, one of which tells it
 class Pulse extends Line {
@@ -595,10 +832,14 @@ class Pulse extends Line {
     this.window = this.pause;
   }
 
+  slow() {
+    return max(this.sample, this.window || 0) > LONGEST;
+  }
+
   hear(n) {
     const { soon } = this;
     this.soon = this.span - this.sample; // a short bit may stand before a next one
-    if (max(this.sample, this.window || 0) > LONGEST) {
+    if (this.slow()) {
       this.slowly(n, this.edgeOn, this.window, this.sample, min(soon, this.soon));
       this.keep(n);
       return;
@@ -731,14 +972,20 @@ class Pulse extends Line {
     b.line(`do 1 { q: ${this.rest} }`);
   }
 
-  end(release) {
+  end(release, mark = false) {
     const { b, s } = this;
     if (s.stop) {
       b.wait(1, this.space);
       this.markOut(round(s.stop * this.t));
       b.lose("q");
       if (!release) return 0;
+      if (mark) b.op("mark uio0");
       b.set("p", max(11, half(this.T)));
+      if (mark) {
+        b.line("do 1 { p: dz }");
+        this.marked = true;
+        return 0;
+      }
       b.drive("do 1 { p: dz }", b.have.p);
       return b.have.p;
     }
@@ -759,6 +1006,7 @@ class Clocked extends Line {
     this.whole(this.T - half(this.T), this.t / 2, this.t / 2);
     this.density = 3 / this.t;
     this.tail = 0;
+    this.hold = max(2, round(0.92 * this.T) - 3); // a last bit lasts so long, and 3 clocks go by on both ways
     this.watch = this.b.wired("tape", "clock");
   }
 
@@ -781,9 +1029,13 @@ class Clocked extends Line {
     if (!this.s.select) this.b.mode(...this.rx(["limit"]));
   }
 
+  slow() {
+    return !this.s.select && 1.5 * this.t > LONGEST;
+  }
+
   hear(n) {
     const pause = this.s.select ? 0 : 1.5 * this.t;
-    if (pause > LONGEST) {
+    if (this.slow()) {
       this.slowly(n, this.take, pause, 0, this.t);
       return;
     }
