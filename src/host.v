@@ -174,4 +174,8 @@ module host (
     end
   end
 
+`ifdef FORMAL
+`include "host_props.svh"
+`endif
+
 endmodule

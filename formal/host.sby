@@ -1,0 +1,22 @@
+[tasks]
+prove always
+faster always
+cover
+
+[options]
+always: mode prove
+always: depth 16
+cover: mode cover
+cover: depth 170
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+~prove: read -define GAP=3
+read -formal -sv host.v
+prep -top host
+
+[files]
+host_props.svh
+../src/host.v
