@@ -21,6 +21,8 @@ CORNERS = {"slow": ("slow_1p08V_125C",) * 2, "typ": ("typ_1p20V_25C",) * 2, "fas
 FULL = {"slow": "nom_slow_1p08V_125C", "typ": "nom_typ_1p20V_25C", "fast": "nom_fast_1p32V_m40C"}
 VOLTS = {"slow": 1.08, "typ": 1.2, "fast": 1.32}
 KINDS = "RM_IHPSG13_1P_512x32_c2_bm_bist", "RM_IHPSG13_1P_512x16_c2_bm_bist"
+# our host port and our programs each have flops of their own for sck and mosi, and rst_n clears two flops
+FIRSTS = {"ui_in[6]": 2, "ui_in[7]": 2, "rst_n": 2}
 # wire capacitance and resistance as a part of what was extracted, and 3 times as a fault on purpose
 WIRES = {"as_is": (1, 1), "c80": (.8, 1), "c90": (.9, 1), "c110": (1.1, 1), "c120": (1.2, 1), "c130": (1.3, 1),
          "r110": (1, 1.1), "r120": (1, 1.2), "r130": (1, 1.3), "both130": (1.3, 1.3), "c300": (3, 1)}
@@ -164,14 +166,15 @@ def inputs():
                 print(log[-4000:])
                 raise SystemExit(f"inputs at {corner} ended early")
             for port, first, count, second, slack in re.findall(rf"^IN {corner} (\S+) (\S+) (\d+) (\S*) (\S+)$", log, re.M):
-                rows.setdefault(port, {}).setdefault(first, {})[corner] = int(count), second, slack
+                if not first.startswith("ANTENNA"):     # a diode against charge while our chip is made
+                    rows.setdefault(port, {}).setdefault(first, {})[corner] = int(count), second, slack
             most = max([most] + [int(n) for n in re.findall(rf"^FAR {corner} \S+ (\d+)$", log, re.M)])
     print("| input | first flop | flops behind it | time to settle ns slow | typical | fast |\n|---|---|---|---|---|---|")
     for port, firsts in sorted(rows.items()):
         for first, at in firsts.items():
             print(f"| {port} | {first} | {at['slow'][0]} | {' | '.join(at[c][2] for c in CORNERS)} |")
-            bad += at["slow"][0] != 1
-        bad += len(firsts) != 1
+            bad += at["slow"][0] != 1 and port != "rst_n"
+        bad += len(firsts) != FIRSTS.get(port, 1)
     print("most flops behind a second flop", most, "so this check can count" if most > 1 else "so this check proves nothing")
     return bad + (most < 2)
 
