@@ -545,8 +545,8 @@ fell:   guard off               # goes on at z once a frame begins
 
 sync:   jal z, mine             # in midst of traffic
         mov h, hush             # a rest tells where a next byte begins
-hush:   dec z, pause            # z is an address here, so this gives up after some hundred tries
-        mov h, text
+hush:   add y, 1                # y is 1 here, and without a rest in 255 tries
+        bclr y, 8, pause        # 8 good bytes in a row tell this as well
 byte:   do 1 { fall: }
 start:  do 1 { q: is0 ; p: is0 }
         do 16 { p: get }
