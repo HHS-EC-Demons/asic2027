@@ -81,14 +81,15 @@ def gap(sent, named, words):
     told = [w for _, w in words]
     if len(told) < SAME:
         return "", ""
-    flat = [b for _, b in sent]
-    i = next((i for i in range(sum(t < words[-1][0] for t, _ in sent), SAME - 1, -1) if flat[i - SAME:i] == told[-SAME:]), 0)
-    if not i:
-        return "", ""
-    n = SAME
-    while n < min(len(told), i) and flat[i - n - 1] == told[-n - 1]:
-        n += 1
-    return max(0, i - n - sum(t <= named for t, _ in sent)), len(told) - n
+    flat, best = [b for _, b in sent], (0, 0)
+    for i in range(SAME, sum(t < words[-1][0] for t, _ in sent) + 1):
+        if flat[i - SAME:i] == told[-SAME:]:        # text may repeat, so a longest match counts
+            n = SAME
+            while n < min(len(told), i) and flat[i - n - 1] == told[-n - 1]:
+                n += 1
+            best = max(best, (n, i))
+    n, i = best
+    return (max(0, i - n - sum(t <= named for t, _ in sent)), len(told) - n) if n else ("", "")
 
 
 class Steady(random.Random):
