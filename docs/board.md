@@ -536,6 +536,10 @@ An Acorn has no wires for SPI, JTAG and four Ethernet signals, but an Arty at ps
 
 For this image our scripts also look for overlays of Linux in a folder beside its kernel, where it keeps its only copy, and for other visitors on an Arty's serial port.
 
+### This run stopped before a load
+
+On January 1, 2027 at 02:54 UTC our file began on board `pi3`, and its first look found nobody else. Four seconds later, just before loading our bitstream, a second look found a program in another visitor's login, so our file stopped as its rules want ([log](bench/bench_arty_20270101_025406.log)). None of our checks ran and this board never held our chip. So our chip has not run on an Arty yet, and this run is not evidence for or against any check.
+
 ## Runs on hardware
 
 Run 1 used one Acorn CLE-215+ beside a Raspberry Pi 5 at fpgas.online, runs 2 and 3 used another one, runs 4 and 6 a third one and runs 5 and 7 a fourth one. All had a same bitstream of [run 52345069648](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52345069648) and rules fixed before.
