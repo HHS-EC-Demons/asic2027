@@ -133,9 +133,10 @@ class Maker:
             first()
             self.op(f"dec z, word{self.labels + 1}", f"jmp {done}")
         lines, labels, keep, outer, soon = len(self.lines), self.labels, dict(self.have), self.path, self.code.soon
+        off = dict(self.code.off)
         while True:
             del self.lines[lines:]
-            self.labels, self.have, self.path, self.code.soon = labels, dict(keep), [], soon
+            self.labels, self.have, self.path, self.code.soon, self.code.off = labels, dict(keep), [], soon, dict(off)
             top = self.name("word")
             self.lines.append(f"{top}:")
             body()
@@ -384,7 +385,7 @@ class Maker:
             elif not f.name:                # all that can be done before a check comes is done by then
                 self.total(run)
                 self.count_ahead()
-                if self.tight and not self.code.uneven and not self.code.slow() and (self.s.select or self.code.still()[0]):
+                if self.tight and not self.code.mixed_in and not self.code.uneven and not self.code.slow() and (self.s.select or self.code.still()[0]):
                     self.match(f)       # what goes on after a wrong bit should not look like a rest
                 else:
                     self.word(f)
@@ -1083,6 +1084,21 @@ def making(m, count):
     return made, clocks
 
 
+def delays(m, count):
+    """delays of each bit of a frame, heard and said"""
+    ways = {"in": [], "out": []}
+
+    def walk(steps):
+        for step in steps:
+            if step[0] == "bits":
+                ways[step[1]] += step[2]
+            elif step[0] == "loop":
+                for _ in range(m.s.words(step[1], count) - step[3]):
+                    walk(step[2])
+    walk(m.path)
+    return ways["in"], ways["out"]
+
+
 def timing(m, counts):
     """walks steps of frames with these counts in a row, raises Limit where our program comes late"""
     s, dense = m.s, m.code.density
@@ -1182,6 +1198,8 @@ def write(text, role, tries=TRIES):
                 continue
             most = max(s.counts())
             for count in s.counts():
+                if m.code.mixed_in or m.code.mixed_out:
+                    m.code.check(*delays(m, count))
                 timing(m, [count] * 4)
                 if count < most:            # a short frame leaves less time to catch up after long ones
                     timing(m, [most] * 3 + [count])
