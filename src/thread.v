@@ -74,7 +74,7 @@ module thread #(
 
     // state for pipeline and host
     output wire        elig,
-    output reg  [ 8:0] pc,
+    output wire [ 8:0] pc,
     output wire        run_o,
     output wire        rf_o,
     output wire        hold,     // busy between ports, so tape must stop
@@ -565,16 +565,16 @@ module thread #(
   end
 
   // a slot without a thread rests, and its clock with it, only a count from its last event goes on to its end
-  wire awake = alive | fill | sent | load | wb_en | wb_yen;
+  wire awake = alive | run | fill | sent | load | wb_en | wb_yen;
   gated #(
-      .W(54),
-      .FIRST({1'b0, 1'b0, ID, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 4'd0, 5'd0, W_NONE, 3'd0, 1'b0, 7'd0, H_EMPTY, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 3'd0, 1'b0, 1'b0, 1'b0, 1'b0})
+      .W(63),
+      .FIRST({1'b0, 1'b0, ID, 9'd0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 4'd0, 5'd0, W_NONE, 3'd0, 1'b0, 7'd0, H_EMPTY, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 3'd0, 1'b0, 1'b0, 1'b0, 1'b0})
   ) u_small (
       .clk  (clk),
       .rst_n(rst_n),
       .en   (awake),
-      .d    ({alive_d, fill_d, root_d, late_d, run_d, str_d, ph_d, first_d, sk_d, rf_d, n_d, rem_d, w_d, wch_d, woke_d, guard_d, hs_d, ls_d, lb_d, dv_d, doe_d, cv_d, coe_d, dd_d, cd_d, wv_d, rc_d, ckd_d, ind_d, seen_d, swap_d}),
-      .q    ({alive, fill, root, late, run, str, ph, first, sk, rf, n, rem, w, wch, woke, guard, hs, ls, lb, dv, doe, cv, coe, dd, cd, wv, rc, ckd, ind, seen, swap})
+      .d    ({alive_d, fill_d, root_d, pc_d, late_d, run_d, str_d, ph_d, first_d, sk_d, rf_d, n_d, rem_d, w_d, wch_d, woke_d, guard_d, hs_d, ls_d, lb_d, dv_d, doe_d, cv_d, coe_d, dd_d, cd_d, wv_d, rc_d, ckd_d, ind_d, seen_d, swap_d}),
+      .q    ({alive, fill, root, pc, late, run, str, ph, first, sk, rf, n, rem, w, wch, woke, guard, hs, ls, lb, dv, doe, cv, coe, dd, cd, wv, rc, ckd, ind, seen, swap})
   );
   gated #(
       .W(17),
@@ -589,7 +589,6 @@ module thread #(
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      pc <= 9'd0;
       ea <= 12'd0;
       eb <= 12'd0;
       dr <= 16'd0;
@@ -603,7 +602,6 @@ module thread #(
       h <= 9'd0;
       mode <= 14'd0;
     end else begin
-      pc <= pc_d;
       ea <= ea_d;
       eb <= eb_d;
       dr <= dr_d;
