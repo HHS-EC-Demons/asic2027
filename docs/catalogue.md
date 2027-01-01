@@ -5,7 +5,7 @@
 | Count | |
 |---|---|
 | decoders which read pins of our chip | 123 of 123 |
-| cases which agree | 136 of 136, [run 52618907139](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52618907139) |
+| cases which agree | 136 of 136, [run 53122967011](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53122967011) |
 | words we compare | 4,859 |
 | programs written for this list | 9 |
 | left out, since these are no protocols | `counter`, `guess_bitrate`, `i2cdemux`, `i2cfilter`, `jitter`, `numbers_and_state`, `signature`, `timing` |
