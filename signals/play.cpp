@@ -19,7 +19,10 @@
 
 namespace {
 
-constexpr int HALF = 4;             // sck is an eighth of clk
+#ifndef HOST
+#define HOST 4
+#endif
+constexpr int HALF = HOST;          // clocks from one edge of sck to a next, 2 at most rate
 constexpr int SCK = 0x80, MOSI = 0x40, CS = 0x20;
 
 struct Change {

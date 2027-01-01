@@ -1,5 +1,6 @@
 #!/bin/sh
-# compiles our Verilog and play.cpp into signals/obj/play, needs docker, g++ and python3-numpy
+# compiles our Verilog and play.cpp into signals/obj/play, needs docker, g++ and python3-numpy,
+# and HOST=2 makes a host which sends sck at a fourth of clk and not at an eighth
 set -e
 cd "$(dirname "$0")/.."
 IMAGE=verilator/verilator:v5.054
@@ -16,7 +17,7 @@ docker run --rm -u "$(id -u)" -v "$PWD:/work" --entrypoint cp $IMAGE \
   -r /usr/local/share/verilator/include /work/$OBJ/include
 
 I=$OBJ/include
-FLAGS="-O3 -march=x86-64-v3 -std=c++17 -include cstdint -I$OBJ -I$I -I$I/vltstd"
+FLAGS="-O3 -march=x86-64-v3 -std=c++17 -include cstdint -I$OBJ -I$I -I$I/vltstd ${HOST:+-DHOST=$HOST}"
 
 compile() {
   ls signals/play.cpp $OBJ/*.cpp $I/verilated.cpp $I/verilated_threads.cpp |
