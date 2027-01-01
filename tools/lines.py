@@ -40,9 +40,11 @@ class Line:
     want = 0                # inv_in while bits come in
     turned = False          # io holds inverted bits, both ways
     ends = False            # a pause ends a broken frame
-    held = "io"             # where bits wait which have to come in
     flows = False           # words may go out as one stream
+    off = {}
+    held = "io"             # where bits wait which have to come in
     marked = False          # our tape starts at an end of a frame, before a wire is free
+    mixed_in = mixed_out = False    # bits alternate between two delays
     free = None             # whole clocks between a sample and a level change, if `aim` has counted these
 
     def __init__(self, b, s, hear, talk):
@@ -332,11 +334,52 @@ class Plain(Line):
         self.want = self.flips and self.low
         self.ahead = self.T
         self.density = 1 / self.t
-        run = self.longest()
-        if self.b.tight:
-            self.aim(run, True)
         self.tail = self.t / 2
-        self.whole(run * self.T, run * self.t, self.t)
+        self.off = {"in": 0, "out": 0}      # clocks bits of a frame have taken too many so far
+        run = self.longest()
+        if not self.b.tight:
+            self.whole(run * self.T, run * self.t, self.t)
+            return
+        self.aim(run, True)
+        self.mixed_in, self.mixed_out = not self.free, self.even([self.T] * run, run) > 0
+        self.band = {"in": 0, "out": 0.0475 * self.t}       # a level stands twice as much, and a receiver a tenth of a bit
+        if self.mixed_in:
+            self.q = round(self.t / 2)
+            for self.free in (2, 1):
+                self.band["in"] = (self.t * (0.3 - run * self.s.error) - 1.5 - self.free) / 2
+                if self.band["in"] > 0.75:
+                    break
+
+    def mix(self, n, way):
+        """n bits as bursts of one delay each, all of which end within a band around where these should, and a last one next to it"""
+        t, low, parts = self.t, floor(self.t), []
+        long = min(n, max(0, round(n * (t - low) - self.off[way])))     # so many bits take one clock more
+        for left in range(n, 0, -1):
+            clocks = parts[-1][1] if parts else 0
+            if abs(self.off[way] + clocks - t) > self.band[way]:
+                clocks = low + (self.off[way] < 0)
+            if long in (0, left):
+                clocks = low + (long > 0)
+            if not parts or parts[-1][1] != clocks:
+                parts.append([0, clocks])
+            parts[-1][0] += 1
+            long -= clocks > low
+            self.off[way] += clocks - t
+        self.b.path.append(("bits", way, [clocks for k, clocks in parts for _ in range(k)]))
+        return parts
+
+    def check(self, heard, said):
+        """each level of a frame with these delays is right, and no sample comes close to a level change"""
+        t, e, run = self.t, self.s.error, self.longest()
+        if self.mixed_out and self.even(said[1:], run) > 0:
+            raise Limit("too fast, a level lasts too many clocks or too few with any delays")
+        for i in range(len(heard) + 1 if self.mixed_in else 0):
+            at = self.q
+            for k, step in enumerate([0] + heard[i:i + run]):
+                at += step
+                late = k < run and at + self.free > floor((k + 1) * t * (1 - e) - 0.2 * t)
+                if late or k and at - self.free < ceil(k * t * (1 + e) + 0.2 * t):
+                    raise Limit("too fast, a sample stands too close to a level change with any delays")
 
     def nrz(self):
         return ("nrzi",) if self.flips else ()
@@ -375,6 +418,56 @@ class Plain(Line):
     def ready(self):
         self.b.set("p", self.p)
         self.b.set("q", self.q)
+
+    def hear(self, n):
+        if not self.mixed_in:
+            super().hear(n)
+            return
+        b, done = self.b, 0
+        b.set("q", self.q)
+        for k, clocks in self.mix(n, "in"):
+            if done and not self.s.low_first:       # bits so far stand above new ones
+                b.op(f"shl io, y, {k}")
+            b.set("p", clocks)
+            b.hear(f"do {k} {{ {self.each} }}", k * self.t)
+            if done and self.s.low_first:
+                b.op(f"shl p, io, {done}", "or y, p")
+                b.lose("p")
+            else:
+                b.op("mov y, io")
+            done += k
+        if self.turned:
+            b.op(f"xor y, {(1 << n) - 1}")
+
+    def say(self, n, load):
+        if self.mixed_out:
+            self.say_parts(load, [(k, "pq"[clocks > self.t], clocks) for k, clocks in self.mix(n, "out")])
+        else:
+            super().say(n, load)
+
+    def delays(self):
+        if self.mixed_out:
+            self.b.set("p", floor(self.t))
+            self.b.set("q", floor(self.t) + 1)
+        else:
+            super().delays()
+
+    def end(self, release, mark=False):
+        if not self.mixed_out:
+            return super().end(release, mark)
+        (_, clocks), = self.mix(1, "out")
+        reg, other = "pq" if clocks < self.t else "qp"
+        if release:
+            self.b.set(other, self.T // 2)
+        if release and not mark:
+            self.b.drive(f"do 1 {{ {reg}: {self.rest} ; {other}: dz }}", clocks)
+            return self.T // 2
+        self.b.drive(f"do 1 {{ {reg}: {self.rest} }}", clocks)
+        if release:
+            self.b.op("mark uio0")
+            self.b.line(f"do 1 {{ {other}: dz }}")
+            self.marked = True
+        return 0
 
     def lead(self, window):
         b = self.b
