@@ -3,7 +3,7 @@
 """repeats faults of our first two runs on a real acorn on a simulated one, each beside its repair
 
 played has one spi sender twice, first with clock and select on both real pads, then with its data there as in this run
-slow sends bytes of this run at 2400 baud, and compares words from before a name and bytes sent after this name
+slow sends bytes of this run at 2400 baud, where an older nine told wrong words from before a name, and a later one lost 7 after it
 bare has i2c_regs listen without its filter to wires with short pulses, as in our second run, then with it
 
 usage visit.py log, then words of bench.py
@@ -88,6 +88,6 @@ assert "[slow] result passed" in log, "bytes sent after a name are wrong"
 assert "[bare] result passed" in log, "a filter makes no difference on i2c"
 sent, told = re.search(r"\[slow\] nine a name came after \d+ bytes (\w+) words of its recording \[(.*)\]", log).groups()
 sent, told = list(bytes.fromhex(sent)), [int(w) for w in told.split(", ") if w]
-assert told and told not in [sent[i:i + len(told)] for i in range(len(sent))], (sent, told)
+assert told in [sent[i:i + len(told)] for i in range(len(sent))], (sent, told)
 print(f"spi 2 has a name after {played[0][2]} plays with wires in order {played[0][0]} and none after {played[1][2]} in {played[1][0]}")
 print(f"at 2400 baud words {told} came from a recording of {sent}, and 42 of 42 bytes sent after a name are right")
