@@ -218,7 +218,7 @@ Register numbers 0 to 15 are x, y, z, p, q, io, t, h, pins, mode, guard, id, sta
 
 ## Host port
 
-Host is an SPI controller in mode 0, high bit first, at most a fourth of clk. `uo7` changes 2 to 3 clocks after sck rises, so each bit has most of a period to get through pads before a next rise. At 60 MHz random words came back right up to 20 MHz, up to 16 MHz with 10 ns lost in pads and up to 13.5 MHz with 20 ns, in [run 53155745377](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53155745377). `ui7` is sck, `ui6` is data in, `ui5` is select, `uo7` is data out and `uo6` is irq. A frame is a command byte, an address for some commands, then any number of 16 bit words.
+Host is an SPI controller in mode 0, high bit first, at most a fourth of clk. `uo7` changes 2 to 3 clocks after sck rises, so each bit has most of a period to get through pads before a next rise. At 60 MHz random words came back right up to 20 MHz, up to 16 MHz with 10 ns lost in pads and up to 14 MHz with 20 ns, in [run 53155745377](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53155745377). `ui7` is sck, `ui6` is data in, `ui5` is select, `uo7` is data out and `uo6` is irq. A frame is a command byte, an address for some commands, then any number of 16 bit words.
 
 | Byte | Command | Address | Words |
 |---|---|---|---|
