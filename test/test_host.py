@@ -412,6 +412,39 @@ async def tape_without_a_free_clock(dut):
 
 
 @cocotb.test()
+async def tape_read_cut_short(dut):
+    """a tape read which a host gives up before its answer leaves nothing behind for a next frame"""
+    c = await fresh(dut)
+    await c.load(asm.assemble("mark ui0\n halt\n"))
+    await c.go(0)
+    await c.write(0, [0x1234])
+    await c.load(asm.assemble("loop: ld x, [99]\n" + "ld y, [98]\n" * 60 + "jmp loop\n"))
+    for _ in range(asm.SLOTS):      # so a word of memory comes late too
+        await c.go(0)
+    alive = (await c.status())["alive"]
+    assert alive == (1 << asm.SLOTS) - 1
+
+    async def shake():              # leaves tape no free clock
+        while True:
+            c.set_ui(0, ~c.ui & 1)
+            await c.cycles(1)
+
+    shaking = cocotb.start_soon(shake())
+    await c.cycles(1024)
+    for c.half in 2, 3, 4:
+        for n in range(25, 30):
+            for rest in range(4, 10):
+                c.set_ui(5, 0)
+                await c.cycles(c.half)
+                await c.bits(0x30020500 >> 32 - n, n)
+                c.set_ui(5, 1)
+                await c.cycles(rest)
+                got = await c.status()
+                assert (got["alive"], got["version"]) == (alive, 0x2027), (c.half, n, rest)
+    shaking.cancel()
+
+
+@cocotb.test()
 async def start_without_a_slot(dut):
     """a start with no free slot stays pending, and any command but status drops it"""
     size = asm.SLOTS

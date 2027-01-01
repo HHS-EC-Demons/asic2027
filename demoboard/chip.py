@@ -13,7 +13,7 @@ from ttboard.demoboard import DemoBoard
 from ttboard.mode import RPMode
 
 NAME = "tt_um_hhs_asic2027"
-SPEED = 500000          # bits a second on its host port, which takes up to an eighth of its clock
+SPEED = 500000          # bits a second on its host port, which takes up to a fourth of its clock
 WIRES = ["uio" + str(i) for i in range(8)] + ["ui_in" + str(i) for i in range(8)]
 
 

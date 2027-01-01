@@ -153,7 +153,8 @@ let create scope ({ clocking; sck; cs_n; mosi; answer; status } : _ I.t) : _ O.t
     ; Command.Of_always.assign command next
     ; request.id <-- word.:[3, 0]
     ; request.address <--. 0
-    ; request.write <-- gnd (* a last word for tape found no free clock *)
+    ; request.read <-- gnd (* a last word of tape found no free clock *)
+    ; request.write <-- gnd
     ; Phase.Of_always.assign
         phase
         Phase.Of_signal.(mux2 (Command.has_address next) (of_enum Address) (of_enum Data))
