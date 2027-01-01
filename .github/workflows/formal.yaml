@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: prove, cover or plant, or none for all three
+        description: prove, cover, host or plant, or none for all
 
 concurrency:
   group: formal-${{ github.ref }}-${{ inputs.only }}
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   prove:
-    if: inputs.only != 'plant'
+    if: inputs.only != 'plant' && inputs.only != 'host'
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     strategy:
@@ -36,6 +36,24 @@ jobs:
         with:
           name: formal-${{ matrix.task }}
           path: formal/core_${{ matrix.task }}/**/*.vcd
+
+  # our host port alone, beside any host
+  host:
+    if: ${{ !inputs.only || inputs.only == 'host' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [prove, faster, cover]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: cd formal && sby -f host.sby ${{ matrix.task }}
+      - if: failure()
+        run: python3 formal/trace.py formal/host_${{ matrix.task }}
 
   # every planted bug must break a proof
   plant:
