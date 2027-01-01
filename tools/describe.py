@@ -408,7 +408,7 @@ class Maker:
         self.op("mov y, x")
         for at, n, par in self.pieces(f):
             self.piece(f, None, at, n, par)
-            self.op("mov io, q")
+            self.op(f"mov {self.code.held}, q")
             self.lose("p", "q")
             self.code.same(n + par)
 

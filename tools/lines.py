@@ -40,6 +40,7 @@ class Line:
     want = 0                # inv_in while bits come in
     turned = False          # io holds inverted bits, both ways
     ends = False            # a pause ends a broken frame
+    held = "io"             # where bits wait which have to come in
     free = None             # whole clocks between a sample and a level change, if `aim` has counted these
 
     def __init__(self, b, s, hear, talk):
@@ -219,7 +220,7 @@ class Line:
         return False
 
     def same(self, n):
-        """n bits have to come in as io holds these, a first other one goes on at h"""
+        """n bits have to come in as `held` has these, a first other one goes on at h"""
         each, heard = self.each, self.heard
         self.each, self.heard = each.replace("get", "get ismatch"), lambda n: None
         self.hear(n)
@@ -470,6 +471,7 @@ class Uart(Line):
     ends = True
     each = "p: get"
     start = "p"             # delay before a start bit
+    held = "x"              # each burst takes a word out of io, also one for a start bit
 
     def setup(self):
         super().setup()
@@ -532,6 +534,8 @@ class Uart(Line):
         self.soon = (self.s.stop - 0.5) * self.t
         b.set("q", self.q)
         b.hear("do 1 { q: is0 }", self.t / 2)
+        if "ismatch" in self.each:
+            b.op("mov io, x")
         b.hear(f"do {n} {{ {self.each} }}", n * self.t)
         b.hear("do 1 { p: is1 }", self.t)
         self.heard(n)
