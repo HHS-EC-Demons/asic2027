@@ -4,6 +4,7 @@
 
 each play has 96 random bits, and every level change stands as close to a sample as it may, before or after it
 our chip stops between words, so it falls behind and hears from tape, at a speed of 1 to 8 clocks for each one
+`margin.py all` prints a table, and `margin.py` ends with an error if distances of tools/lines.py go wrong once, or if one clock less never does
 """
 
 import os
@@ -16,9 +17,10 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
 import asm                          # noqa: E402
+import lines                        # noqa: E402
 import run                          # noqa: E402
 
-WORDS, PLAYS = 6, 800
+WORDS, PLAYS = 6, 800 if sys.argv[1:] == ["all"] else 4000
 EACH = {"timed": "p: get", "edge": "edge: ; p: get", "middle": "p: ; edge: get"}
 
 
@@ -90,16 +92,22 @@ def wrong(way, speed, before, after, n=PLAYS):
 
 
 def main():
-    cases = []
+    cases, bad = [], False
     for way in EACH:
-        for speed in (1, 2, 4, 8):
+        for speed, after in sorted(lines.AFTER.items()):
             far = 2 * speed + 4
-            cases += [(way, speed, before, far) for before in (1, 2, 3)]
-            cases += [(way, speed, far, after) for after in range(1, 2 * speed + 2)]
+            if sys.argv[1:] == ["all"]:
+                cases += [(way, speed, before, far) for before in (1, 2, 3)]
+                cases += [(way, speed, far, k) for k in range(1, 2 * speed + 2)]
+            else:
+                cases += [(way, speed, 1, after)] + [(way, speed, far, after - 1)] * (after > 1)
     print(f"way      speed  before  after  wrong of {PLAYS}")
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         for case, n in zip(cases, pool.map(lambda c: wrong(*c), cases)):
+            fits = case[3] >= lines.AFTER[case[1]]
+            bad |= fits == (n > 0)
             print("{:8} {:5} {:7} {:6}".format(*case), f"{n:6}", flush=True)
+    sys.exit(bad and sys.argv[1:] != ["all"])
 
 
 if __name__ == "__main__":
