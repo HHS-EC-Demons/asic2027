@@ -224,6 +224,8 @@ name:   ld x, [ROUND]           # y is a name, told once
         st zero, [ROUND]
 known:  jr z
 
+right:  bge y, 64, sync         # a uart
+        mov z, text
 whole:  mov h, z                # tells a name, then goes on at z from our mark
         jal z, mine
         rewind 8
@@ -543,7 +545,8 @@ fell:   guard off               # goes on at z once a frame begins
 
 sync:   jal z, mine             # in midst of traffic
         mov h, hush             # a rest tells where a next byte begins
-hush:   dec z, pause            # z is an address here, and after so many tries 8 good bytes do
+hush:   dec z, pause            # z is an address here, so this gives up after some hundred tries
+        mov h, text
 byte:   do 1 { fall: }
 start:  do 1 { q: is0 ; p: is0 }
         do 16 { p: get }
@@ -608,9 +611,6 @@ calm:   do 12 { p: ; p: get }   # no byte holds one level for so long
         dec z, calm
 upset:  bset y, 0, over
         fail                    # rivals may be right
-right:  bge y, 64, sync
-        jal z, whole
-        jmp text
 pause:  do 10 { p: is1 ; p: is1 }       # no byte holds a wire high for so long
         jmp text
 
