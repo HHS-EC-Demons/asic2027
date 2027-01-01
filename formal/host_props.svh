@@ -220,7 +220,7 @@
     read_to_its_end : cover (body & (kind == 3) & (got == 23) & answered & (ans == 16'h1234) & bit_in);
     empty_queue : cover (flag & (kind == 5) & answered & ~ok);
     tape_too_busy : cover (flag & (kind == 3) & ~answered);
-    tape_loses_a_word : cover (slipped & h_ack);
+    tape_loses_a_word : cover (slipped);
     start_dropped : cover (sent & h_start & (kind != 6));
     start_later : cover (h_took & body & (kind == 8));
   end

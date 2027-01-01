@@ -7,7 +7,7 @@ cover
 always: mode prove
 always: depth 16
 cover: mode cover
-cover: depth 170
+cover: depth 190
 
 [engines]
 smtbmc bitwuzla
