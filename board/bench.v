@@ -36,7 +36,6 @@ module bench #(
 );
 
   localparam SLOTS = 14;
-  localparam HALF = 2;  // clocks from one sck edge to a next, as fast as our host port goes
   localparam SERIAL = 61;  // this pin is our serial line out while it is lent
   localparam RX = 60;
   localparam FLASH = 35;  // data out of a flash, which other pins may copy
@@ -136,6 +135,8 @@ module bench #(
   wire [31:0] src_oe = {4'hf, 4'hf, 8'hff, uio_oe, 4'hf, 3'b111, 1'b0};
   wire [16:0] bridge = {uo[7], sck, mosi, cs_n, 13'h1fff};
   wire [16:0] heard;
+  // clocks from one sck edge to a next, as fast as our host port goes, and slower for a part on other pins
+  wire [15:0] half = (hear[7*16+:7] == 7'd66) ? 16'd2 : 16'd6;
   genvar i;
   generate
     for (i = 0; i < PINS; i = i + 1) begin : g_pin
@@ -338,7 +339,7 @@ module bench #(
 
         // one spi frame, each byte in gives a byte out
         FRAME: begin
-          t   <= HALF - 1;
+          t   <= half - 16'd1;
           nth <= 3'd7;
           if (left == 16'd0 || &quiet) begin
             t  <= 16'd31;
@@ -356,7 +357,7 @@ module bench #(
         else begin
           sck <= 1'b1;
           got <= heard[16];
-          t   <= HALF - 1;
+          t   <= half - 16'd1;
           st  <= HIGH;
         end
         HIGH:
@@ -365,7 +366,7 @@ module bench #(
           sck  <= 1'b0;
           mosi <= sh[7];
           sh   <= {sh[6:0], got};
-          t    <= HALF - 1;
+          t    <= half - 16'd1;
           nth  <= nth - 3'd1;
           st   <= LOW;
           if (nth == 3'd0) begin
