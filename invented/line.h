@@ -2,6 +2,7 @@
 // a world of four wires, our chip on one side, a model with a clock of its own on another
 #pragma once
 #include <cmath>
+#include <cstdlib>
 #include <deque>
 #include <functional>
 #include "Vchip.h"
@@ -18,7 +19,11 @@ struct Random {
   }
   uint32_t below(uint32_t n) { return uint64_t(next()) * n >> 32; }
   double part() { return next() / 4294967296.0; }
-  double stray() { return 2 * part() - 1; }
+  double stray() {      // each change stands as far off as it may if WORST is set
+    static const bool worst = getenv("WORST");
+    double x = 2 * part() - 1;
+    return !worst ? x : x < 0 ? -1 : 1;
+  }
 };
 
 // a host on our spi port, a word goes in once queue 0 is empty, and queue 1 is read all the time
