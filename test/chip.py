@@ -33,7 +33,7 @@ class Chip:
         self.dut = dut
         self.ui = 0b00111111
         self.uio = 0xFF
-        self.half = 4
+        self.half = int(os.environ.get("HOST") or 4)  # clocks from one edge of sck to a next, 2 at most rate
 
     def put(self):
         self.dut.ui_in.value = self.ui

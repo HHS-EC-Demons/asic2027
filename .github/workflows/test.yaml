@@ -25,9 +25,11 @@ on:
         description: yes for a chip whose free slots all take their turn, or none, only for source
       pace:
         description: yes to compare how late each burst starts with tools/pace.py, in place of what tests say, or none, only for source
+      host:
+        description: clocks from one edge of sck to a next, 2 for a host at its most rate, or none for 4
 
 concurrency:
-  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.corner }}-${{ inputs.only }}-${{ inputs.seed }}-${{ inputs.full }}-${{ inputs.pace }}
+  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.corner }}-${{ inputs.only }}-${{ inputs.seed }}-${{ inputs.full }}-${{ inputs.pace }}-${{ inputs.host }}
   cancel-in-progress: true
 
 jobs:
@@ -68,6 +70,7 @@ jobs:
       FUZZ_SEED: ${{ inputs.seed }}
       FULL: ${{ inputs.full }}
       PACE: ${{ inputs.pace }}
+      HOST: ${{ inputs.host }}
       TASK: ${{ strategy.job-index }}
     steps:
       - name: Checkout repo
