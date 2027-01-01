@@ -27,6 +27,7 @@ FAULTS = [
     ("a tape starts at an old place", "lines", 'self.b.op("mark uio0")\n            self.b.line("do 1 { q: dz }")', 'self.b.line("do 1 { q: dz }")'),
     ("a last bit ends too soon", "lines", "self.hold = max(2, round(0.92 * self.T) - 3)", "self.hold = self.T // 4"),
     ("a stream sends a first word twice", "describe", 'for word in words[1:] + [f"jmp {on}"]:', "for word in words[1:]:"),
+    ("a stream ends before its check", "describe", 'for g in more:', "for g in more[1:]:"),
     ("a device leaves its tape an edge late", "describe", "chunks(a - early)", "chunks(a)"),
     ("a device lands an edge late", "describe", "chunks(max(a - 1, 0)):\n                m.drive", "chunks(a):\n                m.drive"),
     ("a last bit of a request is taken wrong", "describe", "is{level} ;", "is{1 - level} ;"),

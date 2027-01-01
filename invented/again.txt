@@ -52,3 +52,8 @@ hard 1035
 hard 747
 hard 1555
 hard 7959
+hard 1586
+hard 4283
+hard 5256
+hard 3354
+hard 2137
