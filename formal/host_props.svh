@@ -202,6 +202,8 @@
     if (under_way) short_way : assert (since_ack <= 4'd4);
     enough_clocks : assert (&since_bit | (since_bit > more * `GAP));
     if (waits_for_word & due) still_open : assert (~answered & (got < 6));
+    if (waits_for_word & ~answered & (got < 6)) still_due : assert (due);
+    if (~body & (head > 7)) nothing_due : assert (~due);
     if (waits_for_word & ~answered) no_flag_yet : assert (~good & ~under_way);
     if (waits_for_word & answered & under_way) on_its_way : assert ((~m1 | (m1_ok == ok & (~ok | m1_d == ans))) &
       (~r1 | (ok & r1_d == ans)) & (~r2 | (ok & r2_d == ans)) & (~r3 | (ok & r3_d == ans)) &
