@@ -3,7 +3,7 @@
 """line codes of describe.py, how bits of each go out and come in on our chip"""
 
 from itertools import groupby
-from math import ceil
+from math import ceil, floor
 
 CLK = 60_000_000
 LONGEST = 65000         # clocks one delay may last, longer waits are cut in parts
@@ -40,11 +40,13 @@ class Line:
     want = 0                # inv_in while bits come in
     turned = False          # io holds inverted bits, both ways
     ends = False            # a pause ends a broken frame
+    free = None             # whole clocks between a sample and a level change, if `aim` has counted these
 
     def __init__(self, b, s, hear, talk):
         self.b, self.s, self.hear_on, self.talk_on = b, s, hear, talk
         self.t = CLK / s.rate
         self.T = delay(self.t, "a bit")
+        self.p, self.q = self.T, max(2, round(self.t / 2))      # between two samples, and from an edge to a first one
         self.low = not s.rest
         self.rest, self.mark = ("d0", "d1") if self.low else ("d1", "d0")
         self.lsb = "lsb" if s.low_first else ""
@@ -68,6 +70,18 @@ class Line:
             raise Limit(f"a clock error of {self.s.error * 100:.2f} percent moves a sample "
                         f"{off / self.t:.2f} bits in {bits + 0.5:.0f} bits without a level change")
         return 0.3 * self.t - off
+
+    def aim(self, most, more):
+        """picks p and q, and counts clocks from any sample to a nearest level change as our chip sees both
+
+        a level lasts up to `most` bits, and if `more` a next sample belongs to another level"""
+        t, e, self.free = self.t, self.s.error, 0
+        for p in (floor(t), floor(t) + 1):
+            last = min(floor((k + 1) * t * (1 - e) - 0.2 * t) - k * p for k in range(most))
+            soon = max(ceil(k * t * (1 + e) + 0.2 * t) - k * p for k in range(1, most + more))
+            q = (soon + last) // 2
+            if min(last - q, q - soon) > self.free:
+                self.free, self.p, self.q = min(last - q, q - soon), p, q
 
     def still(self):
         """bits a frame may stay at rest, within and at its end, 0 if nobody knows"""
@@ -106,7 +120,7 @@ class Line:
 
     def speed(self):
         """clocks of a line our chip may play per clock while it catches up"""
-        room = self.room()
+        room = self.room() if self.free is None else self.free + 1
         for s in (8, 4, 2, 1):
             if s + 1 <= room:
                 return s
@@ -268,9 +282,11 @@ class Plain(Line):
         self.turned = self.flips and self.s.kind == "1"
         self.want = self.flips and self.low
         self.ahead = self.T
-        self.tail = self.t / 2
         self.density = 1 / self.t
         run = self.longest()
+        if self.b.tight:
+            self.aim(run, True)
+        self.tail = self.t / 2
         self.whole(run * self.T, run * self.t, self.t)
 
     def nrz(self):
@@ -308,8 +324,8 @@ class Plain(Line):
         return f"stuff={n}", "same" if kind == "equal" else ""
 
     def ready(self):
-        self.b.set("p", self.T)
-        self.b.set("q", max(2, round(self.t / 2)))
+        self.b.set("p", self.p)
+        self.b.set("q", self.q)
 
     def lead(self, window):
         b = self.b
@@ -343,13 +359,19 @@ class Halves(Line):
         self.density = 2 / self.t
         self.whole(self.T, self.t, self.t / 2)
         self.whole(self.ahead, self.t / 2, self.t / 2)
+        self.p, self.q = round(self.t * 0.75), round(self.t / 2)
+        if self.b.tight:            # a sample stands between two edges half a bit apart
+            t, e = self.t, self.s.error
+            soon, last = ceil(t / 2 * (1 + e) + 0.1 * t), floor(t * (1 - e) - 0.1 * t)
+            self.p = (soon + last) // 2
+            self.free = min(last - self.p, self.p - soon)
 
     def room(self):
         return self.t * (0.15 - 0.75 * self.s.error) - 0.5
 
     def ready(self):
-        self.b.set("p", round(self.t * 0.75))
-        self.b.set("q", round(self.t / 2))
+        self.b.set("p", self.p)
+        self.b.set("q", self.q)
 
     def delays(self):
         self.b.set("p", self.ahead)
@@ -416,7 +438,9 @@ class Uart(Line):
         self.ahead = self.T
         self.want = self.low
         n = self.s.char + (self.s.parity is not None) + 1       # samples after a first one, in whole clocks
-        self.tail = (n + self.s.stop) * self.t - max(2, round(self.t / 2)) - n * self.T
+        if self.b.tight:
+            self.aim(n + 1, False)
+        self.tail = (n + self.s.stop) * self.t - self.q - n * self.p
         self.density = 1 / self.t
         self.out = "p: putn" if self.low else "p: put"
         self.pause = (self.s.stop + 1) * self.t
@@ -443,10 +467,10 @@ class Uart(Line):
 
     def hear(self, n):
         b = self.b
-        b.set("p", self.T)
+        b.set("p", self.p)
         self.edge("fall", self.window, "", self.soon)
         self.soon = (self.s.stop - 0.5) * self.t
-        b.set("q", max(2, round(self.t / 2)))
+        b.set("q", self.q)
         b.hear("do 1 { q: is0 }", self.t / 2)
         b.hear(f"do {n} {{ p: get }}", n * self.t)
         b.hear("do 1 { p: is1 }", self.t)

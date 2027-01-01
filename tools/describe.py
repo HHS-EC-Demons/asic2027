@@ -33,8 +33,9 @@ class Run:
 class Maker:
     """collects lines of a program, and `path`, its steps in time"""
 
-    def __init__(self, sheet, role, turn=0.5, boost=False, ahead=12, helped=False):
+    def __init__(self, sheet, role, turn=0.5, boost=False, ahead=12, helped=False, tight=False):
         self.s, self.role, self.turn, self.boost, self.ahead = sheet, role, turn, boost, ahead
+        self.tight = tight              # a program for a protocol which a simpler one cannot play
         self.helped = helped            # a second thread makes words of an answer
         self.made, self.extra, self.side = set(), [], []
         self.lines, self.path, self.have, self.labels = [], [], {}, 0
@@ -1046,14 +1047,15 @@ def write(text, role):
     room = s.after[1] - s.after[0] if device_only else 0
     turns = (0.5, 0.8, 1 - 0.25 / room, 1 - 0.1 / room, 1.0) if room else (0.5,)        # an edge strays by 0.1 bits
     helps = (False, True) if device_only and any(f.times for f in s.reply) else (False,)
-    for helped, boost, turn, ahead in product(helps, (False, True), turns, (12, 20, 30) if device_only else (12,)):
-        m = Maker(s, role, turn, boost, ahead, helped)
-        if boost and m.speed == 8:
-            continue
+    for tight, helped, boost, turn, ahead in product((False, True), helps, (False, True), turns,
+                                                     (12, 20, 30) if device_only else (12,)):
         try:
+            m = Maker(s, role, turn, boost, ahead, helped, tight)
+            if boost and m.speed == 8:
+                continue
             (controller if role == "controller" else device)(m)
             if helped and not m.side:
-                break
+                continue
             most = max(s.counts())
             for count in s.counts():
                 timing(m, [count] * 4)
