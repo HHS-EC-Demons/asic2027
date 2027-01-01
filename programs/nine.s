@@ -246,11 +246,9 @@ low:    do 1 { fall: ; q: get }
         xor x, z
         and x, 15
         claim x == 15
-        st z, [my+2]
         jal z, mine
         mov h, apart
-        ld x, [my+2]
-        or x, 0x8000
+        or x, io, 0x8000
 bytes:  push 1, x
         do 8 { p: get ispair }  # until both lines go low
         mov x, io
@@ -544,8 +542,8 @@ fell:   guard off               # goes on at z once a frame begins
         jr z
 
 sync:   jal z, mine             # in midst of traffic
-        mov h, text
-        mov y, 0                # find bytes again
+        mov h, hush             # a rest tells where a next byte begins
+hush:   dec z, pause            # z is an address here, and after so many tries 8 good bytes do
 byte:   do 1 { fall: }
 start:  do 1 { q: is0 ; p: is0 }
         do 16 { p: get }
@@ -612,6 +610,8 @@ upset:  bset y, 0, over
         fail                    # rivals may be right
 right:  bge y, 64, sync
         jal z, whole
+        jmp text
+pause:  do 10 { p: is1 ; p: is1 }       # no byte holds a wire high for so long
         jmp text
 
 uart:   mov q, -1
