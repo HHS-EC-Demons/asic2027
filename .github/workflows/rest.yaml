@@ -1,0 +1,25 @@
+name: rest
+
+# proves that resting slots change nothing anyone can see
+on:
+  push:
+    branches: [lean]
+    paths:
+      - .github/workflows/rest.yaml
+      - formal/rest.py
+
+jobs:
+  prove:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          mkdir old && git archive 8cf5e5fe src | tar x -C old
+          iverilog -g2012 -DSIM -DFUNCTIONAL -Wall -Wno-timescale -o chip src/*.v test/sram_model/*.v 2>&1 | head -20
+          python3 formal/rest.py old/src src
