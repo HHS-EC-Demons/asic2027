@@ -24,6 +24,10 @@ proc cut {name supply} {
   global block metal
   set over [[$block findInst $name] getBBox]
   lassign [list [$over xMin] [$over yMin] [$over xMax] [$over yMax]] x0 y0 x1 y1
+  # a stripe which ends at an edge of a memory still touches its pins there, so leave 2 um more
+  set gap [expr {2 * [$block getDbUnitsPerMicron]}]
+  incr y0 -$gap
+  incr y1 $gap
   set n 0
   foreach wire [[$block findNet $supply] getSWires] {
     foreach s [$wire getWires] {
