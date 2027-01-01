@@ -41,6 +41,8 @@ class Line:
     turned = False          # io holds inverted bits, both ways
     ends = False            # a pause ends a broken frame
     held = "io"             # where bits wait which have to come in
+    flows = False           # words may go out as one stream
+    marked = False          # our tape starts at an end of a frame, before a wire is free
     free = None             # whole clocks between a sample and a level change, if `aim` has counted these
 
     def __init__(self, b, s, hear, talk):
@@ -256,6 +258,8 @@ class Line:
         b.wire(out=self.talk_on)
         b.mode(*self.tx())
         b.path.append(("leave",))
+        if b.tight and self.flows:      # half a bit is too short for both delays
+            b.set("q", self.T // 2)
         b.pause(clocks - self.lead_in(), self.rest if drive else "")
         self.delays()
         if self.lead_in() > self.ahead:
@@ -298,9 +302,17 @@ class Line:
     def say_body(self):
         """after a lead"""
 
-    def end(self, release):
-        """back to rest, returns clocks from end of a last bit to last event, below 0 if that comes first"""
+    def end(self, release, mark=False):
+        """back to rest, returns clocks from end of a last bit to last event, below 0 if that comes first
+
+        an answer may come soon, so with `mark` our tape starts before this wire is free, and counts from there"""
         self.delays()
+        if release and mark:
+            self.b.drive(f"do 1 {{ p: {self.rest} }}", self.ahead)
+            self.b.op("mark uio0")
+            self.b.line("do 1 { q: dz }")
+            self.marked = True
+            return 0
         if release:
             self.b.drive(f"do 1 {{ p: {self.rest} ; q: dz }}", self.ahead)
             return max(2, self.T // 2)
@@ -389,6 +401,7 @@ class Halves(Line):
 
     level = 0.5
     ends = True
+    flows = True
 
     def setup(self):
         super().setup()
@@ -559,7 +572,7 @@ class Uart(Line):
         for reg, clocks in self.at.items():
             self.b.set(reg, clocks)
 
-    def end(self, release):
+    def end(self, release, mark=False):
         last = self.at[self.start] if self.b.tight else self.T
         if release:
             self.b.drive(f"do 1 {{ {self.start}: dz }}", last)
@@ -781,12 +794,18 @@ class Pulse(Line):
             b.line(f"do {c} {{ q: }}")
         b.line(f"do 1 {{ q: {self.rest} }}")
 
-    def end(self, release):
+    def end(self, release, mark=False):
         b = self.b
         if self.s.stop:
             b.wait(1, self.space)
             self.mark_out(round(self.s.stop * self.t))
             b.lose("q")
+            if release and mark:
+                b.op("mark uio0")
+                b.set("p", max(11, self.T // 2))
+                b.line("do 1 { p: dz }")
+                self.marked = True
+                return 0
             if release:
                 b.set("p", max(11, self.T // 2))
                 b.drive("do 1 { p: dz }", b.have["p"])

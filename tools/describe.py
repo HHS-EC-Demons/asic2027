@@ -509,11 +509,32 @@ class Maker:
                 for c, place in zip(cuts, self.sent[f]):
                     say(c[1] + c[2], lambda reg, place=place: self.op(f"ld {reg}, {place}"), due)
                     due = 0
-            if f.times:
+            if f.times and self.tight and self.code.flows and self.s.words(f)[0] and len({n + par for _, n, par in cuts}) == 1:
+                self.flow(f, cuts)
+            elif f.times:
                 self.loop(f, body, (lambda: body(due)) if due != 0 or rest else None)
             else:
                 body(due)
             due = 0
+
+    def flow(self, f, cuts):
+        """words of a field go out as one stream, so there is no time between two of these in which a next one has to be loaded"""
+        n, code = cuts[0][1] + cuts[0][2], self.code
+        words = [f"ld io, {place}" for place in self.sent[f]]
+        top, on = self.name("word"), self.name("on")
+        self.path.append(("need", f))
+        self.op(words[0])
+        self.drive(f"do {n} stream {{ {code.out} }}", code.ahead)
+        for word in words[1:] + [f"jmp {on}"]:
+            self.line(word)
+        self.lines.append(f"{top}:")
+        for word in words:
+            self.line(word)
+        self.lines.append(f"{on}:")
+        self.line(f"dec z, {top}")
+        self.line("sync")
+        last = ("drive", None, len(cuts) * n * code.t)      # a next word is loaded as soon as one before has begun
+        self.path += [("loop", f, [("need", f), last], True), last]
 
     def ready(self, fields):
         """z counts words of a frame before it starts, so nothing but its bits takes time"""
@@ -891,7 +912,7 @@ def controller(m):
         m.drive("do 1 { now: }", None)
         c.begin(c.lead_in() + 40)
     m.frame(s.send)
-    off = c.end(m.shared)
+    off = c.end(m.shared, bool(m.tight))
     if s.reply:
         hear_reply(m, off)
     else:
@@ -987,7 +1008,8 @@ def hear_reply(m, off):
     """a controller gets an answer, `off` tells how far its last event stands behind a last bit"""
     s, c = m.s, m.code
     a, b = s.after
-    m.op("mark uio0")               # play starts anew from here
+    if not c.marked:
+        m.op("mark uio0")           # play starts anew from here
     m.path.append(("turn", c.T if s.code == "clock" else (a * (1 - s.error) - 0.25) * c.t - off))
     m.op(f"rewind {m.speed}", "mode tape")
     m.have["mode"] = "tape"
