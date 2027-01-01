@@ -521,7 +521,7 @@ Our languages of practice come from a seed of ours, so with `--draw` this check 
 
 #### Result of this draw
 
-Our chip learned 946 of these 1,000 languages on three real boards and then spoke each of them on both sides. Our rule still counts this check as failed, since our learner ended with an error on one language and none may break.
+On three real boards our chip heard these 1,000 languages, our learner on a host learned 946 from what our chip heard, and our chip then spoke each of these on both sides. Our rule still counts this check as failed, since our learner ended with an error on one language and none may break.
 
 | Start, UTC | Languages | Learned | One side | Gave up | Wrong | Broken | Stopped | Changed copies noticed | Raw log |
 |---|---|---|---|---|---|---|---|---|---|
