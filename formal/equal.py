@@ -214,13 +214,13 @@ def write(path, inputs, parts, results):
         print(".end", file=f)
 
 
-def same(inputs, found=None, **sides):
+def same(inputs, found=None, how="&cec -v", **sides):
     """hands two netlists to abc, true once it has a proof that no input tells them apart, else found gets one that does"""
     for name, (parts, results) in sides.items():
         write(f"{name}.blif", inputs, parts, results)
     script = "; ".join(f"read_blif {name}.blif; strash; print_stats; write_aiger {name}.aig" for name in sides)
     files = " ".join(f"{name}.aig" for name in sides)
-    out = subprocess.run(["yosys-abc", "-c", f"{script}; &cec -v {files}"], capture_output=True, text=True).stdout
+    out = subprocess.run(["yosys-abc", "-c", f"{script}; {how} {files}"], capture_output=True, text=True).stdout
     print(out)
     if at := re.search(r"zero-based number (\d+)", out):
         print("differs in", list(results)[int(at[1])])

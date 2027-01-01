@@ -171,7 +171,7 @@ def main(old, new):
     for side in gold, twin:
         side.want = side.want | {f"known {net}": (net, 0) for net in side.sure.values()}
     gold.want |= {f"counts {net}": (net, 0) for net in asked}
-    if not same(shared(gold, twin), source=([("s.", gold)], one), twin=([("g.", twin), ("s.", gold)], other)):
+    if not same(shared(gold, twin), how="cec", source=([("s.", gold)], one), twin=([("g.", twin), ("s.", gold)], other)):
         stop("no proof")
     print(f"PROVED all {len(kept)} results equal on each clock, for any input")
 
