@@ -1,10 +1,11 @@
 #!/bin/sh
-# power of a chip whose wires are not drawn yet, from gates simulated for LONG ns of each load
-# power/early.sh <netlist> <odb> <sdc>, with PDK_ROOT set, prints one line of each load such as POWER uart50 8.90 mW
+# power of a chip, also before its wires are drawn, from gates simulated for LONG ns of each load
+# power/early.sh <netlist> <odb> <sdc> [spef], with PDK_ROOT set, prints one line of each load such as POWER uart50 8.90 mW
 set -e
 net=$(realpath "$1")
 odb=$(realpath "$2")
 sdc=$(realpath "$3")
+spef=${4:+$(realpath "$4")}
 cd "$(dirname "$0")/.."
 root=$PWD
 LONG=200000
@@ -29,7 +30,7 @@ road() {                        # corner of cells, corner of memories, more sett
   shift
   corner=$1
   shift
-  docker run --rm -v "$root:$root" -v "$PDK_ROOT:$PDK_ROOT" -w "$root" -e ODB="$odb" -e SDC="$sdc" \
+  docker run --rm -v "$root:$root" -v "$PDK_ROOT:$PDK_ROOT" -w "$root" -e ODB="$odb" -e SDC="$sdc" -e SPEF="$spef" \
     -e LIBS="$cells ${ram}32_c2_bm_bist_$corner.lib ${ram}16_c2_bm_bist_$corner.lib" "$@" \
     ghcr.io/librelane/librelane:3.1.0 openroad -no_splash -exit power/early.tcl
 }
