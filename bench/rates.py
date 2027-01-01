@@ -663,7 +663,7 @@ async def talk(c, rnd, period, cmd, addr, words=(), read=0):
     return out
 
 
-@measure("host link", "random words written then read back", "Mbit/s", [5, 6, 7, 7.5, 8, 8.5, 9, 10, 12, 15], lambda mhz: mhz)
+@measure("host link", "random words written then read back", "Mbit/s", [7.5, 10, 12, 13.5, 15, 16, 17, 18, 20], lambda mhz: mhz)
 async def host_link(dut, mhz, rnd, ns):
     c = await fresh(dut)
     for _ in range(4):
