@@ -1,7 +1,7 @@
 name: ears
 
 # our chip learns languages by ear on a board, first on paper and then in simulation of a whole board from our source
-# board/ears.plan may have a line `paper seed count` and a line `board seed count machines`, which ends with a part to play this one alone
+# board/ears.plan may have a line `paper seed count` and a line `board seed count machines`, which may end with parts like 3,7 to play these alone
 on:
   push:
     branches: [ears]
