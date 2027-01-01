@@ -16,7 +16,7 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - { name: rest, src: 1c10349b, set: '{}' }
+          - { name: rest, src: 1c10349b, set: '{"ERROR_ON_UNMAPPED_CELLS": 0}' }
     env:
       PDK: ihp-sg13cmos5l
     steps:

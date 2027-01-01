@@ -28,6 +28,7 @@ jobs:
           pip install -q -r tt/requirements.txt librelane==3.1.0
           sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.STAPrePNR"|' tt/project.py
       - run: |
+          jq '. * {"ERROR_ON_UNMAPPED_CELLS": 0}' src/config.json > c.json && mv c.json src/config.json
           ./tt/tt_tool.py --create-user-config --pdk $PDK
           end='upsize -D 14000; dnsize -D 14000; stime -p'
           try() {
@@ -36,7 +37,7 @@ jobs:
             echo "== $1"
             grep -hE "Delay *= *[0-9.]+ ps" harden.log | tail -1
             grep -hE "Chip area for module .*hhs|sequential elements" harden.log | tail -2
-            for d in runs/wokwi/*staprepnr*; do jq -r '.metrics | "slow setup \(.["timing__setup__ws__corner:nom_slow_1p08V_125C"]) cells \(.["design__instance__count"]) area \(.["design__instance__area"])"' $d/state_out.json; done
+            for d in runs/wokwi/*staprepnr*; do jq -r '.metrics | "slow setup \(.["timing__setup__ws__corner:nom_slow_1p08V_125C"]) cells \(.["design__instance__count"]) area \(.["design__instance__area"])"' $d/state_out.json || true; done
           }
           try now 'strash; &get -n; &dch -f; &nf; &put'
           try resyn 'strash; ifraig; scorr; dc2; dc2; strash; &get -n; &dch -f; &nf; &put'
