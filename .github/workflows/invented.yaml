@@ -16,11 +16,24 @@ jobs:
       - uses: actions/checkout@v7
       - run: invented/build.sh
       - run: python3 invented/run.py again
-      - run: python3 -u invented/margin.py
       - uses: actions/upload-artifact@v7
         with:
           name: bench
           path: invented/obj/bench
+
+  faults:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: bench
+          path: invented/obj
+      - run: chmod +x invented/obj/bench && python3 -u invented/faults.py
+      - if: ${{ !cancelled() }}
+        run: python3 -u invented/margin.py
 
   play:
     needs: build
