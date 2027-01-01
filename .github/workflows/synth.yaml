@@ -1,0 +1,51 @@
+name: synth
+
+# area and delay after synthesis by several scripts of abc
+on:
+  push:
+    branches: [lean]
+    paths:
+      - .github/workflows/synth.yaml
+
+jobs:
+  try:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      PDK: ihp-sg13cmos5l
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: main
+          path: tt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: |
+          pip install -q -r tt/requirements.txt librelane==3.1.0
+          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.STAPrePNR"|' tt/project.py
+      - run: |
+          ./tt/tt_tool.py --create-user-config --pdk $PDK
+          end='upsize -D 14000; dnsize -D 14000; stime -p'
+          try() {
+            echo "$2; $end" | tr ';' '\n' | sed 's/^ *//' > src/map.abc
+            ./tt/tt_tool.py --harden --pdk $PDK > harden.log 2>&1 || true
+            echo "== $1"
+            grep -hE "Delay *= *[0-9.]+ ps" harden.log | tail -1
+            grep -hE "Chip area for module .*hhs|sequential elements" harden.log | tail -2
+            for d in runs/wokwi/*staprepnr*; do jq -r '.metrics | "slow setup \(.["timing__setup__ws__corner:nom_slow_1p08V_125C"]) cells \(.["design__instance__count"]) area \(.["design__instance__area"])"' $d/state_out.json; done
+          }
+          try now 'strash; &get -n; &dch -f; &nf; &put'
+          try resyn 'strash; ifraig; scorr; dc2; dc2; strash; &get -n; &dch -f; &nf; &put'
+          try rs 'strash; ifraig; scorr; resub -K 6; rewrite; resub -K 6 -N 2; refactor; resub -K 8; balance; resub -K 8 -N 2; rewrite; resub -K 10; rewrite -z; resub -K 10 -N 2; balance; resub -K 12; refactor -z; resub -K 12 -N 2; rewrite -z; balance; &get -n; &dch -f; &nf; &put'
+          try syn2 'strash; &get -n; &syn2; &syn2; &dch -f; &nf; &put'
+          try syn4 'strash; &get -n; &syn3; &syn3; &syn4; &dch -f; &nf; &put'
+          try nfa 'strash; &get -n; &dch -f; &nf -a 10 -F 20 -A 20; &put'
+          try nfr 'strash; &get -n; &dch -f; &nf -R 1000 -F 20 -A 20; &put'
+          try mfs 'strash; &get -n; &dch -f; &nf; &put; mfs2 -a -e -W 20 -F 30 -D 20'
+          try map 'strash; dch; map -B 0.9 -D 14000; topo'
+          try amap 'strash; ifraig; scorr; dc2; dch -f; amap -m -F 20 -A 20 -E 20'
+          try twice 'strash; &get -n; &dch -f; &nf; &put; strash; &get -n; &dch -f; &nf; &put'
