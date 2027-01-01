@@ -1,0 +1,44 @@
+name: swift
+
+# where time goes on slow paths of a finished layout
+on:
+  push:
+    branches: [swift]
+    paths:
+      - solid/paths.*
+      - .github/workflows/swift.yaml
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  paths:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RUN: '52412428710'
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: get layout
+        run: |
+          gh run download $RUN -n GDS_logs -D made
+          at=$(dirname $(find made -path '*final/nl/*.nl.v' | head -1))/..
+          echo "AT=$at" >> $GITHUB_ENV
+          echo "PDK_VERSION=$(jq -r .PDK_VERSION $(find made -name pdk.json | head -1))" >> $GITHUB_ENV
+      - uses: TinyTapeout/ciel-action@v1
+        with:
+          pdk_name: ihp-sg13cmos5l
+          pdk_version: ${{ env.PDK_VERSION }}
+          pdk_root: /home/runner/pdk
+      - run: |
+          ref=/home/runner/pdk/ihp-sg13cmos5l/libs.ref
+          top=tt_um_hhs_asic2027
+          docker run --rm -v $PWD:/w -w /w -v /home/runner/pdk:/home/runner/pdk \
+            -e LIBS="$ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_slow_1p08V_125C.lib $ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x32_c2_bm_bist_slow_1p08V_125C.lib $ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x16_c2_bm_bist_slow_1p08V_125C.lib" \
+            -e NET=$AT/nl/$top.nl.v -e SDC=$AT/sdc/$top.sdc -e SPEF=$AT/spef/nom/$top.nom.spef -e MOST=3 -e OUT=paths.json \
+            ghcr.io/librelane/librelane:3.1.0 sta -no_splash -exit solid/paths.tcl
+          head -c 1500 paths.json
+          python3 solid/paths.py paths.json $AT/nl/$top.nl.v 3
