@@ -813,6 +813,7 @@ class Clocked(Line):
         self.whole(self.T - self.T // 2, self.t / 2, self.t / 2)
         self.density = 3 / self.t
         self.tail = 0
+        self.hold = max(2, round(0.92 * self.T) - 3)    # a last bit lasts so long, and 3 clocks go by on both ways
         self.watch = self.b.wired("tape", "clock")
 
     def soonest(self, halves):
