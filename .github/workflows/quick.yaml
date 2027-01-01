@@ -1,0 +1,61 @@
+name: quick
+
+# slack of trials up to a repair step, before or after global routing
+on:
+  push:
+    branches: [swift]
+    paths:
+      - .github/workflows/quick.yaml
+
+concurrency:
+  group: quick-${{ github.sha }}
+
+jobs:
+  try:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+          - { name: base, to: RepairTiming, set: '{}' }
+          - { name: hold25, to: RepairTiming, set: '{"REPAIR_HOLD_SETUP_MARGIN": [2.5]}' }
+          - { name: steps, to: RepairTiming, set: '{"REPAIR_HOLD_SETUP_MARGIN": [3.5, 3.0, 2.5, 2.0, 1.5, 0.8]}' }
+          - { name: steps3, to: RepairTiming, set: '{"REPAIR_HOLD_SETUP_MARGIN": [3.5, 3.0, 2.5, 2.0, 1.5, 0.8], "PL_RESIZER_SETUP_SLACK_MARGIN": 3.0, "GRT_RESIZER_SETUP_SLACK_MARGIN": 2.8}' }
+    env:
+      PDK: ihp-sg13cmos5l
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: main
+          path: tt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: install tools
+        run: |
+          pip install -q -r tt/requirements.txt librelane==3.1.0
+          sed -i 's|src/config_merged.json"$|src/config_merged.json --to Project.${{ matrix.to }}"|' tt/project.py
+          grep -c "to Project.${{ matrix.to }}" tt/project.py
+      - name: change source or settings
+        run: |
+          if [ -n "${{ matrix.src }}" ]; then git checkout -q ${{ matrix.src }} -- src/*.v src/map.abc; fi
+          jq '. * ${{ matrix.set }}' src/config.json > c.json && mv c.json src/config.json
+      - name: run
+        run: |
+          ./tt/tt_tool.py --create-user-config --pdk $PDK
+          timeout 100m ./tt/tt_tool.py --harden --pdk $PDK > harden.log 2>&1 || tail -40 harden.log
+      - name: report
+        run: solid/try.sh $(echo ${{ matrix.to }} | tr A-Z a-z) 4
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: quick-${{ matrix.name }}
+          path: harden.log
