@@ -427,6 +427,8 @@ module core #(
                   b_some ? 3'd5 : b_room ? 3'd6 : {3{~(busy | took | h_stop | (h_start & f_ok) | f_after)}};
   assign x_ch   = (b_solo | b_past) ? {2'd0, b_past} : qn;
   assign x_ok   = x_live & ~hurt & ~x_wait;
+  // one word for each of these, which waits only for what it needs
+  wire x_near = x_live & ~hurt & ~b_in;
   // some need no look at rivals, so these arrive sooner than x_ok
   wire x_tape = ~b_in & y_tape & t_solo;
 
@@ -470,7 +472,7 @@ module core #(
   );
 
   // ---- fork, spawn and host start ----
-  wire do_fork = x_ok & y_fork, do_spawn = x_ok & y_spawn;
+  wire do_fork = x_near & y_fork & ~b_port & ~b_free, do_spawn = x_near & y_spawn & ~b_port & ~b_free & t_solo;
   reg [2:0] steps;  // whether time passed on each of last 3 clocks
   reg [2:0] lag;    // clocks since a count arrived, which missed 3 on its way
   always @(posedge clk or negedge rst_n) begin
@@ -567,8 +569,8 @@ module core #(
     end
   endgenerate
 
-  wire x_push = x_ok & y_push, x_pull = x_ok & y_pull;
-  wire x_mem = x_ok & (is_ld | is_st | y_push | y_pull);
+  wire x_push = x_near & y_push & t_solo & ~b_room, x_pull = x_near & y_pull & t_solo & ~b_some & ~b_out;
+  wire x_mem = (x_near & ((is_ld & ~b_out) | (is_st & ~b_solo))) | x_push | x_pull;
   wire h_tape = (h_dmem_rd | h_dmem_wr) & h_addr[9];
   wire h_data = (h_dmem_rd | h_dmem_wr | h_push | h_pull) & ~h_tape;
   wire h_mem = h_data & ~x_mem;
