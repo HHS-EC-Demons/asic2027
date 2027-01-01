@@ -86,7 +86,7 @@ class Rules:
         out["last pair read"] = so(every(d, among(number("u_core.d_hreg", 3), [7])), self.no(sending))
         out["last pair sent"] = so(every(x, among(number("u_core.x_insn", 4, 21), [9])), self.no(sending, d))
         out["last pair here"] = so(every(m, among(number("u_core.m_dst", 4), [9])), self.no(sending, d, x))
-        return out
+        return {name.replace(" ", "_"): net for name, net in out.items()}
 
 
 def main(old, new):
