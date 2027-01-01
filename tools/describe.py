@@ -385,7 +385,8 @@ class Maker:
             elif not f.name:                # all that can be done before a check comes is done by then
                 self.total(run)
                 self.count_ahead()
-                if self.tight and not self.code.mixed_in and not self.code.uneven and not self.code.slow() and (self.s.select or self.code.still()[0]):
+                whole = not (self.code.mixed_in or self.code.uneven or self.code.slow())     # a word comes in as one burst
+                if self.tight and whole and (self.s.select or self.code.still()[0]):
                     self.match(f)       # what goes on after a wrong bit should not look like a rest
                 else:
                     self.word(f)
@@ -496,7 +497,9 @@ class Maker:
                 if not n:
                     return
             self.code.say(n, load, *([due] if due != 0 else []))
-        for f in fields:
+        fields = list(fields)
+        while fields:
+            f = fields.pop(0)
             cuts = self.pieces(f)
             if f.value is not None and not f.times:
                 for c in cuts:
@@ -510,19 +513,23 @@ class Maker:
                 for c, place in zip(cuts, self.sent[f]):
                     say(c[1] + c[2], lambda reg, place=place: self.op(f"ld {reg}, {place}"), due)
                     due = 0
-            if f.times and self.tight and self.code.flows and self.s.words(f)[0] and len({n + par for _, n, par in cuts}) == 1:
-                self.flow(f, cuts)
+            sizes = {n + par for _, n, par in cuts}
+            if f.times and self.tight and self.code.flows and self.s.words(f)[0] and len(sizes) == 1:
+                more = []               # fields right behind may belong to this stream too
+                while fields and not fields[0].times and {n + par for _, n, par in self.pieces(fields[0])} == sizes:
+                    more.append(fields.pop(0))
+                self.flow(f, cuts, more)
             elif f.times:
                 self.loop(f, body, (lambda: body(due)) if due != 0 or rest else None)
             else:
                 body(due)
             due = 0
 
-    def flow(self, f, cuts):
+    def flow(self, f, cuts, more):
         """words of a field go out as one stream, so there is no time between two of these in which a next one has to be loaded"""
         n, code = cuts[0][1] + cuts[0][2], self.code
         words = [f"ld io, {place}" for place in self.sent[f]]
-        top, on = self.name("word"), self.name("on")
+        top, on, last = self.name("word"), self.name("on"), ("drive", None, len(cuts) * n * code.t)
         self.path.append(("need", f))
         self.op(words[0])
         self.drive(f"do {n} stream {{ {code.out} }}", code.ahead)
@@ -533,9 +540,13 @@ class Maker:
             self.line(word)
         self.lines.append(f"{on}:")
         self.line(f"dec z, {top}")
-        self.line("sync")
-        last = ("drive", None, len(cuts) * n * code.t)      # a next word is loaded as soon as one before has begun
-        self.path += [("loop", f, [("need", f), last], True), last]
+        self.path += [("loop", f, [("need", f), last], True), last]     # a next word is loaded as soon as one before has begun
+        for g in more:
+            cuts = self.pieces(g)
+            for c, place in zip(cuts, self.sent.get(g, cuts)):
+                self.line(f"ld io, {place}" if g.value is None else f"mov io, {self.constant(g, c)}")
+            self.path += [("need", g), ("drive", None, len(cuts) * n * code.t)]
+        self.op("sync")                 # takes a turn more once a stream has ended
 
     def ready(self, fields):
         """z counts words of a frame before it starts, so nothing but its bits takes time"""
