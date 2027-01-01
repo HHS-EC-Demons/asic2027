@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""how soon nine.s names traffic which gives it little to go by, slow uarts, slow debug ports and a sensor beside two low wires
+"""how soon nine.s names traffic which gives it little to go by, slow uarts, slow debug ports and a sensor beside two low wires,
+and how many bytes of a uart get lost after a name
 
 python3 signals/slow.py --kinds steady,text,parts --count 12 --out slow.csv
+python3 signals/slow.py --kinds steady,text,parts --bauds 9600,115200,1000000 --count 24
 python3 signals/slow.py --kinds jtag,swd --count 40 --program programs/nine.s
 python3 signals/slow.py --kinds dense --count 8
 python3 signals/slow.py --kinds sensor --count 200
@@ -36,6 +38,7 @@ SINGLE = [0x10, 0x20, 0x40]      # addresses with a single 1
 BAUDS = [4800, 2400, 1200]
 MOST = 21                   # s until a uart counts as one without a name
 PART, REST = 14, .3         # bytes in a row, and s behind these
+TOLD, SAME = 60, 12         # words we read behind a name of a uart, and as many at their end have to be right
 
 
 def letters(kind, r):
@@ -48,28 +51,44 @@ def letters(kind, r):
 
 
 def uart(kind, baud, seed):
-    """clocks and levels, their end, an answer which is right, and when each byte ends
+    """clocks and levels, their end, an answer which is right, and when each byte begins
 
     odd seeds begin in traffic, and two seeds of four are turned around
     """
     turned = seed // 2 % 2
     r = random.Random(f"{kind}{baud}{turned}{seed}")
-    bit, t, level, wave, ends = replay.CLK / baud, 30000.0, 1, [], []
+    bit, t, level, wave, sent = replay.CLK / baud, 30000.0, 1, [], []
+    last = (MOST if kind == "parts" else min(MOST, 110000 / baud)) * replay.CLK
     for n, b in enumerate(letters(kind, r), 1):
+        sent.append((t, b))
         for v in [0, *traffic.low(b, 8), 1]:
             if v != level:
                 wave.append((t, v))
                 level = v
             t += bit
-        ends.append(t)
         if kind == "parts" and n % PART == 0:
             t += REST * replay.CLK
-        if t >= MOST * replay.CLK:
+        if t >= last:
             break
-    start = 30000 + r.uniform(.1, 1) * replay.CLK if seed % 2 else 0
+    start = 30000 + r.uniform(.1, 1) * min(replay.CLK, last / 2) if seed % 2 else 0
     first = next((v for t, v in reversed(wave) if t <= start), 1)
     at = [(0, 0xFE | first ^ turned)] + [(round(t - start), 0xFE | v ^ turned) for t, v in wave if t > start]
-    return at, round(MOST * replay.CLK), readers.Answer("uart", {"data": 0}, baud, bool(turned)), [t - start for t in ends if t > start]
+    return at, round(last), readers.Answer("uart", {"data": 0}, baud, bool(turned)), [(t - start, b) for t, b in sent]
+
+
+def gap(sent, named, words):
+    """bytes which began after a name and before those we got whole, and how many words came before these"""
+    told = [w for _, w in words]
+    if len(told) < SAME:
+        return "", ""
+    flat = [b for _, b in sent]
+    i = next((i for i in range(sum(t < words[-1][0] for t, _ in sent), SAME - 1, -1) if flat[i - SAME:i] == told[-SAME:]), 0)
+    if not i:
+        return "", ""
+    n = SAME
+    while n < min(len(told), i) and flat[i - n - 1] == told[-n - 1]:
+        n += 1
+    return max(0, i - n - sum(t <= named for t, _ in sent)), len(told) - n
 
 
 class Steady(random.Random):
@@ -138,13 +157,15 @@ def one(job):
     debug = kind in ("jtag", "swd", "dense")
     at, end, truth, more = (port if debug else sensor if kind == "sensor" else uart)(kind, rate, seed)
     reader = readers.READERS["nine"]
-    words = begun(args, replay.frames(reader, args.program), at, end, 2 + debug * (2 if kind == "jtag" else 3))
+    count = 2 + (TOLD if kind not in RATES else 0 if kind == "sensor" else 2 if kind == "jtag" else 3)
+    words = begun(args, replay.frames(reader, args.program), at, end, count)
     answer, _ = reader.read([w for _, w in words])
     took = words[1][0] if answer else end
+    lost, before = gap(more, took, words[2:]) if answer and kind not in RATES else ("", "")
     verdict = "undecided" if not answer else "right" if readers.same(truth, answer) else "wrong"
     return {"kind": kind, "rate": rate, "seed": seed, "start": "mid traffic" if seed % 2 and kind not in RATES else "rest",
             "verdict": verdict, "ms": round(took / replay.CLK * 1e3, 3),
-            "bytes": "" if kind in RATES else sum(t < took for t in more),
+            "bytes": "" if kind in RATES else sum(0 < t + 10 * replay.CLK / rate < took for t, _ in more), "lost": lost, "before": before,
             "id": ["no", "yes"][verdict == "right" and [w for _, w in words[-2:]] == more] if debug else "",
             "truth": readers.told([truth]), "answer": readers.told([answer]) if answer else ""}
 
@@ -157,18 +178,20 @@ def table(rows):
     for (kind, rate), rs in by.items():
         n = collections.Counter(r["verdict"] for r in rs)
         right = [r for r in rs if r["verdict"] == "right"]
-        ms, sent = [float(r["ms"]) for r in right], [int(r["bytes"]) for r in right if r["bytes"] != ""]
+        ms, sent, lost = [float(r["ms"]) for r in right], *([int(r[k]) for r in right if r.get(k, "") != ""] for k in ("bytes", "lost"))
         lines.append([KINDS[kind], f"{rate:,} {'kHz' if kind in RATES else 'baud'}", n["right"], n["undecided"], n["wrong"],
                       *([f"{f(ms):,.3g} ms" for f in (statistics.median, max)] if ms else ["", ""]),
-                      *([f"{f(sent):.0f}" for f in (statistics.median, max)] if sent else ["", ""]),
+                      *(f"{f(some):.0f}" if some else "" for some in (sent, lost) for f in (statistics.median, max)),
                       sum(r["id"] == "yes" for r in rs) if rs[0]["id"] else ""])
-    replay.grid(["traffic", "rate", "right", "no name", "wrong", "middle time", "longest time", "middle bytes", "most bytes", "first id told"], lines)
+    replay.grid(["traffic", "rate", "right", "no name", "wrong", "middle time", "longest time", "middle bytes", "most bytes",
+                 "bytes lost after a name, middle", "most", "first id told"], lines)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--kinds", default=",".join(KINDS), help="a few kinds with commas")
     p.add_argument("--first", type=int, default=0, help="first seed")
+    p.add_argument("--bauds", default=",".join(map(str, BAUDS)), help="rates of uarts with commas")
     p.add_argument("--count", type=int, default=12, help="tries for each rate")
     p.add_argument("--program", help="another program file which answers in words of nine.s")
     p.add_argument("--play", default=str(replay.HERE / "obj" / "play"))
@@ -177,7 +200,7 @@ def main():
     args = p.parse_args()
     if args.table:
         return table([r for f in args.table for r in csv.DictReader(open(f))])
-    todo = [(args, kind, rate, seed) for kind in args.kinds.split(",") for rate in RATES.get(kind, BAUDS)
+    todo = [(args, kind, rate, seed) for kind in args.kinds.split(",") for rate in RATES.get(kind, map(int, args.bauds.split(",")))
             for seed in range(args.first, args.first + args.count)]
     rows = []
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool:
