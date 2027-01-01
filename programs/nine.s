@@ -129,13 +129,6 @@ mark:   mov h, still
         mov x, moved
         jmp ether
 
-live:   mode tape limit
-        mark uio0
-        rewind 8                # rest of a frame needs no exact clocks
-        mov h, begin
-        mov q, 30
-skip:   do 16 { edge: }         # until this frame ends
-        jmp skip
 begin:  mov x, live
         mov q, -1
         do 1 { edge: get }
@@ -163,8 +156,14 @@ head:   do 16 { p: ; edge: get }
         mov y, 5
         jal z, name
         mov z, 7
-        mov y, live
-        jmp tell
+        jal y, tell
+live:   mode tape limit
+        mark uio0
+        rewind 8                # rest of a frame needs no exact clocks
+        mov h, begin
+        mov q, 30
+skip:   do 16 { edge: }         # until this frame ends
+        jmp skip
 
 moved:  dec z, later
         ld z, [ROUND]
@@ -248,9 +247,11 @@ low:    do 1 { fall: ; q: get }
         xor x, z
         and x, 15
         claim x == 15
+        st z, [my+2]
         jal z, mine
         mov h, apart
-        or x, io, 0x8000
+        ld x, [my+2]
+        or x, 0x8000
 bytes:  push 1, x
         do 8 { p: get ispair }  # until both lines go low
         mov x, io
@@ -284,8 +285,7 @@ zeros:  do 1 { rise: get }      # then come zeros and a one
         mov q, 1                # one good request is enough here
         jmp asked
 
-lost:   ld y, [ROUND]
-        beq y, 0, reset
+lost:   bset stat, 4, reset     # a name is out
         mov q, 4                # good requests in a row a running session needs
 reset:  do 1 { rise: get }      # a line reset or a switch word
         bset io, 0, reset
