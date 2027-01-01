@@ -113,6 +113,10 @@ module core #(
   reg freed;  // `spare` has just grown
   wire [4:0] f_n;
 
+  // a copy is on its way from its parent
+  reg busy;            // until last pair has arrived
+  reg [3:0] from_tid;  // parent
+
   generate
     for (g = 0; g < N; g = g + 1) begin : slot
       wire mine = m_copy ? fill[g] : (m_tid == g[3:0]);  // all copies fill at once
@@ -139,6 +143,7 @@ module core #(
           .load_seen (seen[x_tid]),
           .fill      (fill[g]),
           .fill_lag  (fill_lag),
+          .sent      (busy & (from_tid == g[3:0])),
           .ctx       (ctxs[g*CW+:CW]),
           .x_here    (here),
           .x_wait    (x_wait),
@@ -201,9 +206,7 @@ module core #(
   reg [3:0] d_tid, d_hreg;
   // a copy sends registers of its parent down this pipeline, two at a time
   reg [2:0] cp;        // pair to send next, 0 once all 7 have left
-  reg busy;            // until last pair has arrived
   reg turn;            // last clock was not for a copy
-  reg [3:0] from_tid;  // parent
   reg from_spawn;      // which keeps its pending pin changes, as if a new thread saw these go out, while rivals share these
   wire sending = |cp;
   reg [8:0] d_pc;
@@ -535,10 +538,13 @@ module core #(
   assign load_pc = load_fresh ? h_wdata[8:0] : do_fork ? pc1 : x_insn[8:0];
 
   // ---- queues, 8 of 16 words, any thread or host at either end ----
-  reg [4:0] wp[0:7];
-  reg [4:0] rp[0:7];
+  wire [4:0] wp[0:7];
+  wire [4:0] rp[0:7];
+  wire [39:0] wps, rps;
   generate
     for (g = 0; g < 8; g = g + 1) begin : ql
+      assign wp[g] = wps[g*5+:5];
+      assign rp[g] = rps[g*5+:5];
       wire [4:0] lv = wp[g] - rp[g];
       assign s_some[g] = |lv;
       assign s_room[g] = ~lv[4];
@@ -571,19 +577,31 @@ module core #(
       .dout(dm_q)
   );
 
+  // both ends of all queues share one clock gate
+  wire [4:0] w_next = wp[q_n] + 5'd1, r_next = rp[q_n] + 5'd1;
+  reg [39:0] wps_d, rps_d;
+  always @*
+    for (j = 0; j < 8; j = j + 1) begin
+      wps_d[j*5+:5] = (q_w & (q_n == j[2:0])) ? w_next : wps[j*5+:5];
+      rps_d[j*5+:5] = (q_r & (q_n == j[2:0])) ? r_next : rps[j*5+:5];
+    end
+  gated #(
+      .W(80)
+  ) u_ends (
+      .clk  (clk),
+      .rst_n(rst_n),
+      .en   (q_w | q_r),
+      .d    ({wps_d, rps_d}),
+      .q    ({wps, rps})
+  );
+
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      for (j = 0; j < 8; j = j + 1) begin
-        wp[j] <= 5'd0;
-        rp[j] <= 5'd0;
-      end
       polys <= {32'h0000a001, 32'hedb88320};
       irq <= 1'b0;
       {q_in, q_out, q_at} <= 5'd0;
     end else begin
       {q_in, q_out, q_at} <= {q_w, q_r, q_n};
-      if (q_w) wp[q_n] <= wp[q_n] + 5'd1;
-      if (q_r) rp[q_n] <= rp[q_n] + 5'd1;
       if (h_poly) polys[h_addr[1:0]*16+:16] <= h_wdata;
       if (x_ok & y_irq) irq <= 1'b1;
       else if (h_irq_clr) irq <= 1'b0;
