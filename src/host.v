@@ -12,20 +12,20 @@ module host (
     input  wire sck,
     input  wire cs_n,
     input  wire mosi,
-    output reg  miso,
+    output wire miso,
 
-    output reg         h_imem,
-    output reg         h_dmem_rd,
-    output reg         h_dmem_wr,
-    output reg         h_push,
-    output reg         h_pull,
-    output reg         h_start,
-    output reg         h_stop,
-    output reg         h_reg,
-    output reg         h_poly,
-    output reg         h_irq_clr,
-    output reg  [ 9:0] h_addr,
-    output reg  [ 3:0] h_id,
+    output wire        h_imem,
+    output wire        h_dmem_rd,
+    output wire        h_dmem_wr,
+    output wire        h_push,
+    output wire        h_pull,
+    output wire        h_start,
+    output wire        h_stop,
+    output wire        h_reg,
+    output wire        h_poly,
+    output wire        h_irq_clr,
+    output wire [ 9:0] h_addr,
+    output wire [ 3:0] h_id,
     output reg  [15:0] h_wdata,
     input  wire        h_ack,
     input  wire        h_took,
@@ -61,11 +61,12 @@ module host (
   wire up = sck_s[1] & ~sck_s[2];
   wire down = ~sck_s[1] & sck_s[2];
 
-  // phase 0 command, 1 address, 2 data, and finished gates keep these two bits as they are here
-  (* fsm_encoding = "none" *) reg [1:0] ph;
-  reg [4:0] cnt;
-  reg [3:0] cmd;
-  reg [15:0] sh, so;
+  // phase 0 command, 1 address, 2 data
+  wire [1:0] ph;
+  wire [4:0] cnt;
+  wire [3:0] cmd;
+  reg [15:0] sh;
+  wire [15:0] so;
   wire [15:0] sh_n = {sh[14:0], mosi_s[1]};
   wire rd = (cmd == C_RD) | (cmd == C_PULL) | (cmd == C_STAT) | (cmd == C_REG);
   wire has_addr = (sh_n[7:4] == C_IMEM) | (sh_n[7:4] == C_WR) | (sh_n[7:4] == C_RD) |
@@ -84,93 +85,142 @@ module host (
     endcase
   end
 
-  reg good;
+  wire good;
+  // next level of each register
+  reg [ 1:0] ph_d;
+  reg [ 4:0] cnt_d;
+  reg [ 3:0] cmd_d;
+  reg [15:0] so_d;
+  reg miso_d;
+  reg good_d;
+  reg h_imem_d;
+  reg h_dmem_rd_d;
+  reg h_dmem_wr_d;
+  reg h_push_d;
+  reg h_pull_d;
+  reg h_start_d;
+  reg h_stop_d;
+  reg h_reg_d;
+  reg h_poly_d;
+  reg h_irq_clr_d;
+  reg [ 9:0] h_addr_d;
+  reg [ 3:0] h_id_d;
+  reg [15:0] sh_d;
+  reg [15:0] h_wdata_d;
+  always @* begin
+    ph_d = ph;
+    cnt_d = cnt;
+    cmd_d = cmd;
+    so_d = so;
+    miso_d = miso;
+    good_d = good;
+    h_imem_d = h_imem;
+    h_dmem_rd_d = h_dmem_rd;
+    h_dmem_wr_d = h_dmem_wr;
+    h_push_d = h_push;
+    h_pull_d = h_pull;
+    h_start_d = h_start;
+    h_stop_d = h_stop;
+    h_reg_d = h_reg;
+    h_poly_d = h_poly;
+    h_irq_clr_d = h_irq_clr;
+    h_addr_d = h_addr;
+    h_id_d = h_id;
+    sh_d = sh;
+    h_wdata_d = h_wdata;
+
+    h_irq_clr_d = 1'b0;
+    if (h_took) h_start_d = 1'b0;
+    if (h_ack) begin
+      {h_imem_d, h_dmem_rd_d, h_dmem_wr_d, h_push_d, h_pull_d, h_start_d, h_stop_d, h_reg_d, h_poly_d} = 9'd0;
+      if (h_imem | h_dmem_wr | h_poly) h_addr_d = h_addr + 10'd1;
+    end
+    if (h_done) begin
+      so_d   = h_valid ? h_rdata : 16'd0;
+      good_d = h_valid;
+    end
+
+    if (cs_s[1]) begin
+      ph_d   = 2'd0;
+      cnt_d  = 5'd0;
+      miso_d = 1'b0;
+    end else if (up) begin
+      sh_d  = sh_n;
+      cnt_d = cnt + 5'd1;
+      case (ph)
+        2'd0:
+        if (cnt == 5'd7) begin
+          cnt_d = 5'd0;
+          cmd_d = sh_n[7:4];
+          h_id_d = sh_n[3:0];
+          h_addr_d = 10'd0;
+          h_dmem_wr_d = 1'b0;  // a last word for tape found no free clock
+          ph_d = has_addr ? 2'd1 : 2'd2;
+        end
+        2'd1:
+        if (cnt == 5'd15) begin
+          cnt_d = 5'd0;
+          h_addr_d = sh_n[9:0];
+          ph_d = 2'd2;
+        end
+        default:
+        if (rd) begin
+          // 8 clocks to fetch, last of which carries a valid flag, then 16 data bits
+          if (cnt == 5'd0) begin
+            good_d = 1'b0;
+            h_dmem_rd_d = (cmd == C_RD);
+            h_pull_d = (cmd == C_PULL);
+            h_reg_d = (cmd == C_REG);
+            if (cmd == C_STAT) begin
+              so_d = stat;
+              good_d = 1'b1;
+              h_irq_clr_d = (h_addr[2:0] == 3'd4) & irq;  // one raised right now stays for a next read
+            end
+          end
+          if (cnt == 5'd23) begin
+            cnt_d = 5'd0;
+            h_addr_d = h_addr + 10'd1;
+          end
+        end else if (cnt == 5'd15) begin
+          cnt_d = 5'd0;
+          h_wdata_d = sh_n;
+          h_imem_d = (cmd == C_IMEM);
+          h_dmem_wr_d = (cmd == C_WR);
+          h_push_d = (cmd == C_PUSH);
+          h_start_d = (cmd == C_START);
+          h_stop_d = (cmd == C_STOP);
+          h_poly_d = (cmd == C_POLY);
+        end
+      endcase
+    end else if (down & (ph == 2'd2) & rd) begin
+      if (cnt == 5'd6) h_dmem_rd_d = 1'b0;  // tape had no free clock
+      if (cnt == 5'd7) miso_d = good;
+      else if (cnt >= 5'd8) begin
+        miso_d = so[15];
+        so_d   = {so[14:0], 1'b0};
+      end else miso_d = 1'b0;
+    end
+  end
+
+  // nothing changes while a host is quiet
+  wire busy = ~cs_s[1] | h_took | h_ack | h_done | h_irq_clr | (|ph) | (|cnt) | miso;
+  gated #(
+      .W(53)
+  ) u_small (
+      .clk  (clk),
+      .rst_n(rst_n),
+      .en   (busy),
+      .d    ({ph_d, cnt_d, cmd_d, so_d, miso_d, good_d, h_imem_d, h_dmem_rd_d, h_dmem_wr_d, h_push_d, h_pull_d, h_start_d, h_stop_d, h_reg_d, h_poly_d, h_irq_clr_d, h_addr_d, h_id_d}),
+      .q    ({ph, cnt, cmd, so, miso, good, h_imem, h_dmem_rd, h_dmem_wr, h_push, h_pull, h_start, h_stop, h_reg, h_poly, h_irq_clr, h_addr, h_id})
+  );
+
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      ph <= 2'd0;
-      cnt <= 5'd0;
-      cmd <= 4'd0;
       sh <= 16'd0;
-      so <= 16'd0;
-      miso <= 1'b0;
-      good <= 1'b0;
-      {h_imem, h_dmem_rd, h_dmem_wr, h_push, h_pull, h_start, h_stop, h_reg, h_poly, h_irq_clr} <=
-          10'd0;
-      h_addr <= 10'd0;
-      h_id <= 4'd0;
       h_wdata <= 16'd0;
     end else begin
-      h_irq_clr <= 1'b0;
-      if (h_took) h_start <= 1'b0;
-      if (h_ack) begin
-        {h_imem, h_dmem_rd, h_dmem_wr, h_push, h_pull, h_start, h_stop, h_reg, h_poly} <= 9'd0;
-        if (h_imem | h_dmem_wr | h_poly) h_addr <= h_addr + 10'd1;
-      end
-      if (h_done) begin
-        so   <= h_valid ? h_rdata : 16'd0;
-        good <= h_valid;
-      end
-
-      if (cs_s[1]) begin
-        ph   <= 2'd0;
-        cnt  <= 5'd0;
-        miso <= 1'b0;
-      end else if (up) begin
-        sh  <= sh_n;
-        cnt <= cnt + 5'd1;
-        case (ph)
-          2'd0:
-          if (cnt == 5'd7) begin
-            cnt <= 5'd0;
-            cmd <= sh_n[7:4];
-            h_id <= sh_n[3:0];
-            h_addr <= 10'd0;
-            h_dmem_wr <= 1'b0;  // a last word for tape found no free clock
-            ph <= has_addr ? 2'd1 : 2'd2;
-          end
-          2'd1:
-          if (cnt == 5'd15) begin
-            cnt <= 5'd0;
-            h_addr <= sh_n[9:0];
-            ph <= 2'd2;
-          end
-          default:
-          if (rd) begin
-            // 8 clocks to fetch, last of which carries a valid flag, then 16 data bits
-            if (cnt == 5'd0) begin
-              good <= 1'b0;
-              h_dmem_rd <= (cmd == C_RD);
-              h_pull <= (cmd == C_PULL);
-              h_reg <= (cmd == C_REG);
-              if (cmd == C_STAT) begin
-                so <= stat;
-                good <= 1'b1;
-                h_irq_clr <= (h_addr[2:0] == 3'd4) & irq;  // one raised right now stays for a next read
-              end
-            end
-            if (cnt == 5'd23) begin
-              cnt <= 5'd0;
-              h_addr <= h_addr + 10'd1;
-            end
-          end else if (cnt == 5'd15) begin
-            cnt <= 5'd0;
-            h_wdata <= sh_n;
-            h_imem <= (cmd == C_IMEM);
-            h_dmem_wr <= (cmd == C_WR);
-            h_push <= (cmd == C_PUSH);
-            h_start <= (cmd == C_START);
-            h_stop <= (cmd == C_STOP);
-            h_poly <= (cmd == C_POLY);
-          end
-        endcase
-      end else if (down & (ph == 2'd2) & rd) begin
-        if (cnt == 5'd6) h_dmem_rd <= 1'b0;  // tape had no free clock
-        if (cnt == 5'd7) miso <= good;
-        else if (cnt >= 5'd8) begin
-          miso <= so[15];
-          so   <= {so[14:0], 1'b0};
-        end else miso <= 1'b0;
-      end
+      sh <= sh_d;
+      h_wdata <= h_wdata_d;
     end
   end
 
