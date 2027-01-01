@@ -78,7 +78,7 @@ No byte is lost meanwhile, because every copy receives while its guess stands. S
 
 ## What each rule is worth
 
-`bench/rules.py` takes one rule at a time out of our source, by a change of one line. Then `nine` names all 864 hidden devices of [an earlier blind test](signals.md#made-traffic) again, and `test/test_rules.py` sends `flash_guess` 160 commands which it knows and 40 which it does not know, at 2 MHz.
+`bench/rules.py` takes one rule at a time out of our source, by a change of one line. Then `nine` of commit adecd80 names all 864 hidden devices of [an earlier blind test](signals.md#made-traffic) again, and `test/test_rules.py` sends `flash_guess` 160 commands which it knows and 40 which it does not know, at 2 MHz.
 
 | Our chip without | Devices with a right name | Devices without a name | Known commands answered right | Unknown commands left alone |
 |---|---|---|---|---|
