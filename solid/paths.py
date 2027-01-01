@@ -78,17 +78,13 @@ def main(path, net, most=3.0):
         first = next((i for i in range(len(pins) - 1, -1, -1)
                       if re.search(r"dfrb|RM_IHP|lgcp", pins[i][1]) and re.search(r"/(Q|Q_N|A_DOUT.*|GCLK)$", pins[i][0])
                       and "GCLK" not in pins[i][0]), 0)
-        launch = pins[first - 1][3] if first else 0.0
-        took = collections.Counter()
+        launch = float((c.get("source_clock_path") or [{"arrival": 0}])[-1]["arrival"]) * NS
+        took = collections.Counter({"memory" if pins[first][1].startswith("RM_") else "flop": pins[first][3] - launch})
         depth = count = 0
         through = []
-        for (_, _, was_at, t0, _), (pin, kind, at, t1, p) in zip(pins[max(first - 1, 0):], pins[max(first, 1):]):
+        for (_, _, was_at, t0, _), (pin, kind, at, t1, p) in zip(pins[first:], pins[first + 1:]):
             if at == was_at:
-                if kind.startswith("RM_"):
-                    took["memory"] += t1 - t0
-                elif "dfrb" in kind:
-                    took["flop"] += t1 - t0
-                elif SLOW.fullmatch(kind):
+                if SLOW.fullmatch(kind):
                     took["hold"] += t1 - t0
                 elif ONE_IN.fullmatch(kind):
                     took["buffers"] += t1 - t0
