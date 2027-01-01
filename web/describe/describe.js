@@ -523,8 +523,13 @@ class Maker {
       if (!left) this.code.say(n, load, at);
       else if (n > 1) this.code.say(n - 1, left, at);
     };
-    for (const f of fields) {
-      const cuts = this.pieces(f);
+    const size = (f) => {
+      const all = new Set(this.pieces(f).map((c) => c[1] + c[2]));
+      return all.size === 1 ? [...all][0] : 0;
+    };
+    const todo = [...fields];
+    while (todo.length) {
+      const f = todo.shift(), cuts = this.pieces(f);
       if (f.value !== null && !f.times) {
         for (const c of cuts) {
           const v = this.constant(f, c);
@@ -539,18 +544,21 @@ class Maker {
           say(c[1] + c[2], (reg) => this.op(`ld ${reg}, ${this.sent.get(f)[k]}`), k ? 0 : at);
         });
       };
-      const even = new Set(cuts.map((c) => c[1] + c[2])).size === 1;
-      if (f.times && this.tight && this.code.flows && this.s.words(f)[0] && even) this.flow(f, cuts);
-      else if (f.times) this.loop(f, () => body(), due !== 0 || rest ? () => body(due) : null);
+      if (f.times && this.tight && this.code.flows && this.s.words(f)[0] && size(f)) {
+        const more = []; // fields right behind may belong to this stream too
+        while (todo.length && !todo[0].times && size(todo[0]) === size(f)) more.push(todo.shift());
+        this.flow(f, cuts, more);
+      } else if (f.times) this.loop(f, () => body(), due !== 0 || rest ? () => body(due) : null);
       else body(due);
       due = 0;
     }
   }
 
   // words of a field go out as one stream, so there is no time between two of these in which a next one has to be loaded
-  flow(f, cuts) {
+  flow(f, cuts, more) {
     const n = cuts[0][1] + cuts[0][2], { code } = this, words = this.sent.get(f).map((place) => `ld io, ${place}`);
     const top = this.name("word"), on = this.name("on"), need = { kind: "need", field: f };
+    const last = { kind: "drive", first: null, clocks: cuts.length * n * code.t };
     this.path.push(need);
     this.op(words[0]);
     this.drive(`do ${n} stream { ${code.out} }`, code.ahead);
@@ -559,9 +567,13 @@ class Maker {
     for (const word of words) this.line(word);
     this.lines.push(`${on}:`);
     this.line(`dec z, ${top}`);
-    this.line("sync");
-    const last = { kind: "drive", first: null, clocks: cuts.length * n * code.t }; // a next word is loaded as soon as one before has begun
-    this.path.push({ kind: "loop", field: f, steps: [need, last], first: 1 }, last);
+    this.path.push({ kind: "loop", field: f, steps: [need, last], first: 1 }, last); // a next word is loaded as soon as one before has begun
+    for (const g of more) {
+      const numbers = this.pieces(g);
+      numbers.forEach((c, k) => this.line(g.value === null ? `ld io, ${this.sent.get(g)[k]}` : `mov io, ${this.constant(g, c)}`));
+      this.path.push({ kind: "need", field: g }, { kind: "drive", first: null, clocks: numbers.length * n * code.t });
+    }
+    this.op("sync"); // takes a turn more once a stream has ended
   }
 
   // z counts words of a frame before it starts, so nothing but its bits takes time
