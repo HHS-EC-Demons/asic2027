@@ -542,6 +542,12 @@ Our chip heard 92,430 exchanges with 16,050,191 level changes for this. For 42 l
 | 129 and 401, one side, and 780, wrong | each message is always the same, so little tells one reading from another. An answer lost its first two bits, a UART was read as another line code, and two wires were swapped |
 | 676, one side, and 548, wrong | one line code was read as another one close to it |
 
+#### Simulation against our boards
+
+Our simulation played all 1,000 languages with equal scripts on a whole board made from our source, and 999 got the verdict of our boards. Of these [run 53007386127](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53007386127) played 989 before GitHub's time limit ended four of its parts, and [run 53090689507](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53090689507) played the other 11.
+
+Language 269 was learned on a board and broken in simulation, by a fault of our script. Two parts of a long talk share 40 changes, and our script joins both where these are equal. Just before one of these changes our chip looked away in one part and not in another, so both told slightly different times and nothing was equal. Our script now [allows this difference beside a look](https://github.com/HHS-EC-Demons/asic2027/commit/2fc81418), and with this repair simulation learns [language 269 too](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53089945871).
+
 Both strangers and our chip sit in one FPGA here, so no pad, cable or other chip had a part, and languages come from [`draw.py`](../invented/draw.py), which we wrote.
 
 ## Our chip on an Arty
