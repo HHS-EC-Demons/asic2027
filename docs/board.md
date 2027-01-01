@@ -202,6 +202,19 @@ This run used the board of our fifth one, and [its raw log](bench/bench_acorn_20
 | `lottery-inside` | passed with 8,640 of 8,640 answers equal |
 | `lottery` | passed with 8,625 of 8,640 answers equal over two real pins, and all 15 others belong to devices whose two real pins move at one clock |
 
+### Rules of our eighth run
+
+We push these rules before this run, to publish its log whatever comes out. Our bitstream stays as in our seventh run, and our programs, answers and script are newer.
+
+| Part | Rule |
+|---|---|
+| File | `bench_acorn.pyz` of 840,858 bytes, with sha256 `630a6dea085d6322f728cdf1417c51b547fe87cf3819f66910c705c809fc441a`. Each file inside equals one of [run 53122806347](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53122806347) and of commit 3256c0ee |
+| `nine` and `played` | load `programs/nine.s` of commit 58235dbc, where our seven runs loaded adecd80 |
+| `lottery` and `lottery-inside` | count against new answers of this program in [lottery.csv](../board/lottery.csv), 8,640 each, and only devices whose two real pins move at one clock may differ |
+| `learn` | is new in a whole run, and plays our [languages of practice](#practice-on-real-boards) for 8 minutes |
+| Board | whichever of acorn-willow, acorn-sycamore, acorn-holly and acorn-olive is free |
+| Tries | a first run which loads our chip counts |
+
 ## Hidden devices on a real FPGA
 
 `lottery` plays devices of our [larger blind test](signals.md#larger-blind-test) into our chip on a real FPGA, and compares each answer with a simulation of equal levels and equal delays. We fixed these rules before any run of this check on hardware.
