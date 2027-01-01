@@ -192,6 +192,8 @@ A proof which reads a signal of our chip also passes for a chip where this signa
 
 `test/mutants.py` changes each operator, constant, condition and assignment of our source once, 1,902 changes in all, and [faults.csv](faults.csv) says how each one ended. One builds no chip, 16 change nothing for any input from any state, which `formal/alike.py` proves, and 139 only change registers while nobody can read these, which `formal/unused.py` proves. [Run 52772851355](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52772851355) catches all 1,746 others, 1,705 with a test and 41 with a proof.
 
+`formal/port.py` runs our proof of `src/host.v` once for each of 187 such changes in this file, and [run 53162059383](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53162059383) catches 170. 4 others build no chip, and 13 change only what registers hold after a reset. Nobody can read 11 of these 13, and `test/test_reset.py` notices 2.
+
 ## Gates with delays
 
 Our layout tool writes down how long each gate and each wire takes, for slow, typical and fast silicon. `test/delays.py` puts these delays into our finished gates, and tests then run on gates which answer as late as real ones would.

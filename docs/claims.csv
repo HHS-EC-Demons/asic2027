@@ -671,3 +671,4 @@ signals.md,"| 1,000,000 | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 0, 23 | 20, 63 |",53122812
 signals.md,"| 1,000,000 | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 0, 23 | 20, 63 |",53122812671,"slow .58235dbc.*steady",find,"^\| lines of text without a rest \| 1,000,000 baud \| .* \| (\d+) \| (\d+) \|  \|",
 protocols.md,"Up to 8 bytes after a name got lost in our tries where a sender rests",53099254913,"slow .now, parts.*1200",find,"1,200 baud \| .* \| (\d+) \|  \|",
 protocols.md,"up to [67 where a sender never does]",53122812671,slow .58235dbc.*12.$,find,"random bytes without a rest \| 2,400 baud \| .* \| (\d+) \|  \|",
+architecture.md,"runs our proof of `src/host.v` once for each of 187 such changes in this file, and [run 53162059383](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53162059383) catches 170. 4 others build no chip, and 13 change",53162059383,port,find,"^PORT (\d+) changes, (\d+) caught, (\d+) no build, (\d+) missed",
