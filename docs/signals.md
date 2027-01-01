@@ -317,6 +317,8 @@ We finished commit adecd80 and pushed this commit first, and only then 864 new c
 
 828 of 850 right names came with every later word as sent and 22 with a word nobody sent there. All 16 cases of spi at 5 MHz with frames of up to 129 bytes are among these, because such a frame holds 625,000 bytes a second while a host reads at most 312,500 words a second from our chip. 2 more with shorter frames lose words here too, and 16 of these 18 are whole on our C copy with a host which reads 1,250,000 words a second. In 6 cases, 3 of spi at 5 MHz and 3 of swd at 10 MHz, a frame or message ran while our chip told a name, and this one came out wrong.
 
+Our host port now takes a host at 15 MHz, which reads 625,000 words a second. We played these 864 cases again with program 58235dbc, and of 851 right names 847 came whole with such a host in [run 53164298832](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53164298832), while 830 did with a host at 7.5 MHz in [run 53147407202](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53147407202). All 89 spi cases with a name are whole now, and 71 were before.
+
 All 14 cases without a name get a right one on our C copy once traffic goes on, after 43 to 386 ms. Of these 10 have noise on a free wire, which takes room on our tape, and each of these 10 waves got a right name where free wires stood still.
 
 ### Larger blind test
