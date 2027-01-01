@@ -2,6 +2,7 @@
 // plays both ends of described protocols against our chip
 //   bench tasks.txt part parts, prints one line of json for each protocol
 //   bench search library.txt id, hides one protocol among all of a library
+//   bench raw levels.txt, plays levels as these stand in a file, see margin.py
 #include <algorithm>
 #include <cstring>
 #include <fstream>
@@ -441,6 +442,37 @@ string play(const Task &t, const string &text, int role, long &clocks) {
   return why;
 }
 
+// a program, a dot, changes of wires as clock, wire and level, and a dot, prints what a host got
+int raw(const char *path) {
+  std::ifstream in(path);
+  string line;
+  while (getline(in, line)) {
+    vector<vector<uint16_t>> program;
+    do {
+      std::istringstream words(line);
+      program.emplace_back();
+      for (unsigned x; words >> std::hex >> x;) program.back().push_back(x);
+    } while (getline(in, line) && line != ".");
+    auto top = std::make_unique<Vchip>();
+    World w(top.get(), 4);
+    w.end = 1l << 60;
+    w.reset();
+    w.load(program);
+    long start = w.now, at = 0;
+    while (getline(in, line) && line != ".") {
+      std::istringstream change(line);
+      int wire, level;
+      change >> at >> wire >> level;
+      w.drive(start + at, wire, level);
+    }
+    w.until(start + at + 4000);
+    for (auto x : w.host.got) printf("%x ", x);
+    printf("\n");
+    top->final();
+  }
+  return 0;
+}
+
 #include "search.h"
 
 // a protocol which our chip has to name out of a library
@@ -468,6 +500,7 @@ int search(const char *path, int id) {
 
 int main(int n, char **a) {
   if (n == 4 && !strcmp(a[1], "search")) return search(a[2], atoi(a[3]));
+  if (n == 3 && !strcmp(a[1], "raw")) return raw(a[2]);
   if (n < 4) return fprintf(stderr, "write bench tasks.txt part parts\n"), 1;
   int part = atoi(a[2]), parts = atoi(a[3]);
   auto all = read(a[1]);
