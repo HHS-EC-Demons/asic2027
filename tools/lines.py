@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """line codes of describe.py, how bits of each go out and come in on our chip"""
 
-from itertools import groupby, product
+from itertools import combinations, groupby, product
 from math import ceil, floor
 
 CLK = 60_000_000
@@ -213,6 +213,17 @@ class Line:
         self.ready()
         self.b.hear(f"do {n} {{ {self.each} }}", n * self.t)
         self.heard(n)
+
+    def slow(self):
+        """whether bits come in one by one, since one delay is too short"""
+        return False
+
+    def same(self, n):
+        """n bits have to come in as io holds these, a first other one goes on at h"""
+        each, heard = self.each, self.heard
+        self.each, self.heard = each.replace("get", "get ismatch"), lambda n: None
+        self.hear(n)
+        self.each, self.heard = each, heard
 
     def expect(self, bits):
         """bits of a lead, first one first"""
@@ -457,6 +468,7 @@ class Biphase(Halves):
 class Uart(Line):
     first = None
     ends = True
+    each = "p: get"
     start = "p"             # delay before a start bit
 
     def setup(self):
@@ -477,21 +489,23 @@ class Uart(Line):
             self.whole(run * self.T, run * self.t, self.t)
 
     def ways(self):
-        """delays for a start bit, parts of a character and stop bits, so that no level is too long or too short"""
-        n, stop, low = self.still()[1] - self.s.stop, self.s.stop, floor(self.t)
-        best = None
-        for first in range(n, 0, -1):           # one burst for a character if that will do
-            for p, q, start, rest in product((low, low + 1), (low, low + 1), "pq", "pq"):
-                at = {"p": p, "q": q}
-                off = self.even([p] * first + [q] * (n - first) + [at[rest]] * stop + [at[start]], n + 1 + stop)
+        """delays for a start bit, for parts of a character and for stop bits, so that no level is too long or too short"""
+        n, stop, low, best = self.still()[1] - self.s.stop, self.s.stop, floor(self.t), None
+        for cuts in ((), *((i,) for i in range(1, n)), *combinations(range(1, n), 2)):     # as few bursts as will do
+            ends = (0, *cuts, n)
+            sizes = [b - a for a, b in zip(ends, ends[1:])]
+            for p, start, rest in product((low, low + 1), "pq", "pq"):
+                at = {"p": p, "q": 2 * low + 1 - p}
+                steps = [at["pq"[i % 2]] for i, k in enumerate(sizes) for _ in range(k)]
+                off = self.even(steps + [at[rest]] * stop + [at[start]], n + 1 + stop)
                 if best is None or off < best[0]:
-                    best = off, at, first, start, rest
+                    best = off, at, sizes, start, rest
             if best[0] <= 0:
                 break
         else:
             raise Limit(f"too fast, a level of a character is {best[0]:.2f} clocks off with any delays")
-        _, self.at, first, self.start, self.stops = best
-        self.bits = [(first, "p", self.at["p"])] + ([(n - first, "q", self.at["q"])] if n > first else [])
+        _, self.at, sizes, self.start, self.stops = best
+        self.parts_of = [(k, "pq"[i % 2], self.at["pq"[i % 2]]) for i, k in enumerate(sizes)]
 
     def still(self):
         return (self.s.char + (self.s.parity is not None) + self.s.stop,) * 2
@@ -518,7 +532,7 @@ class Uart(Line):
         self.soon = (self.s.stop - 0.5) * self.t
         b.set("q", self.q)
         b.hear("do 1 { q: is0 }", self.t / 2)
-        b.hear(f"do {n} {{ p: get }}", n * self.t)
+        b.hear(f"do {n} {{ {self.each} }}", n * self.t)
         b.hear("do 1 { p: is1 }", self.t)
         self.heard(n)
 
@@ -526,7 +540,7 @@ class Uart(Line):
         b = self.b
         if b.tight:
             b.drive(f"do 1 {{ {self.start}: {self.mark} }}", self.at[self.start])
-            self.say_parts(load, self.bits)
+            self.say_parts(load, self.parts_of)
             b.drive(f"do {self.s.stop} {{ {self.stops}: {self.rest} }}", self.at[self.stops])
             return
         b.drive(f"do 1 {{ p: {self.mark} }}", self.T)
@@ -620,9 +634,12 @@ class Pulse(Line):
         self.b.mode(*self.rx("limit"))
         self.window = self.pause
 
+    def slow(self):
+        return max(self.sample, self.window or 0) > LONGEST
+
     def hear(self, n):
         soon, self.soon = self.soon, self.span - self.sample       # a short bit may stand before a next one
-        if max(self.sample, self.window or 0) > LONGEST:
+        if self.slow():
             self.slowly(n, self.edge_on, self.window, self.sample, min(soon, self.soon))
             self.keep(n)
             return
@@ -811,9 +828,12 @@ class Clocked(Line):
         if not self.s.select:
             self.b.mode(*self.rx("limit"))
 
+    def slow(self):
+        return not self.s.select and 1.5 * self.t > LONGEST
+
     def hear(self, n):
         pause = None if self.s.select else 1.5 * self.t
-        if pause and pause > LONGEST:
+        if self.slow():
             self.slowly(n, self.take, pause, 0, self.t)
             return
         if pause:

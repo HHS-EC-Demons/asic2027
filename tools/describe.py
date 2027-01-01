@@ -380,8 +380,11 @@ class Maker:
             elif not f.name:                # all that can be done before a check comes is done by then
                 self.total(run)
                 self.count_ahead()
-                self.word(f)
-                self.op("xor x, y", "claim x == 0")
+                if self.tight and not self.code.uneven and not self.code.slow() and (self.s.select or self.code.still()[0]):
+                    self.match(f)       # what goes on after a wrong bit should not look like a rest
+                else:
+                    self.word(f)
+                    self.op("xor x, y", "claim x == 0")
                 self.lose("x")
             else:
                 self.word(f)
@@ -399,6 +402,15 @@ class Maker:
                 begun = True
             known.add(f.name)
             self.answer(known)
+
+    def match(self, f):
+        """a check in x is compared bit by bit as it comes in, so nothing is left to do after its last bit"""
+        self.op("mov y, x")
+        for at, n, par in self.pieces(f):
+            self.piece(f, None, at, n, par)
+            self.op("mov io, q")
+            self.lose("p", "q")
+            self.code.same(n + par)
 
     def count_ahead(self):
         """z for an answer, once nothing else needs z"""
@@ -731,11 +743,14 @@ def reply(m):
         if a:
             m.set("p", max(2, c.T // 4))
         late = 1                    # a first of these edges comes after half a clock
-        for k in chunks(a):
+        early = m.tight and a > 1   # then a last one comes on a pad, and wires change before
+        for k in chunks(a - early):
             m.hear(f"do {k} {{ {c.shift}: }}", c.soonest(2 * k - late))
             late = 0
         m.wire(ck=m.wired("uio", "clock"), out=c.talk_on)
         m.mode(*c.tx())
+        if early:
+            m.drive(f"do 1 {{ {c.shift}: }}", c.soonest(2))
         m.give(s.reply, due=c.soonest(2 if a else 1))
         m.set("p", max(2, c.T // 4))
         m.drive(f"do 1 {{ {c.take}: ; p: dz }}", c.soonest(1))
