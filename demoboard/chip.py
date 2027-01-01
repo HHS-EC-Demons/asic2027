@@ -107,13 +107,20 @@ class Chip:
                 wires[i].init(Pin.OUT, value=1)
 
     def clock(self, mhz):
+        self.rest()
         self.tt.clock_project_PWM(mhz * 1000000)
         self.mhz, self.ratio = mhz, round(machine.freq() / mhz / 1e6)       # clocks of an RP2350 for one of ours
         self.reset()
 
+    def rest(self):
+        """stops all threads, since a reset or a new clock in mid write could change a word"""
+        self.quiet()
+        self.stop(0xFFFF)
+        time.sleep_ms(1)
+
     def reset(self):
         """its memories keep all words"""
-        self.quiet()
+        self.rest()
         for pin in self.ui[:5]:
             pin(1)                  # one which we do not drive stays an input
         self.tt.reset_project(True)
