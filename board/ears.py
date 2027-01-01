@@ -195,7 +195,12 @@ def split(words):
     return out
 
 
-def joined(talk, words, first, count):
+def near(a, b):
+    """may two words tell one change, if our host looked away beside this change or one before"""
+    return abs(clocks_of(a) - clocks_of(b)) <= 2 * BACK + 64 * bool((a | b) & 0x800)
+
+
+def joined(talk, words, first, count, looked=False):
     """a talk so far, as a first word and then words of each change, with one more part, which begins with changes we have already"""
     some = split(words)
     if len(some) != count:
@@ -203,7 +208,7 @@ def joined(talk, words, first, count):
     talk = talk or [words[:1]]
     known = talk[1 + first:]
     for a, b in list(zip(known, some))[1:]:                     # a first one counts from where this part began
-        if a[-1] >> 12 != b[-1] >> 12 or len(a) == len(b) == 1 and a != b:
+        if a[-1] >> 12 != b[-1] >> 12 or len(a) == len(b) == 1 and a != b and not (looked and near(a[0], b[0])):
             raise Torn("two parts differ where both have same changes")
     return talk + some[len(known):]
 
@@ -283,7 +288,7 @@ class Ears:
                 try:
                     look, pairs = slow is None, bool(slow)
                     words = self.again(reel["stops"], pairs, look) if reel["stops"] else self.part(reel["clocks"], pairs, look)
-                    talk = joined(talk, cleaned(words) if pairs else words, reel["first"], reel["changes"])
+                    talk = joined(talk, cleaned(words) if pairs else words, reel["first"], reel["changes"], pairs)
                     break
                 except Slow:
                     slow = True
