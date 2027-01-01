@@ -6,6 +6,7 @@ import random
 
 import cocotb
 from cocotb.triggers import Timer
+from cocotb.utils import get_sim_time
 
 import uart
 from chip import fresh, program
@@ -67,6 +68,38 @@ async def two_bits(dut, at, flip, late):
     r = random.Random(f"{at}{flip}{late}")
     pause = 100 if late and at < 7 else 300         # in mid traffic only a rest tells its level, unless this is text
     await listen(dut, (fixed(r, at) for _ in itertools.count()), flip, late, pause)
+
+
+@cocotb.test()
+@cocotb.parametrize(baud=[115200, 1000000])
+async def all_bytes_after_a_rest(dut, baud):
+    """a name comes in mid traffic, and a rest of 24 bits then tells where a byte begins"""
+    c = await fresh(dut)
+    await c.load(program("nine"))
+    await c.frame(10, addr=2, words=[0x4CD1, 0])
+    r, said, rests = random.Random(baud), [], []
+
+    async def talk():
+        while True:
+            for _ in range(14):
+                said.append(r.randrange(256))
+                await uart.send(lambda v: c.set_uio(2, v), said[-1:], baud)
+            rests.append((get_sim_time("us"), len(said)))
+            await Timer(24000000 // baud, "us")
+
+    cocotb.start_soon(talk())
+    await Timer(1234, "us")
+    await c.go(0)
+    n, wires = await c.drain(1, 2, tries=20000)
+    named = get_sim_time("us")
+    assert (NAMES[n], wires >> 5 & 31, RATES[wires & 31]) == ("uart", 22, baud)
+    told = []
+    while len([1 for at, _ in rests if at > named]) < 4:
+        told += await c.drain(1, 1, tries=20000)
+    first = next(i for at, i in rests if at > named)
+    dut._log.info(f"{len(told)} words told, {len(said) - first} bytes sent after a rest")
+    want = said[first:first + 28]
+    assert any(told[i:i + 28] == want for i in range(len(told))), f"told {told}, sent {want}"
 
 
 @cocotb.test()
