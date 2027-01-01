@@ -29,15 +29,21 @@ idle:   mov x, pins
         or x, y                 # start, eight bits, odd parity, stop
         mov z, 11
 bit:    mov io, x
+        mov h, held
         do 1 { q: put }
-        do 1 { q: is1 c0 }      # a host may hold clock low to stop us, then this byte goes again
-        do 1 { p: cz }
+        do 1 { q: is1 c0 }
+sent:   do 1 { p: cz }
         shr x, 1
         dec z, bit
         mov x, 0
         st x, [BOX]
+        mov h, stop
         do 2 { p: }
         jmp idle
+
+held:   mov h, stop             # a host may hold clock low to stop us, then this byte goes again
+        do 1 { now: is1 c0 }    # after a short pulse it is high again by now
+        jmp sent
 
 listen: wire in=uio3 ck=uio2 out=uio3
         do 1 { now: is0 ; p: is0 c0 }   # a short pulse is no request

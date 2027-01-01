@@ -67,7 +67,7 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 | `uart_rx` | receiver | 115,200 baud, from a sender 2 percent faster | 1 | 10 | 56 bytes |
 | `spi_ctrl` | controller | 1 MHz | 1 | 25 | 270 bytes each way |
 | `i2c_regs` | target with 16 registers | 400 kHz | 3 | 52 | 187 bytes |
-| `ps2_device` | keyboard side | 12.5 kHz | 2 | 55 | 6 bytes, both ways |
+| `ps2_device` | keyboard side | 12.5 kHz | 2 | 60 | 6 bytes, both ways |
 | `swd_target` | target | 500 kHz | 1 | 80 | 51 transfers |
 | `jtag_tap` | target | 500 kHz | 2 | 100 | 106 scans |
 | `ws2812_tx` | sender for 34 LEDs | 800 kHz | 2 | 29 | 136 colours |
