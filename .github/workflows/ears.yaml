@@ -1,7 +1,7 @@
 name: ears
 
 # our chip learns languages by ear on a board, first on paper and then in simulation of a whole board from our source
-# board/ears.plan may have a line `paper seed count` and a line `board seed count machines`
+# board/ears.plan may have a line `paper seed count` and a line `board seed count machines`, which ends with a part to play this one alone
 on:
   push:
     branches: [ears]
@@ -27,9 +27,9 @@ jobs:
       - uses: actions/checkout@v7
       - id: read
         run: |
-          while read what seed many machines; do
+          while read what seed many machines part; do
             [ $what = paper ] && echo "paper=$seed $many" >> $GITHUB_OUTPUT
-            [ $what = board ] && printf 'seed=%s\nmany=%s\nmachines=%s\nparts=[%s]\n' $seed $many $machines $(seq -s, 1 $machines) >> $GITHUB_OUTPUT
+            [ $what = board ] && printf 'seed=%s\nmany=%s\nmachines=%s\nparts=[%s]\n' $seed $many $machines ${part:-$(seq -s, 1 $machines)} >> $GITHUB_OUTPUT
           done < board/ears.plan
           cat $GITHUB_OUTPUT
 
