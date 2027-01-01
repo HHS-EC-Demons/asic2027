@@ -465,7 +465,7 @@ int raw(const char *path) {
       change >> at >> wire >> level;
       w.drive(start + at, wire, level);
     }
-    w.until(start + at + 4000);
+    w.until(start + at + 2000);
     for (auto x : w.host.got) printf("%x ", x);
     printf("\n");
     top->final();
