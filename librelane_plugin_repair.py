@@ -8,13 +8,15 @@ to them fill Metal3. These steps give repair a copy of the library with a higher
 limit. Its limits on edges and load stay.
 
 RepairPlacedTiming and RepairTiming, before and after global routing, give hold
-repair a setup margin of its own. A register may have both a long and a short
+repair setup margins of its own. A register may have both a long and a short
 path, and with one margin for both repairs it gets no delay cell even where
-slow silicon has time left.
+slow silicon has time left. Hold repair runs once for each margin, largest
+first, so a delay cell only goes on a long path if no other place is left.
 """
 import os
 import re
 from decimal import Decimal
+from typing import List
 
 from librelane.config import Variable
 from librelane.steps import OpenROAD, Step
@@ -63,18 +65,22 @@ class RepairRoutedDesign(OpenROAD.RepairDesignPostGRT):
 
 
 def own_margin(step, path, theirs):
-    """a copy of a LibreLane script where hold repair has its own setup margin"""
+    """a copy of a LibreLane script where hold repair has its own setup margins"""
     text = open(path).read()
-    old = f"hold_args -setup_margin $::env({theirs})"
-    if text.count(old) != 1:
-        raise ValueError(f"no setup margin for hold repair in {path}")
+    for old, new in ((f"lappend hold_args -setup_margin $::env({theirs})", ""),
+                     ("log_cmd repair_timing {*}$hold_args",
+                      "foreach margin $::env(REPAIR_HOLD_SETUP_MARGIN) { log_cmd repair_timing {*}$hold_args -setup_margin $margin }")):
+        if old not in text:
+            raise ValueError(f"no {old} in {path}")
+        text = text.replace(old, new)
     path = os.path.join(step.step_dir, "repair_timing.tcl")
     with open(path, "w") as f:
-        f.write(text.replace(old, "hold_args -setup_margin $::env(REPAIR_HOLD_SETUP_MARGIN)"))
+        f.write(text)
     return path
 
 
-MARGIN = Variable("REPAIR_HOLD_SETUP_MARGIN", Decimal, "Setup slack that hold repair leaves.", units="ns", default=Decimal("0.5"))
+MARGIN = Variable("REPAIR_HOLD_SETUP_MARGIN", List[Decimal], "Setup slack that each pass of hold repair leaves.", units="ns",
+                  default=[Decimal("0.5")])
 
 
 @Step.factory.register()
