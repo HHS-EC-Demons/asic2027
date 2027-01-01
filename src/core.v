@@ -392,10 +392,10 @@ module core #(
   wire is_dec = is_br & ~x_insn[29] & (x_insn[28:26] == 3'd6);
 
   wire t_run = run[x_tid], t_rf = rf[x_tid];
-  // whether a rival lives, asked for one thread only, since alive comes late
+  // whether a rival lives or is on its way, asked for one thread only, since alive comes late
   wire [3:0] t_root = roots[x_tid*4+:4];
   reg [N-1:0] rivals;
-  always @* for (i = 0; i < N; i = i + 1) rivals[i] = alive[i] & (roots[i*4+:4] == t_root) & (x_tid != i[3:0]);
+  always @* for (i = 0; i < N; i = i + 1) rivals[i] = (alive[i] | fill[i]) & (roots[i*4+:4] == t_root) & (x_tid != i[3:0]);
   wire t_solo = ~|rivals;
   wire [1:0] t_hs = hs[x_tid*2+:2];
   wire own = x_insn[9];  // private page, and no sum leaves it
