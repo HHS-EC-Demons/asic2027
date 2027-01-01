@@ -11,8 +11,8 @@ Try our chip in [your browser](https://asic2027.netlify.app), or begin with a [t
 | Result | What this means | Shown on |
 |---|---|---|
 | **10,282&nbsp;of&nbsp;10,560** | hidden devices of UART, SPI, I2C, USB, Ethernet, JTAG, SWD, PS/2 and CAN, on four wires in any order, get a right name, 278 get none and none a wrong one. A public lottery drew these cases after our program was final, and in a first lottery an older program named 8,475 of 8,640 right and 1 wrong, [signals](docs/signals.md) | source |
-| **8,640&nbsp;of&nbsp;8,640** | cases of our first lottery, with up to 4,096 changes each, get our simulation's answer from a real FPGA at 60 MHz in each of three runs, and 8,625 to 8,638 do where two wires cross real pins, [board](docs/board.md) | FPGA board |
-| **29&nbsp;of&nbsp;29** | checks pass on this public board in our seventh run, where OpenOCD, a flash and seven Linux drivers talk with our chip, [board](docs/board.md) | FPGA board |
+| **8,640&nbsp;of&nbsp;8,640** | cases of our first lottery, with up to 4,096 changes each, get our simulation's answer from a real FPGA at 60 MHz in each of four runs, and 8,625 to 8,638 do where two wires cross real pins, [board](docs/board.md) | FPGA board |
+| **30&nbsp;of&nbsp;30** | checks pass on a public board in our eighth run, where OpenOCD, a flash and seven Linux drivers talk with our chip, [board](docs/board.md) | FPGA board |
 | **9&nbsp;of&nbsp;9** | checks pass at a first try on a real Tiny Tapeout demo board, with a copy of 2 threads at 12 MHz in its FPGA, [day one](docs/demoboard.md#a-small-copy-on-a-real-demo-board) | demo board |
 | **33&nbsp;of&nbsp;33** | protocols we had no program for run with our source frozen, [protocols](docs/protocols.md) | source, gates |
 | **962&nbsp;of&nbsp;1,000** | protocols which a public lottery drew work in both roles, 38 stop at a timing limit and none is wrong, after 947, 50 and 3 in a first draw, [invented](docs/invented.md) | source |
