@@ -21,7 +21,7 @@ module tape (
     input wire       hold,   // a listener is still busy, so time stands still
     input wire       looked, // a burst of whoever marks has seen this moment
 
-    output reg  [15:0] tn,    // time seen by listeners
+    output wire [15:0] tn,    // time seen by listeners
     output wire [ 7:0] tn_step,  // clocks passing for listeners on this clock
     output wire        moves,    // a step on this clock, maybe of no time
     output reg  [ 3:0] tl,    // levels seen by listeners, after a last step
@@ -135,6 +135,23 @@ module tape (
   assign moves = ~back & ~drop & (live | go);
   assign tn_step = (back | drop) ? 8'd0 : live ? 8'd1 : go ? add + {7'd0, catch_up} : 8'd0;
 
+  // upper bits of a count move once in 16 clocks
+  wire [15:0] tn1 = tn + {8'd0, tn_step};
+  reg [3:0] tn_low;
+  always @(posedge clk or negedge rst_n)
+    if (!rst_n) tn_low <= 4'd0;
+    else tn_low <= tn1[3:0];
+  assign tn[3:0] = tn_low;
+  gated #(
+      .W(12)
+  ) u_tn (
+      .clk  (clk),
+      .rst_n(rst_n),
+      .en   ((|tn_step[7:1]) | (&tn_low)),
+      .d    (tn1[15:4]),
+      .q    (tn[15:4])
+  );
+
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       rd <= 9'd0;
@@ -142,7 +159,6 @@ module tape (
       e <= 16'd0;
       {ev, get} <= 2'b00;
       k <= 3'd3;
-      tn <= 16'd0;
       {tl, tw, wide, other} <= 10'd0;
       live <= 1'b1;
     end else if (back) begin
@@ -158,7 +174,6 @@ module tape (
       {ev, get} <= 2'b00;
       live <= 1'b0;
     end else begin
-      tn <= tn + {8'd0, tn_step};
       if (moves) {tw, wide, other} <= {tl, |tn_step[7:1], turn};
       get <= fetch;
       if (get) begin

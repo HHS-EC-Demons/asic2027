@@ -50,10 +50,22 @@ module core #(
   genvar g;
   integer i, j;
 
-  reg [15:0] now;
+  // upper bits of a count move once in 16 clocks
+  wire [15:0] now;
+  reg [3:0] now_low;
   always @(posedge clk or negedge rst_n)
-    if (!rst_n) now <= 16'd0;
-    else now <= now + 16'd1;
+    if (!rst_n) now_low <= 4'd0;
+    else now_low <= now_low + 4'd1;
+  assign now[3:0] = now_low;
+  gated #(
+      .W(12)
+  ) u_now (
+      .clk  (clk),
+      .rst_n(rst_n),
+      .en   (&now_low),
+      .d    (now[15:4] + 12'd1),
+      .q    (now[15:4])
+  );
 
   wire [15:0] tn;
   wire [7:0] t_step;
