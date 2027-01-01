@@ -40,5 +40,8 @@ async def load(dut):
     assert (await c.status())["alive"] == alive
     began = get_sim_time("ns")
     assert began < FROM, f"{LOAD} only ran after {began} ns"
-    await Timer(round(FROM + LONG - began) + 1000, "ns")
+    while LOAD == "uart" and get_sim_time("ns") + 1_400_000 < FROM + LONG:      # more bytes, long before a dump
+        await Timer(1_000_000, "ns")
+        await c.push(0, [rnd.getrandbits(8) for _ in range(11)])
+    await Timer(round(FROM + LONG - get_sim_time("ns")) + 1000, "ns")
     assert (await c.status())["alive"] == alive

@@ -39,8 +39,8 @@ road slow_1p08V_125C slow_1p08V_125C
 cp "$net" test/gate_level_netlist.v
 (cd test && make GATES=yes PDK=ihp-sg13cmos5l "$root/test/slowed.v")
 one uart50 uart 50 450000 & a=$!
-one later50 uart 50 1320000 & b=$!
-one rest50 idle 50 1320000 & c=$!
+one later50 uart 50 2900000 & b=$!
+one rest50 idle 50 2900000 & c=$!
 one threads60 threads 60 200000 & d=$!
 for task in $a $b $c $d; do wait $task; done
 for name in uart50 later50 rest50 threads60; do
