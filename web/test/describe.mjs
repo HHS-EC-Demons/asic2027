@@ -30,12 +30,15 @@ function page(sheet, role) {
 
 // numbers both compilers hold
 const numbers = (file, name) => new RegExp(`^(?:export )?(?:const )?${name} = ([^#/;\\n]*)`, "m").exec(readFileSync(join(ROOT, file), "utf8"))[1].match(/\d[\de_.]*/g).map((n) => Number(n.replaceAll("_", ""))).join(" to ");
-for (const [file, name, other = name] of [["describe", "MEMORY", "FREE"], ["describe", "TAPE"], ["describe", "HOST"], ["lines", "CLK"], ["lines", "LONGEST"], ["lines", "WINDOW"]]) {
+for (const [file, name, other = name] of [["describe", "MEMORY", "FREE"], ["describe", "TAPE"], ["describe", "HOST"], ["lines", "CLK"], ["lines", "LONGEST"], ["lines", "WINDOW"], ["lines", "AFTER"]]) {
   check(name, numbers(`tools/${file}.py`, name), numbers(`web/describe/${file}.js`, other));
 }
 
 // each code with bits of 8 to 64 clocks, since too fast begins somewhere between
 const given = Object.keys(CODES).flatMap((code) => Array.from({ length: 57 }, (_, i) => change(change(EXAMPLE, "code", code), "rate", Math.round(60e6 / (i + 8)))));
+// and protocols which need a tight program
+const again = readFileSync(join(ROOT, "invented/again.txt"), "utf8").match(/^hard \d+$/gm);
+given.push(...again.map((line) => text(draw("hard", Number(line.slice(5))))));
 const how = { input: JSON.stringify(given), encoding: "utf8", maxBuffer: 2 ** 30 };
 for (const line of execFileSync("python3", ["-B", join(import.meta.dirname, "describe.py"), SEED, drawn, typed], how).trim().split("\n")) {
   const { kind, i, sheet, said } = JSON.parse(line);
