@@ -1,0 +1,73 @@
+name: leaner
+
+# the same with finished wires
+on:
+  push:
+    branches: [lean]
+    paths:
+      - .github/workflows/leaner.yaml
+
+jobs:
+  try:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - { name: nest2_tree, src: 6e24765d, set: '{"ERROR_ON_UNMAPPED_CELLS": 0, "CLOCK_MAX_FANOUT": 16, "CTS_CLK_BUFFERS": ["sg13cmos5l_buf_4", "sg13cmos5l_buf_8"], "CTS_ROOT_BUFFER": "sg13cmos5l_buf_8", "meta": {"substituting_steps": {"OpenROAD.CTS": "Project.ClockTree", "+Yosys.Synthesis": "Project.NestClocks"}}}' }
+    env:
+      PDK: ihp-sg13cmos5l
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: main
+          path: tt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: install tools
+        run: |
+          pip install -q -r tt/requirements.txt librelane==3.1.0
+          pip install -q -r test/requirements.txt
+          wget -q https://github.com/TinyTapeout/iverilog/releases/download/v13.0/iverilog_13.0-1_amd64.deb
+          sudo apt-get update -q && sudo apt-get install -qy ./iverilog_13.0-1_amd64.deb
+          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.STAPostPNR"|' tt/project.py
+          grep -c "to OpenROAD.STAPostPNR" tt/project.py
+          git checkout -q ${{ matrix.src }} -- src
+          jq '. * ${{ matrix.set }}' src/config.json > c.json && mv c.json src/config.json
+      - name: run
+        run: |
+          ./tt/tt_tool.py --create-user-config --pdk $PDK
+          timeout 320m ./tt/tt_tool.py --harden --pdk $PDK > harden.log 2>&1 || tail -40 harden.log
+      - name: report
+        run: |
+          python3 .github/clocked.py $(ls runs/wokwi/*-yosys-synthesis/*.nl.v | head -1)
+          grep -hA 3 "clock gates behind" harden.log || true
+          grep -hE "Converted [0-9]+ FFs|Created [0-9]+ clock buffers|Chip area for module|sequential elements" harden.log | sort | uniq -c | sort -rn | head -30
+          grep -hE "Inserted [0-9]+ (hold )?buffers|^ *final \|" harden.log
+          grep -hA 14 "Final congestion report" harden.log | tail -15
+          grep -hA 14 "Cell type report" harden.log | tail -15
+      - name: power
+        run: |
+          python3 .github/numbers.py runs/wokwi
+          grep -hE "DRT-0199" harden.log | tail -1
+          at=$(ls -d runs/wokwi/*-openroad-stapostpnr)
+          export PDK_ROOT=$(ls -d /home/runner/.ciel/ciel/ihp-sg13/versions/* | head -1)
+          jq '{nl, odb, sdc, spef}' $at/state_out.json
+          power/early.sh $(jq -r .nl $at/state_out.json) $(jq -r .odb $at/state_out.json) $(jq -r .sdc $at/state_out.json) $(jq -r '.spef | to_entries[0].value | if type == "array" then .[0] else . end' $at/state_out.json)
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: leaner-${{ matrix.name }}
+          path: |
+            harden.log
+            runs/wokwi/*-openroad-stapostpnr/state_out.json
+            runs/wokwi/*-openroad-detailedrouting/*.v
+            runs/wokwi/*-openroad-fillinsertion/*.v
