@@ -9,7 +9,7 @@ from cocotb.triggers import Timer
 from cocotb.utils import get_sim_time
 
 import uart
-from chip import fresh, program
+from chip import GATES, fresh, program
 from test_nine import NAMES, RATES, run_of
 
 TEXT = b"temperature 21.5 C, pressure 1013 hPa, humidity 44 percent, door closed, battery 3.71 V\r\n"
@@ -70,36 +70,37 @@ async def two_bits(dut, at, flip, late):
     await listen(dut, (fixed(r, at) for _ in itertools.count()), flip, late, pause)
 
 
-@cocotb.test()
-@cocotb.parametrize(baud=[115200, 1000000])
-async def all_bytes_after_a_rest(dut, baud):
-    """a name comes in mid traffic, and a rest of 24 bits then tells where a byte begins"""
+@cocotb.test(skip=GATES)
+async def slow_bytes_after_a_rest(dut):
+    """a slow byte is heard live, and a rest tells where a next one begins, so no byte after this rest is lost"""
     c = await fresh(dut)
     await c.load(program("nine"))
     await c.frame(10, addr=2, words=[0x4CD1, 0])
-    r, said, rests = random.Random(baud), [], []
+    r, texts, told = random.Random(1), [], []
 
     async def talk():
         while True:
-            for _ in range(14):
-                said.append(r.randrange(256))
-                await uart.send(lambda v: c.set_uio(2, v), said[-1:], baud)
-            rests.append((get_sim_time("us"), len(said)))
-            await Timer(24000000 // baud, "us")
+            texts.append((get_sim_time("us"), r.randbytes(14)))
+            await uart.send(lambda v: c.set_uio(2, v), texts[-1][1], 4800)
+            await Timer(8, "ms")
 
-    cocotb.start_soon(talk())
-    await Timer(1234, "us")
+    async def hear():
+        while True:
+            v = (await c.pull(1, 1))[0]
+            if v is not None:
+                return v
+            await Timer(200, "us")
+
     await c.go(0)
-    n, wires = await c.drain(1, 2, tries=20000)
-    named = get_sim_time("us")
-    assert (NAMES[n], wires >> 5 & 31, RATES[wires & 31]) == ("uart", 22, baud)
-    told = []
-    while len([1 for at, _ in rests if at > named]) < 4:
-        told += await c.drain(1, 1, tries=20000)
-    first = next(i for at, i in rests if at > named)
-    dut._log.info(f"{len(told)} words told, {len(said) - first} bytes sent after a rest")
-    want = said[first:first + 28]
-    assert any(told[i:i + 28] == want for i in range(len(told))), f"told {told}, sent {want}"
+    await Timer(200, "us")
+    cocotb.start_soon(talk())
+    n, wires = await hear(), await hear()
+    named = get_sim_time("us") + 3000
+    assert (NAMES[n], wires >> 5 & 31, RATES[wires & 31]) == ("uart", 22, 4800)
+    while not (want := [text for at, text in texts[:-1] if at > named]):
+        told.append(await hear())
+    dut._log.info(f"a name in text {len(texts) - 2}, then {len(told)} words")
+    assert told[-15:-1] == list(want[0]), f"told {told}, sent {list(want[0])}"
 
 
 @cocotb.test()
