@@ -1,6 +1,6 @@
 """physical checks of a finished layout in made/ which its own flow leaves out
 
-usage check.py supply | timing | limits | enable | maximal | antenna | density
+usage check.py supply | timing | limits | enable | inputs | maximal | antenna | density
 """
 
 import collections
@@ -149,6 +149,31 @@ def enable():
                     least = [s for _, s in low + high if s is not None]
                     print(f"| {corner} | {bus}{i} | {min(low)[0]:.3f} | {max(high)[0]:.3f} | {min(least) if least else 'none'} |")
     return 0
+
+
+def inputs():
+    """each input changes beside our clock, so one flop alone may read it, and one more alone may read this flop"""
+    def one(corner):
+        return tool({"LIBS": libs(corner), "LAYOUT": layout(), "CORNER": corner}, "sta", "-no_splash", "-exit", "solid/inputs.tcl")
+
+    bad, most, rows = 0, 0, {}
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        for corner, (code, log) in zip(CORNERS, pool.map(one, CORNERS)):
+            (OUT / f"inputs_{corner}.log").write_text(log)
+            if code or f"IN {corner} end" not in log:
+                print(log[-4000:])
+                raise SystemExit(f"inputs at {corner} ended early")
+            for port, first, count, second, slack in re.findall(rf"^IN {corner} (\S+) (\S+) (\d+) (\S*) (\S+)$", log, re.M):
+                rows.setdefault(port, {}).setdefault(first, {})[corner] = int(count), second, slack
+            most = max([most] + [int(n) for n in re.findall(rf"^FAR {corner} \S+ (\d+)$", log, re.M)])
+    print("| input | first flop | flops behind it | time to settle ns slow | typical | fast |\n|---|---|---|---|---|---|")
+    for port, firsts in sorted(rows.items()):
+        for first, at in firsts.items():
+            print(f"| {port} | {first} | {at['slow'][0]} | {' | '.join(at[c][2] for c in CORNERS)} |")
+            bad += at["slow"][0] != 1
+        bad += len(firsts) != 1
+    print("most flops behind a second flop", most, "so this check can count" if most > 1 else "so this check proves nothing")
+    return bad + (most < 2)
 
 
 def open_memories():
@@ -300,7 +325,7 @@ def rules(deck):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     what = sys.argv[1]
-    bad = rules(what) if what in ("maximal", "antenna", "density") else {"supply": supply, "timing": timing, "limits": limits, "enable": enable}[what]()
+    bad = rules(what) if what in ("maximal", "antenna", "density") else {"supply": supply, "timing": timing, "limits": limits, "enable": enable, "inputs": inputs}[what]()
     print("FAIL" if bad else "PASS", bad, "faults in", what)
     sys.exit(bad > 0)
 
