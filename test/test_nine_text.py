@@ -72,7 +72,7 @@ async def two_bits(dut, at, flip, late):
 
 @cocotb.test(skip=GATES)
 async def slow_bytes_after_a_rest(dut):
-    """a slow byte is heard live, and a rest tells where a next one begins, so no byte after this rest is lost"""
+    """a slow byte is heard live, and a rest tells where a next one begins, so no byte after this rest is lost, and 5 bytes are too few to find a place without"""
     c = await fresh(dut)
     await c.load(program("nine"))
     await c.frame(10, addr=2, words=[0x4CD1, 0])
@@ -80,7 +80,7 @@ async def slow_bytes_after_a_rest(dut):
 
     async def talk():
         while True:
-            texts.append((get_sim_time("us"), r.randbytes(14)))
+            texts.append((get_sim_time("us"), r.randbytes(5)))
             await uart.send(lambda v: c.set_uio(2, v), texts[-1][1], 4800)
             await Timer(8, "ms")
 
@@ -100,7 +100,7 @@ async def slow_bytes_after_a_rest(dut):
     while not (want := [text for at, text in texts[:-1] if at > named]):
         told.append(await hear())
     dut._log.info(f"a name in text {len(texts) - 2}, then {len(told)} words")
-    assert told[-15:-1] == list(want[0]), f"told {told}, sent {list(want[0])}"
+    assert told[-6:-1] == list(want[0]), f"told {told}, sent {list(want[0])}"
 
 
 @cocotb.test()
