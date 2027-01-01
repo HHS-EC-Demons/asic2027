@@ -9,7 +9,7 @@ read_spef $env(LAYOUT)/spef/nom/$top.nom.spef
 # pins of flops which read one pin or port, one for each name
 proc readers {from} {
   set out [dict create]
-  foreach pin [all_fanout -flat -endpoints_only -from $from] { dict set out [get_full_name $pin] $pin }
+  foreach pin [get_fanout -flat -endpoints_only -from $from] { dict set out [get_full_name $pin] $pin }
   return $out
 }
 
