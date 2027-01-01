@@ -603,6 +603,7 @@ board.md,"| all | 1,000 | 951 | 49 | 0 | 3,804 | 31,701 | 951 |",bench/bench_pai
 board.md,"951 of these 1,000 protocols",bench/bench_pair_20261231_234038.log,,find,"new draw, (\d+) of 1,000 protocols work, 0 wrong",
 board.md,49 stopped at a limit of our compiler and none was wrong,bench/bench_pair_20261231_234038.log,,find,"new draw, \d+ of 1,000 protocols work, 0 wrong, (\d+) stopped by our compiler, 0 not reached",
 board.md,"947 worked, 53 stopped, none was wrong and each verdict was as foretold",bench/bench_pair_20261231_234038.log,,find,"result passed (\d+) of 1,000 protocols work, 0 wrong, (\d+) stopped by our compiler, 0 not reached, 947 with right levels, 0 with a wire driven apart, 1,000 as foretold",
+board.md,"verdict, levels and programs of all 2,000 protocols are equal",53058250152,^table$,sum,"^(?:old|new) draw, a board played 1,000 and our simulation 1,000, of 1,000 which both played ([\d,]+) are equal",
 board.md,| damaged messages | 658 | 646 |,bench/bench_pair_20261231_234038.log,,find,"1,000 as foretold, (\d+) damaged messages, \d+ with a wrong word, new draw, .* apart, (\d+) damaged messages",
 board.md,| of these noticed | 595 | 562 |,bench/bench_pair_20261231_234038.log,,find,\[pair\] of 658 damaged messages (\d+) were noticed,
 board.md,| of these noticed | 595 | 562 |,bench/bench_pair_20261231_234038.log,,find,\[pair\] new of 646 damaged messages (\d+) were noticed,

@@ -425,6 +425,8 @@ Two of our chips spoke 951 of these 1,000 protocols with each other on a real FP
 
 Our old 1,000 came first, and 947 worked, 53 stopped, none was wrong and each verdict was as foretold.
 
+Afterwards [our simulation](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53058250152) played both draws from this same file, and verdict, levels and programs of all 2,000 protocols are equal to those of our board.
+
 | | Old draw | New draw |
 |---|---|---|
 | wires which both chips drove apart | 0 | 0 |
