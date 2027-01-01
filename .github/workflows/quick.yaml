@@ -24,11 +24,10 @@ jobs:
       TRIALS: |
         link|007f577a|
         count|50f28e12|
-        here|386b5c26|
-        rivals|8ff794fd|
-        sooner|9e6c8109|
-        sooner_timed|9e6c8109|{"PL_TIMING_DRIVEN": 1}
-        sooner_slew|9e6c8109|{"MAX_TRANSITION_CONSTRAINT": 0.8}
+        all|2554f589|
+        timed|2554f589|{"PL_TIMING_DRIVEN": 1}
+        slew|2554f589|{"MAX_TRANSITION_CONSTRAINT": 0.8}
+        sized|2554f589|{"ABC": "strash; &get -n; &dch -f; &nf; &put; buffer -c -N 16; upsize -c -D 11000; dnsize -c -D 11000; stime -p"}
     steps:
       - uses: actions/checkout@v7
         with:
