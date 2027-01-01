@@ -150,12 +150,12 @@ Our script knows three more causes since round two, so 15 recordings of round tw
 
 Visitors can open a recording of their own in [our Lab](https://asic2027.netlify.app/lab.html), and a [script of ours](../web/test/strangers.mjs) opened all 601 recordings of this collection there too, with our page's own code and with no wire chosen by hand. Our Lab puts up to four channels which change on our four wires, takes those with a name of a bus wire first if a file has more, such as SCL or MOSI, and plays up to 60 ms of a file at a time, or more of a slow file. Our script goes on for up to five such parts. A name is right here if its protocol is, and this count leaves wires unchecked.
 
-| traffic | recordings | right, another name, no name with adecd80 | with a9a14c1 |
+| traffic | recordings | right, another name, no name with adecd80 | with 58235dbc |
 |---|---|---|---|
 | uart | 87 | 74, 0, 13 | 75, 0, 12 |
-| i2c | 144 | 95, 5, 44 | 118, 3, 23 |
+| i2c | 144 | 95, 5, 44 | 117, 3, 24 |
 | spi | 71 | 23, 0, 48 | 21, 0, 50 |
-| swd | 28 | 6, 0, 22 | 5, 0, 23 |
+| swd | 28 | 6, 0, 22 | 6, 0, 22 |
 | jtag | 18 | 3, 0, 15 | 3, 0, 15 |
 | usb | 15 | 14, 0, 1 | 14, 0, 1 |
 | can | 15 | 7, 0, 8 | 7, 0, 8 |
@@ -165,7 +165,7 @@ Visitors can open a recording of their own in [our Lab](https://asic2027.netlify
 | uart at another rate or word length | 50 | 8, 0, 42 | 14, 0, 36 |
 | usb full speed, spi without a low select, and unknown | 22 | 0, 0, 22 | 0, 0, 22 |
 
-Of 5 i2c recordings with another name two hold usb as well, and our chip named this usb with both wires as each file calls them. Two more were sampled too slowly for our rule, and in one a write protect wire passed for a select. Commit a9a14c1 names this last one right and gives one slow one no name, but also calls [dsi of a lamp](https://github.com/sigrokproject/sigrok-dumps/tree/master/dsi/rako_wda-600) a uart at 1,200 baud, which adecd80 did not.
+Of 5 i2c recordings with another name two hold usb as well, and our chip named this usb with both wires as each file calls them. Two more were sampled too slowly for our rule, and in one a write protect wire passed for a select. Commit 58235dbc names this last one right and gives one slow one no name, but also calls [dsi of a lamp](https://github.com/sigrokproject/sigrok-dumps/tree/master/dsi/rako_wda-600) a uart at 1,200 baud, which adecd80 did not.
 
 ## Programs for a known protocol
 
