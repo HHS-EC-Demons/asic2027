@@ -398,9 +398,9 @@ async def tape_without_a_free_clock(dut):
 
     await shake(1024)       # from now on each address always gets one level, one clock after its last change
     want = await c.read(0x205, 3)
-    for n in range(196, 260, 4):                        # a word begins after 200 clocks and has 44 to find a free one
+    for n in range(196, 260, 4):                        # a word begins after 200 clocks and has 40 to find a free one
         shaking = cocotb.start_soon(shake(n))
-        assert await c.read(0x205, 3) == [want[0] if n <= 244 else None] + want[1:], n
+        assert await c.read(0x205, 3) == [want[0] if n <= 240 else None] + want[1:], n
         await shaking
     for n, word in (190, 0xBEEF), (2000, want[0]):      # ends before a next command, or after it
         shaking = cocotb.start_soon(shake(n))
