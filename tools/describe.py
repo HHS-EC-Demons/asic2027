@@ -38,7 +38,7 @@ class Maker:
     def __init__(self, sheet, role, turn=0.5, boost=False, ahead=12, helped=False, tight=0):
         self.s, self.role, self.turn, self.boost, self.ahead = sheet, role, turn, boost, ahead
         self.tight = tight              # above 0 for a protocol which a simpler program cannot play, see TRIES
-        self.rest = ""                  # loads an answer but for its first bit, which goes out while a device lands
+        self.remain = ""                # loads an answer but for its first bit, which goes out while a device lands
         self.landed = False             # a device is back on pads before its request has ended
         self.helped = helped            # a second thread makes words of an answer
         self.made, self.extra, self.side = set(), [], []
@@ -820,13 +820,13 @@ def land(m, n, place):
         last("")
     elif known:
         v = m.constant(f, cut)
-        m.rest = f"mov io, {v >> 1 if low else v}"
+        m.remain = f"mov io, {v >> 1 if low else v}"
         last(f"d{v >> top & 1}")
     else:
-        m.rest = f"ld io, {m.sent[f][0]}"
+        m.remain = f"ld io, {m.sent[f][0]}"
         m.op(f"ld p, {m.sent[f][0]}")
         if low:
-            m.rest = f"ld io, [{m.cell('rest')}]"
+            m.remain = f"ld io, [{m.cell('rest')}]"
             m.op("shr y, p, 1", f"st y, [{m.cell('rest')}]")
         each("p", top, lambda level: last(f"d{level}"))
     m.lines.append(f"{on}:")
@@ -856,7 +856,7 @@ def reply(m):
             m.mode(*c.tx())
             if early:
                 m.drive(f"do 1 {{ {c.shift}: }}", c.soonest(2))
-        m.give(s.reply, due=c.soonest(2 if a else 1) if not m.rest else 0, rest=m.rest and (lambda reg: m.op(m.rest)))
+        m.give(s.reply, due=c.soonest(2 if a else 1) if not m.remain else 0, rest=m.remain and (lambda reg: m.op(m.remain)))
         m.set("p", hold)
         if m.tight:                 # a master takes this bit half a clock later, and a wire is free before a next one
             m.drive("do 1 { p: dz }", hold)
