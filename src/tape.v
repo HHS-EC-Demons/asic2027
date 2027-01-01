@@ -81,7 +81,7 @@ module tape (
   ) u_dt (
       .clk  (clk),
       .rst_n(rst_n),
-      .en   (rec | ~&dt),
+      .en   (on | mark | ~&dt),
       .d    (rec ? 17'd0 : dt1),
       .q    (dt)
   );
@@ -147,7 +147,7 @@ module tape (
   ) u_tn (
       .clk  (clk),
       .rst_n(rst_n),
-      .en   ((|tn_step[7:1]) | (&tn_low)),
+      .en   (~live | (&tn_low)),
       .d    (tn1[15:4]),
       .q    (tn[15:4])
   );

@@ -21,6 +21,7 @@ module thread #(
     input wire        act,     // may touch real wires
 
     // take over this slot, either clean or to be filled with a copy of another thread
+    input  wire         near,       // this clock may take free slots, known sooner than `load`
     input  wire         load,
     input  wire         load_fresh,
     input  wire [  3:0] load_x,
@@ -565,7 +566,7 @@ module thread #(
   end
 
   // a slot without a thread rests, and its clock with it, only a count from its last event goes on to its end
-  wire awake = alive | run | fill | sent | load | wb_en | wb_yen;
+  wire awake = alive | run | fill | sent | near | wb_en | wb_yen;
   gated #(
       .W(63),
       .FIRST({1'b0, 1'b0, ID, 9'd0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 4'd0, 5'd0, W_NONE, 3'd0, 1'b0, 7'd0, H_EMPTY, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 3'd0, 1'b0, 1'b0, 1'b0, 1'b0})

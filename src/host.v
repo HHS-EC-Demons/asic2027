@@ -203,7 +203,8 @@ module host (
   end
 
   // nothing changes while a host is quiet
-  wire busy = ~cs_s[1] | h_took | h_ack | h_done | h_irq_clr | (|ph) | (|cnt) | miso;
+  wire asks = h_imem | h_dmem_rd | h_dmem_wr | h_push | h_pull | h_start | h_stop | h_reg | h_poly;
+  wire busy = ~cs_s[1] | asks | h_done | h_irq_clr | (|ph) | (|cnt) | miso;
   gated #(
       .W(53)
   ) u_small (

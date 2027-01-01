@@ -11,6 +11,7 @@ module wires #(
 ) (
     input wire clk,
     input wire rst_n,
+    input wire live,  // no thread, no writer
 
     input wire [  N-1:0] dw,
     input wire [  N-1:0] dw_val,
@@ -65,7 +66,6 @@ module wires #(
     end
   endgenerate
 
-  // nothing changes without a writer
   wire [23:0] val_d = (val & ~we) | v;
   wire [23:0] oe_d = (oe & ~we) | e;
   assign {val[23:20], val[15:14]} = 6'h3f;
@@ -76,7 +76,7 @@ module wires #(
   ) u_levels (
       .clk  (clk),
       .rst_n(rst_n),
-      .en   (|w),
+      .en   (live),
       .d    ({val_d[19:16], val_d[13:0], oe_d[19:16], oe_d[13:0]}),
       .q    ({val[19:16], val[13:0], oe[19:16], oe[13:0]})
   );

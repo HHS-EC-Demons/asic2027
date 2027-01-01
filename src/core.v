@@ -90,6 +90,7 @@ module core #(
   end
 
   wire [N-1:0] load;
+  wire near;
   wire [N-1:0] fill;     // slots taken by a copy still on its way
   wire load_fresh, load_tape, fill_lag;
   wire [N*4-1:0] f_idx;
@@ -146,6 +147,7 @@ module core #(
           .t_wide    (t_wide),
           .t_was     (t_was),
           .act       (act[g]),
+          .near      (near),
           .load      (load[g]),
           .load_fresh(load_fresh),
           .load_x    (load_fresh ? 4'd0 : f_idx[g*4+:4]),
@@ -544,6 +546,7 @@ module core #(
     else {spare, took, freed} <= {f_free + 5'd1, h_took, f_free >= spare};
   assign f_ok = ~took & (spare >= f_n);
   assign load = (do_fork | do_spawn | h_took) ? f_sel : {N{1'b0}};
+  assign near = h_start | (x_v & (y_fork | y_spawn));
   assign load_fresh = ~(do_fork | do_spawn);
   assign load_tape = ~load_fresh & taped[x_tid];
   assign load_root = do_fork ? roots[x_tid*4+:4] : new_root;
@@ -589,7 +592,7 @@ module core #(
       .dout(dm_q)
   );
 
-  // both ends of all queues share one clock gate
+  // both ends of all queues share one clock gate, and its level has to be there early
   wire [4:0] w_next = wp[q_n] + 5'd1, r_next = rp[q_n] + 5'd1;
   reg [39:0] wps_d, rps_d;
   always @*
@@ -602,7 +605,7 @@ module core #(
   ) u_ends (
       .clk  (clk),
       .rst_n(rst_n),
-      .en   (q_w | q_r),
+      .en   (x_v | h_push | h_pull),
       .d    ({wps_d, rps_d}),
       .q    ({wps, rps})
   );
@@ -686,6 +689,7 @@ module core #(
   ) u_wires (
       .clk   (clk),
       .rst_n (rst_n),
+      .live  (|alive),
       .dw    (dw),
       .dw_val(dw_val),
       .dw_oe (dw_oe),
