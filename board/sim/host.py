@@ -193,6 +193,7 @@ def limits():
 
 # linux removes an i2c bus only once no program holds its file open, and a raspberry pi 5 has another name for w1-gpio
 OVERLAY = """
+test "$1" != -d || shift 2
 case $1 in
 -l) cat {0}/list 2> /dev/null || echo "No overlays loaded";;
 -r) while ls -l /proc/[0-9]*/fd 2> /dev/null | grep -q {0}/bus; do sleep 0.1; done; rm {0}/list;;
@@ -227,6 +228,22 @@ def one_bus(where):
     got = [w for w in words(where) if w != "dtoverlay -l"]
     assert got[-5:] == ["dtoverlay -r 0", "dtoverlay w1-gpio gpiopin=4", *BACK], got
     print("an i2c bus is closed before its overlay goes")
+
+
+def beside(where):
+    """an image may keep overlays beside its kernel only, and then each command names this folder"""
+    was = look.FOLDERS, look.BESIDE
+    look.FOLDERS, look.BESIDE = (f"{where}/none",), where
+    try:
+        p = pi.Pi5("Raspberry Pi 5")
+        assert p.overlay("dht11 gpiopin=4")[0] == 0 and look.overlays()
+        p.remove("dht11 gpiopin=4")
+        assert not look.overlays()
+    finally:
+        look.FOLDERS, look.BESIDE = was
+    got = [w for w in words(where) if not w.endswith(" -l")]
+    assert got == [f"dtoverlay -d {where} dht11 gpiopin=4", f"dtoverlay -d {where} -r 0"], got
+    print("overlays are found beside a kernel too")
 
 
 def stamp(age):
@@ -605,6 +622,7 @@ def main():
         visitors(where)
         words(where)
         one_bus(where)
+        beside(where)
         two_pins(where)
         drivers.play()
         stub(where, "gpiodetect", "echo 'gpiochip0 [pinctrl-rp1] (54 lines)'")

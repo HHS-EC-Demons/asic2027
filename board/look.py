@@ -23,7 +23,9 @@ NOTE = "/tmp/bench_ours"            # for each terminal of our own a line with i
 OURS = "bench"                      # all files we leave have names which begin so
 PROC, DEV, OVERLAYS = "/proc", "/dev", "/sys/kernel/config/device-tree/overlays"
 PLACES = ("/tmp", "/var/tmp", "~")
-WIRES = ("/dev/ttyAMA*", "/dev/gpiochip*", "/dev/i2c-*", "/dev/spidev*")
+FOLDERS = "/boot/firmware/overlays", "/boot/overlays", "/flash/overlays"     # where dtoverlay searches by itself
+BESIDE = f"/lib/modules/{os.uname().release}/dtb/overlays"
+WIRES = ("/dev/ttyAMA*", "/dev/ttyUSB*", "/dev/gpiochip*", "/dev/i2c-*", "/dev/spidev*")
 TOOLS = {"openFPGALoader", "openocd", "dtoverlay", "dtparam", "flashrom"}
 SHELLS = {"bash", "sh", "dash", "zsh"}
 VIEWERS = {"sshd", "sshd-session", "login", "tmux", "tmux: client", "tmux: server", "less", "more", "cat", "tail", "sleep", "top",
@@ -160,13 +162,19 @@ def gone(peers, notes):
     return sorted(t for t in out if t < NEAR)
 
 
+def tree(name, *words, limit=20, root=True):
+    """dtoverlay or dtparam, told of a folder beside its kernel if an image has overlays only there"""
+    away = os.path.isdir(BESIDE) and not any(os.path.exists(f"{d}/README") for d in FOLDERS)
+    return tool([name, *(["-d", BESIDE] if away else []), *words], limit, root)
+
+
 def overlays():
     """number and words of each overlay which somebody loaded since this computer started
 
     a raspberry pi 5 takes w1-gpio-pi5 for w1-gpio, and this name ends without -pi5 here
     """
     for root in (False, True):
-        code, text = tool(["dtoverlay", "-l"], 5, root)
+        code, text = tree("dtoverlay", "-l", limit=5, root=root)
         if code == 0:
             break
     text = re.sub(r"^(\d+:\s+\S+)-pi5(?=\s|$)", r"\1", text.decode(errors="replace"), flags=re.M)

@@ -260,7 +260,7 @@ def one(log, state, entry, seed):
             got = "passed", check(state)
         finally:
             signal.setitimer(signal.ITIMER_REAL, 0)
-    except checks.Skip as e:
+    except (checks.Skip, pi.Missing) as e:
         got = "skipped", str(e)
     except checks.Fail as e:
         got = "failed", str(e)

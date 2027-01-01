@@ -74,6 +74,10 @@ int main(int n, char **arg) {
 """
 
 
+class Missing(Exception):
+    """a bus which this computer does not offer"""
+
+
 def sudo(*words):
     """a command as root, true if this worked"""
     return look.tool(words, root=True)[0] == 0
@@ -138,7 +142,7 @@ class Pi:
         was, (name, *params) = look.overlays(), words.split()
         if words in [w for _, w in was]:
             return 0, b"there already"
-        said = look.tool(["dtparam", *params] if name == "dtparam" else ["dtoverlay", name, *params], root=True)
+        said = look.tree("dtparam", *params) if name == "dtparam" else look.tree("dtoverlay", name, *params)
         # a list may show other words for it
         self.words += [w for n, w in look.overlays() if (n, w) not in was and w not in self.words and set(params) <= set(w.split())]
         return said
@@ -146,7 +150,7 @@ class Pi:
     def remove(self, *words):
         """our own overlays with these words, a later one first, since each number behind it changes"""
         for n, w in sorted(look.overlays(), reverse=True):
-            if w in words and w in self.words and not sudo("dtoverlay", "-r", n):
+            if w in words and w in self.words and look.tree("dtoverlay", "-r", n)[0] != 0:
                 raise OSError(f"dtoverlay did not remove {w}, press reset once nobody else works here")
 
     # ---- pins
@@ -226,7 +230,10 @@ class Pi:
 
     def file(self, path):
         if path not in self.files:
-            self.files[path] = os.open(path, os.O_RDWR)
+            try:
+                self.files[path] = os.open(path, os.O_RDWR)
+            except FileNotFoundError:
+                raise Missing(f"this Raspberry Pi has no {path}")
         return self.files[path]
 
     def spi(self, data, hz, mode=0, ce=0):
