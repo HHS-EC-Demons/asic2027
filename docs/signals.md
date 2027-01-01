@@ -609,7 +609,7 @@ Commit 23d8ea45 repairs both, and [slow.py](../signals/slow.py) plays 200 such s
 
 Our generator now makes reads as well, which it calls `reads`, where a master looks for devices, sets registers and reads one to six bytes, with and without a stop before a read. With `--worn` memory of our chip holds random bits before each case, as after power on.
 
-We practiced on seeds of our own, with random bits in memory. All 384 cases of `reads` get a right name in [run 53051684673](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53051684673), and of 1,152 cases with all twelve kinds of traffic 1,130 get a right name, 22 none and none a wrong one in [run 53054267098](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53054267098).
+We practiced on seeds of our own, with random bits in memory. All 384 cases of `reads` get a right name in [run 53051684673](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53051684673), and of 1,152 cases with all twelve kinds of traffic 1,130 get a right name, 22 none and none a wrong one in [run 53054267098](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53054267098). Both counts belong to 23d8ea45. Commit 58235dbc gives 1,130 right names, 21 missing ones and 1 wrong one on 1,152 cases from other seeds, [run 53122803667](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53122803667). A uart at 1 Mbaud beside a wire with noise passes for i2c there, and on our C copy a9a14c1 and 23d8ea45 give this case a name of i2c too, while adecd80 names a uart.
 
 ## Traffic of our own tests
 
