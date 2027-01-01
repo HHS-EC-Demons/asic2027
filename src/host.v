@@ -124,7 +124,7 @@ module host (
             cmd <= sh_n[7:4];
             h_id <= sh_n[3:0];
             h_addr <= 10'd0;
-            h_dmem_wr <= 1'b0;  // a last word for tape found no free clock
+            {h_dmem_rd, h_dmem_wr} <= 2'b00;  // a last word of tape found no free clock
             ph <= has_addr ? 2'd1 : 2'd2;
           end
           2'd1:
