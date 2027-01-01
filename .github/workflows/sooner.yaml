@@ -1,0 +1,35 @@
+name: sooner
+
+# proves that faster rtl does what older rtl did, one commit after another
+on:
+  push:
+    branches: [swift]
+    paths:
+      - .github/workflows/sooner.yaml
+
+jobs:
+  prove:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    env:
+      OLD: 007f577a
+      STEPS: 50f28e12 386b5c26 8ff794fd 9e6c8109
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          mkdir old && git archive $OLD src | tar x -C old
+          for step in $STEPS; do
+            mkdir new && git archive $step src | tar x -C new
+            echo "== $(git log -1 --format='%h %s' $step)"
+            iverilog -g2012 -DSIM -DFUNCTIONAL -Wall -Wno-timescale -o chip new/src/*.v test/sram_model/*.v 2>&1 | head -20
+            date -u +%T
+            python3 formal/sooner.py old/src new/src > log 2>&1 && grep -E "^(PROVED|broken|MISSED|not here|FAIL|[0-9]+ registers)" log || { tail -60 log; bad=yes; }
+            rm -rf new
+          done
+          date -u +%T
+          [ -z "$bad" ]
