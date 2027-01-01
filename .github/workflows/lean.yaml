@@ -16,9 +16,7 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - { name: base, src: 8cf5e5fe, set: '{}' }
-          - { name: gates4, src: 8cf5e5fe, set: '{"SYNTH_CLOCKGATE_MIN_WIDTH": 4}' }
-          - { name: tree16, src: 8cf5e5fe, set: '{"CLOCK_MAX_FANOUT": 16, "CTS_CLK_BUFFERS": ["sg13cmos5l_buf_4", "sg13cmos5l_buf_8"], "CTS_ROOT_BUFFER": "sg13cmos5l_buf_8", "meta": {"substituting_steps": {"OpenROAD.CTS": "Project.ClockTree"}}}' }
+          - { name: rest, src: 1c10349b, set: '{}' }
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -50,6 +48,7 @@ jobs:
           timeout 90m ./tt/tt_tool.py --harden --pdk $PDK > harden.log 2>&1 || tail -40 harden.log
       - name: report
         run: |
+          python3 .github/clocked.py $(ls runs/wokwi/*-yosys-synthesis/*.nl.v | head -1)
           grep -hE "Converted [0-9]+ FFs|Created [0-9]+ clock buffers|Chip area for module|sequential elements" harden.log | sort | uniq -c | sort -rn | head -30
           grep -hE "Inserted [0-9]+ (hold )?buffers|^ *final \|" harden.log
           grep -hA 14 "Final congestion report" harden.log | tail -15
