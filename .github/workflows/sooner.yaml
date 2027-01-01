@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 120
     env:
       OLD: 007f577a
-      STEPS: 386b5c26 HEAD
+      STEPS: HEAD
     steps:
       - uses: actions/checkout@v7
         with:
