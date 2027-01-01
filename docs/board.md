@@ -521,6 +521,21 @@ Our chip heard 92,430 exchanges with 16,050,191 level changes for this. For 42 l
 
 Both strangers and our chip sit in one FPGA here, so no pad, cable or other chip had a part, and languages come from [`draw.py`](../invented/draw.py), which we wrote.
 
+## Our chip on an Arty
+
+An Acorn has no wires for SPI, JTAG and four Ethernet signals, but an Arty at ps1 has 24 wires to a Raspberry Pi 4 and an Ethernet part. So this run lets a Raspberry Pi's own SPI controller, OpenOCD over JTAG and a real Ethernet part talk with our chip. We pushed these rules before any run on an Arty.
+
+| Part | Fixed before |
+|---|---|
+| Board | an Arty A7-35T beside a Raspberry Pi 4 at [ps1](https://ps1.fpgas.online/fpgas/) which nobody uses |
+| File | `bench_arty.pyz`, sha256 `593e80038616e58e76f24f16c3dfcdafe929eb41486ab5243eec2c97ee6cf295`, packed from commit [`bc1604c8`](https://github.com/HHS-EC-Demons/asic2027/commit/bc1604c8), 860,274 bytes |
+| Bitstream | placement of [run 52480414499](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52480414499), all 14 threads at 30 MHz, whose source equals ours today |
+| Checks | all in `--list` with limits written there, and a check is skipped only if its part, its wires or its Linux driver is not there. `lottery`, `lottery-inside`, `learn` and `pair` need an Acorn and are skipped |
+| Tries | one run, which counts whatever comes out, and we publish its raw log |
+| Before | all checks but 6 with Linux drivers and `ps2` passed on a circuit read back from this bitstream in [run 53059078809](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53059078809) |
+
+For this image our scripts also look for overlays of Linux in a folder beside its kernel, where it keeps its only copy, and for other visitors on an Arty's serial port.
+
 ## Runs on hardware
 
 Run 1 used one Acorn CLE-215+ beside a Raspberry Pi 5 at fpgas.online, runs 2 and 3 used another one, runs 4 and 6 a third one and runs 5 and 7 a fourth one. All had a same bitstream of [run 52345069648](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52345069648) and rules fixed before.
