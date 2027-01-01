@@ -15,6 +15,8 @@ jobs:
       PDK: ihp-sg13cmos5l
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/checkout@v7
         with:
           repository: TinyTapeout/tt-support-tools
@@ -40,6 +42,9 @@ jobs:
             for d in runs/wokwi/*staprepnr*; do jq -r '.metrics | "slow setup \(.["timing__setup__ws__corner:nom_slow_1p08V_125C"]) cells \(.["design__instance__count"]) area \(.["design__instance__area"])"' $d/state_out.json || true; done
           }
           try now 'strash; &get -n; &dch -f; &nf; &put'
+          for f in core tape thread wires host; do cp src/$f.v /tmp/$f.v; git show 8cf5e5fe:src/$f.v > src/$f.v; done
+          try old 'strash; &get -n; &dch -f; &nf; &put'
+          for f in core tape thread wires host; do cp /tmp/$f.v src/$f.v; done
           try resyn 'strash; ifraig; scorr; dc2; dc2; strash; &get -n; &dch -f; &nf; &put'
           try rs 'strash; ifraig; scorr; resub -K 6; rewrite; resub -K 6 -N 2; refactor; resub -K 8; balance; resub -K 8 -N 2; rewrite; resub -K 10; rewrite -z; resub -K 10 -N 2; balance; resub -K 12; refactor -z; resub -K 12 -N 2; rewrite -z; balance; &get -n; &dch -f; &nf; &put'
           try syn2 'strash; &get -n; &syn2; &syn2; &dch -f; &nf; &put'
