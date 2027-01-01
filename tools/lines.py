@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """line codes of describe.py, how bits of each go out and come in on our chip"""
 
-from itertools import groupby
+from itertools import groupby, product
 from math import ceil, floor
 
 CLK = 60_000_000
@@ -62,6 +62,16 @@ class Line:
         if off > most:
             raise Limit(f"too fast, a level of {wanted:.2f} clocks lasts {ours} on our chip, "
                         f"which counts whole ones, and may be off by {most:.2f}")
+
+    def even(self, steps, most):
+        """clocks by which any level of up to so many bits is further off than a receiver stands, if bits last so long on our chip"""
+        t, worst = self.t, -self.t
+        for i in range(len(steps)):
+            off = 0
+            for k, step in enumerate(steps[i:i + most], 1):
+                off += step - t
+                worst = max(worst, abs(off) - 0.1 * t - self.s.error * k * t)
+        return worst
 
     def drift(self, bits, whole):
         """how far a sample moves in bits without a level change"""
@@ -251,6 +261,21 @@ class Line:
         load("io")
         self.b.drive(f"do {n} {{ {self.out} }}", self.ahead, clocks=n * self.t)
 
+    def say_parts(self, load, parts):
+        """bits go out in bursts of so many, each with a delay of its own"""
+        b, n = self.b, sum(k for k, _, _ in parts)
+        if len(parts) > 1:
+            load("y")
+        done = 0
+        for k, reg, clocks in parts:
+            shift = done if self.s.low_first else n - done - k
+            if len(parts) == 1:
+                load("io")
+            else:
+                b.op(f"shr io, y, {shift}" if shift else "mov io, y")
+            b.drive(f"do {k} {{ {self.out.replace('p:', reg + ':')} }}", clocks, clocks=k * self.t)
+            done += k
+
     def say_lead(self):
         bits = self.s.lead
         for at in range(0, len(bits), 16):
@@ -432,6 +457,7 @@ class Biphase(Halves):
 class Uart(Line):
     first = None
     ends = True
+    start = "p"             # delay before a start bit
 
     def setup(self):
         super().setup()
@@ -445,7 +471,27 @@ class Uart(Line):
         self.out = "p: putn" if self.low else "p: put"
         self.pause = (self.s.stop + 1) * self.t
         run = self.still()[1]
-        self.whole(run * self.T, run * self.t, self.t)
+        if self.b.tight:
+            self.ways()
+        else:
+            self.whole(run * self.T, run * self.t, self.t)
+
+    def ways(self):
+        """delays for a start bit, parts of a character and stop bits, so that no level is too long or too short"""
+        n, stop, low = self.still()[1] - self.s.stop, self.s.stop, floor(self.t)
+        best = None
+        for first in range(n, 0, -1):           # one burst for a character if that will do
+            for p, q, start, rest in product((low, low + 1), (low, low + 1), "pq", "pq"):
+                at = {"p": p, "q": q}
+                off = self.even([p] * first + [q] * (n - first) + [at[rest]] * stop + [at[start]], n + 1 + stop)
+                if best is None or off < best[0]:
+                    best = off, at, first, start, rest
+            if best[0] <= 0:
+                break
+        else:
+            raise Limit(f"too fast, a level of a character is {best[0]:.2f} clocks off with any delays")
+        _, self.at, first, self.start, self.stops = best
+        self.bits = [(first, "p", self.at["p"])] + ([(n - first, "q", self.at["q"])] if n > first else [])
 
     def still(self):
         return (self.s.char + (self.s.parity is not None) + self.s.stop,) * 2
@@ -478,16 +524,29 @@ class Uart(Line):
 
     def say(self, n, load):
         b = self.b
+        if b.tight:
+            b.drive(f"do 1 {{ {self.start}: {self.mark} }}", self.at[self.start])
+            self.say_parts(load, self.bits)
+            b.drive(f"do {self.s.stop} {{ {self.stops}: {self.rest} }}", self.at[self.stops])
+            return
         b.drive(f"do 1 {{ p: {self.mark} }}", self.T)
         load("io")
         b.drive(f"do {n} {{ {self.out} }}", self.T, clocks=n * self.t)
         b.drive(f"do {self.s.stop} {{ p: {self.rest} }}", self.T)
 
+    def delays(self):
+        if not self.b.tight:
+            super().delays()
+            return
+        for reg, clocks in self.at.items():
+            self.b.set(reg, clocks)
+
     def end(self, release):
+        last = self.at[self.start] if self.b.tight else self.T
         if release:
-            self.b.drive("do 1 { p: dz }", self.T)
+            self.b.drive(f"do 1 {{ {self.start}: dz }}", last)
             return 0
-        return -self.T
+        return -last
 
 
 class Pulse(Line):
