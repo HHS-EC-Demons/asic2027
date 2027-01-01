@@ -77,6 +77,9 @@ BUGS = [
     ("thread rests after each instruction", "thread.v", "((x_ev & ~x_insn[28]) ? W_PORT", "(~x_insn[28] ? W_PORT"),
     ("thread rests after its burst", "thread.v", "W_PORT:  wake = ~run | rf;", "W_PORT:  wake = (~run & ~ago[0]) | rf;"),
     ("clock lost behind a host's read", "core.v", "& ~c_go & ~h_waits;", "& ~c_go & ~h_waits & (~d_host | d_copy);"),
+    ("host waits for a copy to land", "core.v", "wire h_rgo = h_reg & ~c_go;", "wire h_rgo = h_reg & ~c_go & ~busy;"),
+    ("tape word never comes back", "core.v", "h_done <= h_mrd | h_trd | m_host;", "h_done <= h_mrd | m_host;"),
+    ("empty queue looks full to a host", "core.v", "h_valid <= ~h_pull | s_some[hq];", "h_valid <= 1'b1;"),
 ]
 
 # faults of one slot which no copy with 4 slots has, so all 14 have to be there
