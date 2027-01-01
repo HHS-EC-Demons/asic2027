@@ -91,7 +91,8 @@ module core #(
   reg [31:0] x_insn;
   reg [15:0] x_a, x_b, x_cx, x_cy;
 
-  wire x_live = x_v & ~x_host & alive[x_tid];
+  wire x_go = x_v & ~x_host;
+  wire x_live = x_go & alive[x_tid];
   wire x_wait, x_toh, x_ok, x_bad;
   wire [2:0] x_kind, x_ch;
   reg [8:0] x_pcn;
@@ -116,7 +117,7 @@ module core #(
   generate
     for (g = 0; g < N; g = g + 1) begin : slot
       wire mine = m_copy ? fill[g] : (m_tid == g[3:0]);  // all copies fill at once
-      wire here = x_live & (x_tid == g[3:0]);
+      wire here = x_go & alive[g] & (x_tid == g[3:0]);  // same as x_live, but sooner
       thread #(
           .ID(g[3:0])
       ) t (
