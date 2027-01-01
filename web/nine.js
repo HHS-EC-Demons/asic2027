@@ -48,6 +48,12 @@ export class Plan {
     return pc === this.begun - 2 || pc === this.begun - 1;
   }
 
+  // number of a round, which forks with words of its two tables in z and q
+  round(where, mode) {
+    for (let n = this.at("LAST"); n; n--) if (this.word(this.at("WHERE") + n) === where && this.word(this.at("MODES") + n) === mode) return n;
+    return 0;
+  }
+
   // a copy of one round, null for one that only watches time
   guess(round, copy) {
     const where = this.word(this.at("WHERE") + round), word = this.word((where & 511) + copy);

@@ -79,7 +79,8 @@ export class Trace extends Levels {
     this.clock = clock;
   }
 
-  addEvent([clock, tape, what, pc, a, b]) {
+  addEvent([clock, tape, what, pc, a, more]) {
+    const b = more & 15, q = more >>> 16; // a copy's number, and q of its parent
     const kind = what & 255, slot = what >> 8 & 255, why = what >> 16;
     const life = this.lanes[slot].at(-1);
     const open = life && life.end === FOREVER ? life : null;
@@ -95,6 +96,7 @@ export class Trace extends Levels {
         let round = this.rounds.at(-1);
         if (round?.start !== clock) {
           round = { n: this.rounds.length, y: a & 65535, z: a >>> 16, start: clock, end: FOREVER };
+          if (this.plan && how === "round") round.z = this.plan.round(round.z, q);
           if (this.plan) round.title = how === "edge" ? "ethernet" : this.plan.title(round.z);
           this.rounds.push(round);
         }

@@ -48,7 +48,7 @@ class Race {
   add(events) {
     for (let i = 0; i < events.length; i += 6) {
       const what = events[i + 2], kind = what & 255, slot = what >> 8 & 255;
-      if (kind === 1 && (events[i + 4] & 65535) === 32) this.copies.set(slot, events[i + 5]);
+      if (kind === 1 && (events[i + 4] & 65535) === 32) this.copies.set(slot, events[i + 5] & 15);
       if ((kind !== 3 && kind !== 4) || !this.copies.has(slot)) continue;
       this.drops.push(this.copies.get(slot));
       if (kind === 4) this.answer = this.copies.get(slot);
