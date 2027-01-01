@@ -8,6 +8,9 @@ from math import ceil, floor
 CLK = 60_000_000
 LONGEST = 65000         # clocks one delay may last, longer waits are cut in parts
 WINDOW = 60000          # and in parts of this where our chip counts bits
+# clocks our chip needs from a sample to a next level change, at each speed of its tape, and before a sample 1 will do
+# invented/margin.py measures these on our Verilog
+AFTER = {8: 9, 4: 5, 2: 3, 1: 1}
 
 
 class Limit(Exception):
@@ -45,7 +48,7 @@ class Line:
     held = "io"             # where bits wait which have to come in
     marked = False          # our tape starts at an end of a frame, before a wire is free
     mixed_in = mixed_out = False    # bits alternate between two delays
-    free = None             # whole clocks between a sample and a level change, if `aim` has counted these
+    pace = None             # highest speed of our tape, if a program counts each clock, or 0 if no sample fits
 
     def __init__(self, b, s, hear, talk):
         self.b, self.s, self.hear_on, self.talk_on = b, s, hear, talk
@@ -87,16 +90,23 @@ class Line:
         return 0.3 * self.t - off
 
     def aim(self, most, more):
-        """picks p and q, and counts clocks from any sample to a nearest level change as our chip sees both
-
-        a level lasts up to `most` bits, and if `more` a next sample belongs to another level"""
-        t, e, self.free = self.t, self.s.error, 0
+        """picks p and q so that our tape may play fast, a level lasts up to `most` bits, and if `more` a next sample belongs to another level"""
+        t, e, best = self.t, self.s.error, None
         for p in (floor(t), floor(t) + 1):
-            last = min(floor((k + 1) * t * (1 - e) - 0.2 * t) - k * p for k in range(most))
             soon = max(ceil(k * t * (1 + e) + 0.2 * t) - k * p for k in range(1, most + more))
-            q = (soon + last) // 2
-            if min(last - q, q - soon) > self.free:
-                self.free, self.p, self.q = min(last - q, q - soon), p, q
+            last = min(floor((k + 1) * t * (1 - e) - 0.2 * t) - k * p for k in range(most))
+            pace, q = self.between(soon, last)
+            if best is None or (pace, last - soon) > best[0]:
+                best = (pace, last - soon), p, q
+        (self.pace, _), self.p, self.q = best
+
+    @staticmethod
+    def between(soon, last):
+        """highest speed for a sample between two level changes, and where it stands"""
+        for speed, after in AFTER.items():
+            if soon + 1 <= last - after:
+                return speed, (soon + 1 + last - after) // 2
+        return 0, (soon + last) // 2
 
     def still(self):
         """bits a frame may stay at rest, within and at its end, 0 if nobody knows"""
@@ -135,7 +145,9 @@ class Line:
 
     def speed(self):
         """clocks of a line our chip may play per clock while it catches up"""
-        room = self.room() if self.free is None else self.free + 1
+        if self.pace:
+            return self.pace
+        room = self.room() if self.pace is None else 0
         for s in (8, 4, 2, 1):
             if s + 1 <= room:
                 return s
@@ -341,12 +353,13 @@ class Plain(Line):
             self.whole(run * self.T, run * self.t, self.t)
             return
         self.aim(run, True)
-        self.mixed_in, self.mixed_out = not self.free, self.even([self.T] * run, run) > 0
+        self.mixed_in, self.mixed_out = not self.pace, self.even([self.T] * run, run) > 0
         self.band = {"in": 0, "out": 0.0475 * self.t}       # a level stands twice as much, and a receiver a tenth of a bit
         if self.mixed_in:
-            self.q = round(self.t / 2)
-            for self.free in (2, 1):
-                self.band["in"] = (self.t * (0.3 - run * self.s.error) - 1.5 - self.free) / 2
+            for self.pace in (2, 1):
+                after = AFTER[self.pace]
+                self.q = round((self.t * (1 - self.s.error) - after + 1) / 2)
+                self.band["in"] = (self.t * (0.6 - (2 * run - 1) * self.s.error) - after - 3) / 4
                 if self.band["in"] > 0.75:
                     break
 
@@ -370,15 +383,15 @@ class Plain(Line):
 
     def check(self, heard, said):
         """each level of a frame with these delays is right, and no sample comes close to a level change"""
-        t, e, run = self.t, self.s.error, self.longest()
+        t, e, run, after = self.t, self.s.error, self.longest(), AFTER[self.pace]
         if self.mixed_out and self.even(said[1:], run) > 0:
             raise Limit("too fast, a level lasts too many clocks or too few with any delays")
         for i in range(len(heard) + 1 if self.mixed_in else 0):
             at = self.q
             for k, step in enumerate([0] + heard[i:i + run]):
                 at += step
-                late = k < run and at + self.free > floor((k + 1) * t * (1 - e) - 0.2 * t)
-                if late or k and at - self.free < ceil(k * t * (1 + e) + 0.2 * t):
+                late = k < run and at + after > floor((k + 1) * t * (1 - e) - 0.2 * t)
+                if late or k and at - 1 < ceil(k * t * (1 + e) + 0.2 * t):
                     raise Limit("too fast, a sample stands too close to a level change with any delays")
 
     def nrz(self):
@@ -505,9 +518,7 @@ class Halves(Line):
         self.p, self.q = round(self.t * 0.75), round(self.t / 2)
         if self.b.tight:            # a sample stands between two edges half a bit apart
             t, e = self.t, self.s.error
-            soon, last = ceil(t / 2 * (1 + e) + 0.1 * t), floor(t * (1 - e) - 0.1 * t)
-            self.p = (soon + last - 1) // 2     # a next edge needs one clock more, since our chip looks for it only after a sample
-            self.free = min(last - 1 - self.p, self.p - soon)
+            self.pace, self.p = self.between(ceil(t / 2 * (1 + e) + 0.1 * t), floor(t * (1 - e) - 0.1 * t))
 
     def room(self):
         return self.t * (0.15 - 0.75 * self.s.error) - 0.5
