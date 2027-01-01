@@ -27,8 +27,11 @@ FAULTS = [
     ("core.v", "x_more <= d_fork | d_spawn;", "x_more <= d_fork;"),
     ("core.v", "x_n <= d_fork ? d_insn[4:0] : 5'd2;", "x_n <= d_insn[4:0];"),
     ("core.v", "{4'b1000, 5'd2}", "{4'b0000, 5'd2}"),
-    ("core.v", "(roots[i*4+:4] == t_root) & (x_tid != i[3:0])", "(roots[i*4+:4] == t_root)"),
-    ("core.v", "x_go & alive[g] & (x_tid == g[3:0])", "x_go & (x_tid == g[3:0])"),
+    ("core.v", "(roots[i*4+:4] == t_root) & ~x_at[i]", "(roots[i*4+:4] == t_root)"),
+    ("core.v", "x_at[g] & alive[g]", "x_at[g]"),
+    ("core.v", "d_v & ~d_host & ~die[i]", "d_v & ~d_host"),
+    ("core.v", "(alive[i] | fill[i]) &", "alive[i] &"),
+    ("core.v", "x_a[15:8] == x_b[15:8]", "x_a[15:9] == x_b[15:9]"),
     ("thread.v", "sum_m[6] | (&sum_m[5:0] & sum_l[6])", "sum_m[6]"),
 ]
 
@@ -75,20 +78,21 @@ def settle(gold, new, law):
             more[rule.pop()] = at
     if alone := gold.flops.keys() - flops.keys():
         stop(f"{len(alone)} registers only in older rtl, {equal.group(sorted(alone))}")
-    spots = {name: flops[home[f"u_core.{name}"]] for name in law.ins.values()}
+    at = {name: home.get(f"u_core.{name}") or home[f"u_core.{name.removesuffix('[0]')}"] for name in law.ins.values()}
+    spots = {name: flops[flop] for name, flop in at.items()}
     start = Logic({"cells": {}, "netnames": {"a": {"bits": [2], "hide_name": 1}}, "ports": {}})
-    start.outs = graft(start, law, {name: str(at.first) for name, at in spots.items()})
+    start.outs = graft(start, law, {name: str(flop.first) for name, flop in spots.items()})
     start.tie({})
     levels = start.run({}, 1)
-    now = graft(new, law, {name: at.q for name, at in spots.items()})
-    later = graft(gold, law, {name: gold.flops[home[f"u_core.{name}"]].next for name in law.ins.values()})
-    reset = gold.flops[home[f"u_core.{next(iter(law.ins.values()))}"]].reset
-    for name, at in more.items():
-        if levels[name] != at.first:
+    now = graft(new, law, {name: flop.q for name, flop in spots.items()})
+    later = graft(gold, law, {name: gold.flops[flop].next for name, flop in at.items()})
+    reset = gold.flops[next(iter(at.values()))].reset
+    for name, flop in more.items():
+        if levels[name] != flop.first:
             stop(f"{name} leaves reset against its rule")
-        new.made[at.q] = [now[name]], 0b10
-        new.outs[f"{name} later"], gold.outs[f"{name} later"] = at.next, later[name]
-        new.outs[f"{name} reset"], gold.outs[f"{name} reset"] = at.reset, reset
+        new.made[flop.q] = [now[name]], 0b10
+        new.outs[f"{name} later"], gold.outs[f"{name} later"] = flop.next, later[name]
+        new.outs[f"{name} reset"], gold.outs[f"{name} reset"] = flop.reset, reset
     new.flops = flops
     return sorted(more)
 
