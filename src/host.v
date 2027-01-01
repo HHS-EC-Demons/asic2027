@@ -5,7 +5,7 @@
 
 `default_nettype none
 
-// spi target for a host computer, mode 0, high bit first, up to clk/8
+// spi target for a host computer, mode 0, high bit first, up to clk/4
 module host (
     input  wire clk,
     input  wire rst_n,
@@ -59,7 +59,6 @@ module host (
     end
   end
   wire up = sck_s[1] & ~sck_s[2];
-  wire down = ~sck_s[1] & sck_s[2];
 
   // phase 0 command, 1 address, 2 data, and finished gates keep these two bits as they are here
   (* fsm_encoding = "none" *) reg [1:0] ph;
@@ -137,6 +136,14 @@ module host (
           default:
           if (rd) begin
             // 8 clocks to fetch, last of which carries a valid flag, then 16 data bits
+            // a host reads on this edge, so a next bit leaves now and has a whole period to arrive
+            miso <= 1'b0;
+            if (cnt == 5'd5) h_dmem_rd <= 1'b0;  // tape had no free clock
+            if (cnt == 5'd6) miso <= good;
+            if ((cnt >= 5'd7) & (cnt != 5'd23)) begin
+              miso <= so[15];
+              so   <= {so[14:0], 1'b0};
+            end
             if (cnt == 5'd0) begin
               good <= 1'b0;
               h_dmem_rd <= (cmd == C_RD);
@@ -163,13 +170,6 @@ module host (
             h_poly <= (cmd == C_POLY);
           end
         endcase
-      end else if (down & (ph == 2'd2) & rd) begin
-        if (cnt == 5'd6) h_dmem_rd <= 1'b0;  // tape had no free clock
-        if (cnt == 5'd7) miso <= good;
-        else if (cnt >= 5'd8) begin
-          miso <= so[15];
-          so   <= {so[14:0], 1'b0};
-        end else miso <= 1'b0;
       end
     end
   end
