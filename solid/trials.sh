@@ -3,7 +3,7 @@
 step=$1; all=$2
 cp src/config.json /tmp/config.json
 cp tt/project.py /tmp/project.py
-while IFS='|' read -r name src set; do
+while IFS='|' read -r name src set <&3; do
   [ -z "$name" ] && continue
   git checkout -q "${src:-HEAD}" -- src
   cp /tmp/config.json src/config.json
@@ -17,4 +17,4 @@ while IFS='|' read -r name src set; do
   solid/try.sh "$(echo "$step" | tr A-Z a-z)" 4 > report.txt 2>&1
   grep -vE "^ +[0-9.]+ +[0-9.]+ [a-z]" report.txt | head -${LINES_EACH:-75}
   mkdir -p logs; cp harden.log "logs/$name.log"; cp report.txt "logs/$name.txt"
-done
+done 3<&0 < /dev/null

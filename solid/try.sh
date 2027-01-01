@@ -6,6 +6,8 @@ pdk=$(ls -d /home/runner/.ciel/ciel/ihp-sg13/versions/* | head -1)
 ref=$pdk/ihp-sg13cmos5l/libs.ref
 grep -hE "Chip area for module .*hhs" harden.log | tail -1
 grep -hE "Delay *= *[0-9.]+ ps" harden.log | tail -1 | cut -c1-120
+# how far cells move to get a legal place
+grep -iE "(total|average|max) displacement|legalized HPWL|delta HPWL" harden.log | tr -s " " | paste -sd" " - | cut -c1-600
 # slack before and after each repair, first pass and last one
 sed 's/^|//' harden.log | tr -d '\n' | sed 's/  *//g' | grep -oE "\+repair_timing-verbose-(setup|hold)[-_a-z0-9.]*|[^0-9]0\*\|0\|0\|0\|0\|0\|[^|]*\|-?[0-9.]+\|[^|]*\|[0-9]+|final\|[^_u]*" | cut -c1-120
 ram="$ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x"
