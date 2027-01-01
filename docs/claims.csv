@@ -618,3 +618,5 @@ board.md,"| 1,894 of 1,894 | 1,900 of 1,902 |",bench/bench_pair_20261231_234038.
 ../README.md,"42 stop at a limit of our compiler, 11 fail and our learner crashed on 1",bench/bench_acorn_20261231_160211.log bench/bench_acorn_20261231_163354.log bench/bench_acorn_20261231_170549.log,,count,\] number \d+ verdict broken ,
 ../README.md,"and 207, 100 and 1 do since we tuned our program on these",53007579947,totals,find,^TOTAL fresh_again ours \d+ (\d+) (\d+) (\d+),
 ../README.md,"| **9&nbsp;of&nbsp;9** | checks pass at a first try on a real Tiny Tapeout demo board",bench/small_20261231_234146.log,,find,"^(\d+) passed, 0 failed",
+signals.md,All 384 cases of `reads` get a right name,53051684673,^table$,find,^\| all \|  \|  \| (\d+) \| 0 \| 0 \|,
+signals.md,"of 1,152 cases with all twelve kinds of traffic 1,130 get a right name, 22 none",53054267098,^table$,find,^\| all \|  \|  \| (\d+) \| (\d+) \| 0 \|,
