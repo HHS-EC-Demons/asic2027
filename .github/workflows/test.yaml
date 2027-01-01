@@ -27,9 +27,11 @@ on:
         description: yes to compare how late each burst starts with tools/pace.py, in place of what tests say, or none, only for source
       host:
         description: clocks from one edge of sck to a next, 2 for a host at its most rate, or none for 4
+      edges:
+        description: ps, each edge at each input comes up to this late, or none
 
 concurrency:
-  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.corner }}-${{ inputs.only }}-${{ inputs.seed }}-${{ inputs.full }}-${{ inputs.pace }}-${{ inputs.host }}
+  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.corner }}-${{ inputs.only }}-${{ inputs.seed }}-${{ inputs.full }}-${{ inputs.pace }}-${{ inputs.host }}-${{ inputs.edges }}
   cancel-in-progress: true
 
 jobs:
@@ -71,6 +73,7 @@ jobs:
       FULL: ${{ inputs.full }}
       PACE: ${{ inputs.pace }}
       HOST: ${{ inputs.host }}
+      EDGES: ${{ inputs.edges }}
       TASK: ${{ strategy.job-index }}
     steps:
       - name: Checkout repo
