@@ -48,7 +48,7 @@ module tape (
   reg on;
   reg [1:0] sel;
   reg [3:0] lv;
-  reg [16:0] dt;
+  wire [16:0] dt;
   reg [8:0] wr, mptr;
   reg [16:0] moff;
   reg [3:0] mlv, mlw;
@@ -76,12 +76,21 @@ module tape (
   assign ok = marked & (wr1 != mptr);  // gone after 511 changes, so one more on this clock does no harm
   wire loses = rec & ~live & (wr1 == rd);
 
+  gated #(
+      .W(17)
+  ) u_dt (
+      .clk  (clk),
+      .rst_n(rst_n),
+      .en   (rec | ~&dt),
+      .d    (rec ? 17'd0 : dt1),
+      .q    (dt)
+  );
+
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       on <= 1'b0;
       sel <= 2'd0;
       lv <= 4'd0;
-      dt <= 17'd0;
       wr <= 9'd0;
       mptr <= 9'd0;
       moff <= 17'd0;
@@ -91,7 +100,6 @@ module tape (
       lost <= 1'b0;
     end else begin
       lv <= lv_n;
-      dt <= rec ? 17'd0 : dt1;
       if (rec) wr <= wr1;
       if (fresh) {turns, first} <= {1'b1, wr};
       else if (rec & (wr == first)) turns <= 1'b0;
