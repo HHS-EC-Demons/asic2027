@@ -1,0 +1,56 @@
+name: solid
+
+# physical checks of a finished layout which its own flow leaves out, supply, slower wires, memory pins and more rule decks
+on:
+  push:
+    branches: [solid]
+    paths:
+      - solid/**
+      - .github/workflows/solid.yaml
+  workflow_dispatch:
+    inputs:
+      layout:
+        description: number of a gds run
+        default: '52412428710'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        check: [supply, timing, maximal, antenna, limits, enable, inputs, density]
+    env:
+      RUN: ${{ inputs.layout || '52412428710' }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: get layout
+        run: |
+          gh run download $RUN -n tt_submission -D made/tt_submission
+          case ${{ matrix.check }} in maximal|antenna|density) ;; *) gh run download $RUN -n GDS_logs -D made/logs ;; esac
+          pdk=$(find made -name pdk.json | head -1)
+          cat $pdk
+          echo "PDK_VERSION=$(jq -r .PDK_VERSION $pdk)" >> $GITHUB_ENV
+      - uses: TinyTapeout/ciel-action@v1
+        with:
+          pdk_name: ihp-sg13cmos5l
+          pdk_version: ${{ env.PDK_VERSION }}
+          pdk_root: /home/runner/pdk
+      - run: python3 -m venv v && v/bin/pip install -q klayout
+      - run: v/bin/python solid/check.py ${{ matrix.check }}
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.check }}
+          path: |
+            solid/out/**/*.log
+            solid/out/**/*.lyrdb
