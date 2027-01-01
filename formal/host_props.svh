@@ -176,10 +176,11 @@
     irq_goes_once_read : assert (h_irq_clr == $past(asked & (kind == 8) & (at[2:0] == 4) & irq));
 
   // ---- what ties both counts together, so these hold for frames of any length ----
-  reg [3:0] since_bit, since_ack;  // clocks since a last request began, and since our core took one
+  reg [3:0] since_in, since_bit, since_ack;  // clocks since a last bit, since a request began, and since our core took a read
   always @(posedge clk or negedge rst_n)
-    if (!rst_n) {since_bit, since_ack} <= 8'hff;
+    if (!rst_n) {since_in, since_bit, since_ack} <= 12'hfff;
     else begin
+      since_in <= bit_in ? 4'd1 : since_in + {3'd0, ~&since_in};
       since_bit <= (sent | asked) ? 4'd1 : since_bit + {3'd0, ~&since_bit};
       since_ack <= taken ? 4'd1 : since_ack + {3'd0, ~&since_ack};
     end
@@ -201,6 +202,8 @@
     if (due & ~on_tape) short_wait : assert (since_bit == {2'd0, held} + 4'd1);
     if (under_way) short_way : assert (since_ack <= 4'd4);
     enough_clocks : assert (&since_bit | (since_bit > more * `GAP));
+    if (body & reading & (got == 0)) none_from_before : assert (~due & (since_ack >= since_in));
+    if (r1 | r2 | r3) registers_soon : assert (since_bit <= since_ack + 4'd4);
     if (waits_for_word & due) still_open : assert (~answered & (got < 6));
     if (waits_for_word & ~answered & (got < 6)) still_due : assert (due);
     if (~body & (head > 7)) nothing_due : assert (~due);
