@@ -36,7 +36,7 @@ module bench #(
 );
 
   localparam SLOTS = 14;
-  localparam HALF = 6;  // clocks from one sck edge to a next
+  localparam HALF = 2;  // clocks from one sck edge to a next, as fast as our host port goes
   localparam SERIAL = 61;  // this pin is our serial line out while it is lent
   localparam RX = 60;
   localparam FLASH = 35;  // data out of a flash, which other pins may copy
