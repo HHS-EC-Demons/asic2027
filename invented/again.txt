@@ -16,3 +16,39 @@ more83 697
 # a real board found both
 practice 558
 pause.txt
+# tight programs, and faults.py plants mistakes in these
+hard 784
+hard 1769
+hard 2638
+hard 2636
+hard 3438
+hard 167
+hard 1282
+hard 5561
+hard 5688
+hard 5628
+hard 3426
+hard 5757
+hard 3246
+hard 3591
+hard 1593
+hard 2228
+hard 1223
+hard 5547
+hard 5190
+hard 846
+hard 3942
+hard 1964
+hard 5771
+hard 3919
+hard 1438
+hard 1552
+hard 2626
+hard 10290
+hard 8008
+hard 2768
+hard 5111
+hard 1035
+hard 747
+hard 1555
+hard 7959
