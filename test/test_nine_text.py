@@ -96,7 +96,7 @@ async def slow_bytes_after_a_rest(dut):
     cocotb.start_soon(talk())
     n, wires = await hear(), await hear()
     named = get_sim_time("us") + 3000
-    assert (NAMES[n], wires >> 5 & 31, RATES[wires & 31]) == ("uart", 22, 4800)
+    assert (NAMES[n], wires >> 5 & 31, wires & 31) == ("uart", 22, 17)      # a place in RATES of nine.s, 4,800 baud
     while not (want := [text for at, text in texts[:-1] if at > named]):
         told.append(await hear())
     dut._log.info(f"a name in text {len(texts) - 2}, then {len(told)} words")
