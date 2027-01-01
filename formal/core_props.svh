@@ -152,6 +152,27 @@
   end
   always @* if (past & rst_n & waited[1]) host_gets_memory : assert (~x_mem);
 
+  // ---- and registers within 7 more, since a copy sends 7 pairs and no next one begins meanwhile ----
+  reg [2:0] asks;  // clocks since a host began to ask
+  always @(posedge clk) asks <= (rst_n & h_reg & ~h_rgo) ? asks + 3'd1 : 3'd0;
+  always @* if (past & rst_n & h_reg & ~h_rgo) host_gets_registers : assert (asks < cp);
+
+  // ---- a word of memory or tape comes back 2 clocks after our core took a request, and a register 4 clocks after ----
+  reg [1:0] words, full;
+  reg [3:0] regs;
+  reg newer;
+  always @(posedge clk) begin
+    words <= {words[0] & rst_n, rst_n & ((h_mem & (h_dmem_rd | h_pull)) | (t_ack & h_dmem_rd))};
+    regs <= {regs[2:0] & {3{rst_n}}, rst_n & h_rgo};
+    full <= {full[0], ~h_pull | s_some[h_id[2:0]] | (t_ack & h_dmem_rd)};
+    newer <= h_mem | t_ack;
+  end
+  always @* if (past & rst_n) begin
+    answers_in_time : assert (h_done == (words[1] | regs[3]));
+    if (words[1] & ~regs[3] & ~newer) empty_or_not : assert (h_valid == full[1]);
+    if (regs[3]) registers_are_valid : assert (h_valid);
+  end
+
   // ---- a ready thread gets its turn after at most N - 1 others, as no turn goes past one ----
   function [4:0] ahead(input [3:0] one, input [3:0] other);  // slots on from one, going round
     ahead = {1'b0, other} - {1'b0, one} + ((other > one) ? 5'd0 : N[4:0]);

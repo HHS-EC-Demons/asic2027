@@ -30,18 +30,18 @@
     if (rise & ~cs_n) assume (cs_was == 2'b00);
   end
 
-  // ---- rules for our core: memory and registers wait 3 clocks at most, which core_props.svh proves ----
+  // ---- rules for our core: memory waits 3 clocks at most and registers 7, which core_props.svh proves ----
   (* anyseq *) wire lazy;   // no free clock for this request
   (* anyseq *) wire there;  // a queue has a word
   (* anyseq *) wire [15:0] value;
   wire on_tape = (h_dmem_rd | h_dmem_wr) & h_addr[9];
   wire soon = ((h_dmem_rd | h_dmem_wr) & ~h_addr[9]) | h_push | h_pull | h_reg;
-  reg [1:0] held;
+  reg [2:0] held;
   always @(posedge clk or negedge rst_n)
-    if (!rst_n) held <= 2'd0;
-    else held <= (soon & lazy) ? held + 2'd1 : 2'd0;
+    if (!rst_n) held <= 3'd0;
+    else held <= (soon & lazy) ? held + 3'd1 : 3'd0;
   always @* begin
-    if (soon & (held == 2'd3)) assume (~lazy);
+    if (soon & (held == (h_reg ? 3'd7 : 3'd3))) assume (~lazy);
     assume (h_ack == (h_imem | h_stop | h_poly | ((soon | on_tape) & ~lazy)));
     if (~h_start) assume (~h_took);
   end
@@ -199,11 +199,11 @@
     if (due) known_request : assert ((due_kind != 0) & (due_kind != 6) & (due_kind != 8) & (due_kind < 11));
     if (due & head > 7) of_this_frame : assert ({due_kind, due_id} == order);
     if (slipped) slips_on_tape : assert (kind == 2);
-    if (due & ~on_tape) short_wait : assert (since_bit == {2'd0, held} + 4'd1);
+    if (due & ~on_tape) short_wait : assert (since_bit == {1'd0, held} + 4'd1);
     if (under_way) short_way : assert (since_ack <= 4'd4);
     enough_clocks : assert (&since_bit | (since_bit > more * `GAP));
     if (body & reading & (got == 0)) none_from_before : assert (~due & (since_ack >= since_in));
-    if (r1 | r2 | r3) registers_soon : assert (since_bit <= since_ack + 4'd4);
+    if (r1 | r2 | r3) registers_soon : assert (since_bit <= since_ack + 4'd8);
     if (waits_for_word & due) still_open : assert (~answered & (got < 6));
     if (waits_for_word & ~answered & (got < 6)) still_due : assert (due);
     if (~body & (head > 7)) nothing_due : assert (~due);
