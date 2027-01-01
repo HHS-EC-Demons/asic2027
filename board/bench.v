@@ -18,6 +18,7 @@
 //   D n n       first n changes, 4 bytes each, and stop recording
 //   P n n ...   n entries for a player, 3 bytes each, 4 levels in low bits and clocks these hold above, 2 at least
 //   G           play all entries once, last levels stay
+//   H n n       clocks from one sck edge to a next in frames from now on, 6 at first and 2 at least
 // a command with no other answer gives its own letter back once done
 module bench #(
     parameter PINS = 64,
@@ -135,8 +136,6 @@ module bench #(
   wire [31:0] src_oe = {4'hf, 4'hf, 8'hff, uio_oe, 4'hf, 3'b111, 1'b0};
   wire [16:0] bridge = {uo[7], sck, mosi, cs_n, 13'h1fff};
   wire [16:0] heard;
-  // clocks from one sck edge to a next, as fast as our host port goes, and slower for a part on other pins
-  wire [15:0] half = (hear[7*16+:7] == 7'd66) ? 16'd2 : 16'd6;
   genvar i;
   generate
     for (i = 0; i < PINS; i = i + 1) begin : g_pin
@@ -199,6 +198,7 @@ module bench #(
   reg [7:0] sh;
   reg [2:0] nth;
   reg [15:0] t;
+  reg [15:0] half;  // clocks from one sck edge to a next
   reg [21:0] quiet;
   reg got;
   reg [PINS-1:0] lv0, lv1;
@@ -219,6 +219,7 @@ module bench #(
       play <= 4'hf;
       show <= {5 * PINS{1'b0}};
       hear <= {{4{7'd66}}, {13{7'd65}}};
+      half <= 16'd6;
     end else begin
       if (rx_v) wp <= wp + 11'd1;
       if (fetch) begin
@@ -296,7 +297,7 @@ module bench #(
               rolling <= 1'b1;
               st <= REPLY;
             end
-            "S", "W", "I", "T", "D", "P": st <= ARGS;
+            "S", "W", "I", "T", "D", "P", "H": st <= ARGS;
             default: ;
           endcase
         end
@@ -316,6 +317,7 @@ module bench #(
                 st   <= FRAME;
               end
               "T": st <= DRAIN;
+              "H": half <= {arg, q};
               "P": begin
                 {rolling, reel_n, nth} <= 0;
                 st <= LOAD;
