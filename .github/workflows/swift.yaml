@@ -40,5 +40,4 @@ jobs:
             -e LIBS="$ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_slow_1p08V_125C.lib $ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x32_c2_bm_bist_slow_1p08V_125C.lib $ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x16_c2_bm_bist_slow_1p08V_125C.lib" \
             -e NET=$AT/nl/$top.nl.v -e SDC=$AT/sdc/$top.sdc -e SPEF=$AT/spef/nom/$top.nom.spef -e MOST=3 -e OUT=paths.json \
             ghcr.io/librelane/librelane:3.1.0 sta -no_splash -exit solid/paths.tcl
-          head -c 1500 paths.json
           python3 solid/paths.py paths.json $AT/nl/$top.nl.v 3

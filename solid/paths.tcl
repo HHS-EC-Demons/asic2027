@@ -14,7 +14,7 @@ if {[info exists env(ODB)]} {
     set_layer_rc -layer $layer -resistance 0.000515 -capacitance $cap
   }
   set_wire_rc -layer Metal3
-  estimate_parasitics -placement
+  if {[grt::have_routes]} { estimate_parasitics -global_routing } else { estimate_parasitics -placement }
 }
 puts "WORST [worst_slack -max] [worst_slack -min]"
 report_checks -path_delay max -group_path_count 40000 -slack_max $env(MOST) -format json > $env(OUT)
