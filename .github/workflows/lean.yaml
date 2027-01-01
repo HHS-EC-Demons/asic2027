@@ -16,7 +16,8 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - { name: rest, src: 1c10349b, set: '{"ERROR_ON_UNMAPPED_CELLS": 0}' }
+          - { name: rest2_tree, src: 6e24765d, set: '{"ERROR_ON_UNMAPPED_CELLS": 0, "CLOCK_MAX_FANOUT": 16, "CTS_CLK_BUFFERS": ["sg13cmos5l_buf_4", "sg13cmos5l_buf_8"], "CTS_ROOT_BUFFER": "sg13cmos5l_buf_8", "meta": {"substituting_steps": {"OpenROAD.CTS": "Project.ClockTree"}}}' }
+          - { name: nest2_tree, src: 6e24765d, set: '{"ERROR_ON_UNMAPPED_CELLS": 0, "CLOCK_MAX_FANOUT": 16, "CTS_CLK_BUFFERS": ["sg13cmos5l_buf_4", "sg13cmos5l_buf_8"], "CTS_ROOT_BUFFER": "sg13cmos5l_buf_8", "meta": {"substituting_steps": {"OpenROAD.CTS": "Project.ClockTree", "+Yosys.Synthesis": "Project.NestClocks"}}}' }
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -49,6 +50,7 @@ jobs:
       - name: report
         run: |
           python3 .github/clocked.py $(ls runs/wokwi/*-yosys-synthesis/*.nl.v | head -1)
+          grep -hA 3 "clock gates behind" harden.log || true
           grep -hE "Converted [0-9]+ FFs|Created [0-9]+ clock buffers|Chip area for module|sequential elements" harden.log | sort | uniq -c | sort -rn | head -30
           grep -hE "Inserted [0-9]+ (hold )?buffers|^ *final \|" harden.log
           grep -hA 14 "Final congestion report" harden.log | tail -15
