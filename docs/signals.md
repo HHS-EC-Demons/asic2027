@@ -607,6 +607,19 @@ Commit 23d8ea45 repairs both, and [slow.py](../signals/slow.py) plays 200 such s
 | a9a14c1, round four | 200 | 0, all others wrong | 0, all others wrong |
 | 23d8ea45, round five | 200 | 200 | 200 |
 
+A rehearsal with bytes of our first board visit then lost 7 of 42 bytes sent after a name at 2,400 baud, in [run 53089498999](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53089498999). Since commit a9a14c1 our chip wanted 8 good bytes in a row after a name in mid traffic. Commit 58235dbc begins at a first byte behind a rest of 10 bits, and wants 8 good bytes only if no rest comes in 255 tries. This table counts bytes lost after a name, as a middle and a most, in [run 53099254913](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53099254913) for senders which rest 0.3 s after 14 bytes and in [run 53122812671](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53122812671) for all others.
+
+| baud | 14 bytes and a rest, 23d8ea45 | 58235dbc | random bytes without a rest, 23d8ea45 | 58235dbc | lines of text without a rest, 23d8ea45 | 58235dbc |
+|---|---|---|---|---|---|---|
+| 1,200 | 11, 16 | 0, 8 | 12, 16 | 38, 43 | 10, 22 | 32, 40 |
+| 2,400 | 11, 15 | 0, 3 | 12, 14 | 38, 67 | 11, 17 | 34, 39 |
+| 4,800 | 10, 15 | 0, 2 | 12, 17 | 34, 39 | 12, 18 | 36, 50 |
+| 9,600 | 0, 0 | 0, 1 | 2, 16 | 23, 40 | 7, 21 | 18, 44 |
+| 115,200 | 0, 0 | 0, 0 | 0, 8 | 7, 32 | 2, 17 | 16, 44 |
+| 1,000,000 | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 0, 23 | 20, 63 |
+
+So a sender which rests gains, and one which never rests pays for this, since our chip spends 255 tries first. Most serial lines rest, so we kept this. All 336 names are right with each program and come at equal times. In 10 cases with text up to 6 wrong letters came before a first right one.
+
 Our generator now makes reads as well, which it calls `reads`, where a master looks for devices, sets registers and reads one to six bytes, with and without a stop before a read. With `--worn` memory of our chip holds random bits before each case, as after power on.
 
 We practiced on seeds of our own, with random bits in memory. All 384 cases of `reads` get a right name in [run 53051684673](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53051684673), and of 1,152 cases with all twelve kinds of traffic 1,130 get a right name, 22 none and none a wrong one in [run 53054267098](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53054267098). Both counts belong to 23d8ea45. Commit 58235dbc gives 1,130 right names, 21 missing ones and 1 wrong one on 1,152 cases from other seeds, [run 53122803667](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53122803667). A uart at 1 Mbaud beside a wire with noise passes for i2c there, and on our C copy a9a14c1 and 23d8ea45 give this case a name of i2c too, while adecd80 names a uart.
