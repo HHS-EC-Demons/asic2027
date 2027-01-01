@@ -309,24 +309,24 @@ We changed these rules after our fourth run, and pushed both before our fifth on
 
 ### Answers of our repaired program
 
-Our seven runs all played `programs/nine.s` of commit adecd80, and we repaired this program twice since, in [round four](signals.md#round-four) and [round five](signals.md#round-five). So [lottery.csv](../board/lottery.csv) now holds 12,180 answers of commit 23d8ea45 from [run 53054202688](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53054202688), and a next run on a board counts against these. No board has played this commit yet.
+Our seven runs all played `programs/nine.s` of commit adecd80, and we repaired this program twice since, in [round four](signals.md#round-four) and [round five](signals.md#round-five). So [lottery.csv](../board/lottery.csv) now holds 12,234 answers of commit 58235dbc from [run 53099252057](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53099252057), and a next run on a board counts against these. No board has played this commit yet.
 
 This table has delays of our first Acorn, and levels end after 4,096 changes as above. Answers of a9a14c1 come from [run 52996745711](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52996745711).
 
-| Protocol | Devices | Right, adecd80 | Right, a9a14c1 | Right, 23d8ea45 | No name, 23d8ea45 | Wrong, 23d8ea45 |
+| Protocol | Devices | Right, adecd80 | Right, a9a14c1 | Right, 58235dbc | No name, 58235dbc | Wrong, 58235dbc |
 |---|---|---|---|---|---|---|
 | UART | 960 | 879 | 918 | 917 | 42 | 1 |
-| SPI | 960 | 543 | 437 | 438 | 522 | 0 |
+| SPI | 960 | 543 | 437 | 437 | 523 | 0 |
 | I2C | 960 | 851 | 856 | 868 | 92 | 0 |
 | USB | 960 | 960 | 960 | 960 | 0 | 0 |
 | Ethernet | 960 | 864 | 842 | 848 | 112 | 0 |
-| JTAG | 960 | 958 | 948 | 942 | 18 | 0 |
-| SWD | 960 | 756 | 816 | 817 | 143 | 0 |
+| JTAG | 960 | 958 | 948 | 943 | 17 | 0 |
+| SWD | 960 | 756 | 816 | 815 | 145 | 0 |
 | PS/2 | 960 | 941 | 953 | 953 | 7 | 0 |
 | CAN | 960 | 960 | 960 | 960 | 0 | 0 |
-| all | 8,640 | 7,712 | 7,690 | 7,703 | 936 | 1 |
+| all | 8,640 | 7,712 | 7,690 | 7,701 | 938 | 1 |
 
-From adecd80 to 23d8ea45 344 devices gained a right name, 353 lost one and 2 wrong names became none. Both repaired programs name fewer SPI senders within so few changes. A wrong name which stays belongs to one UART in mid traffic, and all three programs call this one I2C.
+From adecd80 to 58235dbc 346 devices gained a right name, 357 lost one and 2 wrong names became none. Both repaired programs name fewer SPI senders within so few changes. A wrong name which stays belongs to one UART in mid traffic, and all three programs call this one I2C.
 
 ## Two of our chips in one FPGA
 
