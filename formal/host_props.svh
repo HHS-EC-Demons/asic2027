@@ -111,13 +111,12 @@
       if (h_ack) {due, start_due} <= 2'b00;
       if (h_took) start_due <= 1'b0;
       if (told) {due, slipped} <= 2'b00;
-      if (told & (word[7:4] != 8)) start_due <= 1'b0;
       if (bit_in & body & reading & (got == 5)) due <= 1'b0;  // too late for this word
       if ((sent | asked) & (kind != 0) & (kind != 6) & (kind != 8) & (kind < 11)) begin
         due <= 1'b1;
         if (due & ~h_ack) slipped <= 1'b1;  // tape lost a word, and later ones of this frame move up
       end
-      if (sent & (kind == 6)) start_due <= 1'b1;
+      if (sent) start_due <= (kind == 6);  // a next word, or one of another command, ends a start which waits
     end
   always @(posedge clk) begin
     if (sent | asked) {due_kind, due_id, due_at, due_word} <= {order, at, word};
@@ -202,6 +201,7 @@
     if (due & ~on_tape) short_wait : assert (since_bit == {2'd0, held} + 4'd1);
     if (under_way) short_way : assert (since_ack <= 4'd4);
     enough_clocks : assert (&since_bit | (since_bit > more * `GAP));
+    if (waits_for_word & due) still_open : assert (~answered & (got < 6));
     if (waits_for_word & ~answered) no_flag_yet : assert (~good & ~under_way);
     if (waits_for_word & answered & under_way) on_its_way : assert ((~m1 | (m1_ok == ok & (~ok | m1_d == ans))) &
       (~r1 | (ok & r1_d == ans)) & (~r2 | (ok & r2_d == ans)) & (~r3 | (ok & r3_d == ans)) &
@@ -216,6 +216,6 @@
     empty_queue : cover (flag & (kind == 5) & answered & ~ok);
     tape_too_busy : cover (flag & (kind == 3) & ~answered);
     tape_loses_a_word : cover (slipped & h_ack);
-    start_dropped : cover (told & h_start & (word[7:4] != 8));
+    start_dropped : cover (sent & h_start & (kind != 6));
     start_later : cover (h_took & body & (kind == 8));
   end
