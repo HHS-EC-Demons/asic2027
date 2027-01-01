@@ -16,7 +16,7 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - { name: nest2_tree, src: 6e24765d, set: '{"ERROR_ON_UNMAPPED_CELLS": 0, "CLOCK_MAX_FANOUT": 16, "CTS_CLK_BUFFERS": ["sg13cmos5l_buf_4", "sg13cmos5l_buf_8"], "CTS_ROOT_BUFFER": "sg13cmos5l_buf_8", "meta": {"substituting_steps": {"OpenROAD.CTS": "Project.ClockTree", "+Yosys.Synthesis": "Project.NestClocks"}}}' }
+          - { name: nest3_tree, src: db4c14b2, set: '{"ERROR_ON_UNMAPPED_CELLS": 0, "CLOCK_MAX_FANOUT": 16, "CTS_CLK_BUFFERS": ["sg13cmos5l_buf_4", "sg13cmos5l_buf_8"], "CTS_ROOT_BUFFER": "sg13cmos5l_buf_8", "meta": {"substituting_steps": {"OpenROAD.CTS": "Project.ClockTree", "+Yosys.Synthesis": "Project.NestClocks"}}}' }
     env:
       PDK: ihp-sg13cmos5l
     steps:
