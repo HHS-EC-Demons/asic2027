@@ -1052,8 +1052,8 @@ def timing(m, counts):
     return now["worst"]
 
 
-def write(text, role):
-    """returns a program for one role and polynomials for a host to load"""
+def write(text, role, tries=(False, True)):
+    """returns a program for one role and polynomials for a host to load, a tight one only if no simpler one will do"""
     s = Sheet(text)
     if role not in ("controller", "device"):
         raise Mistake(f"role {role} is unknown, use controller or device")
@@ -1062,7 +1062,7 @@ def write(text, role):
     room = s.after[1] - s.after[0] if device_only else 0
     turns = (0.5, 0.8, 1 - 0.25 / room, 1 - 0.1 / room, 1.0) if room else (0.5,)        # an edge strays by 0.1 bits
     helps = (False, True) if device_only and any(f.times for f in s.reply) else (False,)
-    for tight, helped, boost, turn, ahead in product((False, True), helps, (False, True), turns,
+    for tight, helped, boost, turn, ahead in product(tries, helps, (False, True), turns,
                                                      (12, 20, 30) if device_only else (12,)):
         try:
             m = Maker(s, role, turn, boost, ahead, helped, tight)

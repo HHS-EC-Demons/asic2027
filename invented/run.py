@@ -77,10 +77,18 @@ def bench(i, text, wrong):
     return {**known, **json.loads(r.stdout)}
 
 
-def drawn(seed, i, fast):
-    """a protocol from its number to its result, or None if it is too slow for a fast try"""
+def simple(text):
+    """whether our compiler needs no tight program for it"""
+    try:
+        return all(describe.write(text, role, (False,)) for role in ROLES)
+    except Limit:
+        return False
+
+
+def drawn(seed, i, fast, tight=False):
+    """a protocol from its number to its result, or None if a try leaves it out"""
     p = draw.draw(seed, i)
-    if fast and p["rate"] < 400000:
+    if fast and p["rate"] < 400000 or tight and simple(draw.text(p)):
         return None
     wrong = {role: draw.spoil(p, role, draw.Dice(f"{seed}/{i}/{role}")) for role in ROLES}
     r = bench(i, draw.text(p), {role: draw.text(q) for role, (q, _) in wrong.items()})
@@ -98,13 +106,15 @@ def own(a):
 
 
 def play(a):
+    if a.worst:
+        os.environ["WORST"] = "1"
     seed = value(a.seed)
     part, parts = map(int, a.part.split("/"))
     known = []
     some = [int(i) for i in a.only.split(",")] if a.only else range(a.count)
     todo = sorted(some[part - 1::parts], key=lambda i: draw.draw(seed, i)["rate"])      # slow ones take longest
     with ThreadPoolExecutor(a.runs or os.cpu_count()) as pool:
-        for r in pool.map(lambda i: drawn(seed, i, a.fast), todo):
+        for r in pool.map(lambda i: drawn(seed, i, a.fast, a.tight), todo):
             if not r:
                 continue
             known.append(r)
@@ -249,6 +259,8 @@ def main():
     one.add_argument("--part", default="1/1")
     one.add_argument("--out", default="part.json")
     one.add_argument("--fast", action="store_true", help="fast protocols only")
+    one.add_argument("--tight", action="store_true", help="only protocols where a simpler program stops")
+    one.add_argument("--worst", action="store_true", help="each level change strays as far as it may")
     one.add_argument("--only", help="numbers with commas between")
     one.add_argument("--runs", type=int, help="how many run side by side")
     sub.add_parser("again")
