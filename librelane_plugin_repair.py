@@ -63,13 +63,37 @@ class RepairRoutedDesign(OpenROAD.RepairDesignPostGRT):
 
 
 CLOCK_FANOUT = Variable("CLOCK_MAX_FANOUT", int, "Most registers on one clock buffer.", default=16)
+GATE_FANOUT = Variable("CLOCK_GATE_FANOUT", int, "Most registers on a clock gate without any buffer.", default=0)
+# a tree puts at least 3 buffers behind each clock gate, even one of 8 registers
+SKIP = """
+set few 0
+foreach net [[ord::get_db_block] getNets] {
+  set from [$net getFirstOutput]
+  if { $from != "NULL" && [string match "*_lgcp_*" [[[$from getInst] getMaster] getName]]
+       && [llength [$net getITerms]] <= $::env(CLOCK_GATE_FANOUT) + 1 } {
+    cts::set_skip_clock_nets $net
+    incr few
+  }
+}
+puts "$few clock gates drive their registers without a buffer"
+"""
 
 
 @Step.factory.register()
 class ClockTree(OpenROAD.CTS):
     id = "Project.ClockTree"
     name = "Clock Tree With More Registers per Buffer"
-    config_vars = OpenROAD.CTS.config_vars + [CLOCK_FANOUT]
+    config_vars = OpenROAD.CTS.config_vars + [CLOCK_FANOUT, GATE_FANOUT]
+
+    def get_script_path(self):
+        text = open(super().get_script_path()).read()
+        start = "log_cmd clock_tree_synthesis"
+        if text.count(start) != 1:
+            raise ValueError("no place to skip small clock nets")
+        path = os.path.join(self.step_dir, "cts.tcl")
+        with open(path, "w") as f:
+            f.write(text.replace(start, SKIP + start))
+        return path
 
     def run(self, state_in, **kwargs):
         more_loads(self, CLOCK_FANOUT)

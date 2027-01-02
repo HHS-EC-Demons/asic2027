@@ -24,6 +24,8 @@ def put(words):
         elif key == "tree":
             config |= TREE | {"CLOCK_MAX_FANOUT": int(value)}
             steps["OpenROAD.CTS"] = "Project.ClockTree"
+        elif key == "direct":
+            config["CLOCK_GATE_FANOUT"] = int(value)
         elif key == "stop":
             config["SLOTS_HOLD"] = value == "all"
             steps["+Yosys.Synthesis"] = "Project.NestClocks"
