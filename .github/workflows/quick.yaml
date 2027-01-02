@@ -8,24 +8,6 @@ on:
       - .github/workflows/quick.yaml
 
 jobs:
-  # overflow of trials so far
-  read:
-    runs-on: ubuntu-26.04
-    permissions:
-      actions: read
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - run: |
-          for run in 53163685856 53180243622 53237624662 53237964154; do
-            gh run download $run -p 'quick-*' -D $run || true
-          done
-          find . -name '*.log' | sort | while read -r log; do
-            echo "$log $(grep -E '^ *Total +[0-9]+ +[0-9]+ ' "$log" | tr -s ' ' | tail -3 | paste -sd'|' -) $(grep -ciE 'GRT-0230|congestion' "$log")"
-          done
-          log=$(find . -name '*.log' | sort | head -1); grep -n -i -A 12 'final congestion' "$log" | tail -16; grep -E "repair_timing|^ *[0-9]+\*?\|" "$log" | head -12
-
   try:
     name: ${{ matrix.name }}
     runs-on: ubuntu-26.04
@@ -35,10 +17,11 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - { name: tape_timed, src: ccc35514, to: RepairTiming, set: '{"PL_TIMING_DRIVEN": 1, "REPAIR_HOLD_SETUP_MARGIN": [4.0, 3.5, 3.0, 2.5, 2.0, 1.5, 0.8], "PL_RESIZER_SETUP_SLACK_MARGIN": 3.5, "GRT_RESIZER_SETUP_SLACK_MARGIN": 3.4}' }
+          - { name: high_again, src: ccc35514, to: RepairAgain, set: '{"meta": {"substituting_steps": {"+Project.RepairTiming": "Project.RepairAgain"}}}' }
+          - { name: high_58, src: ccc35514, to: RepairTiming, set: '{"PL_TARGET_DENSITY_PCT": 58}' }
     env:
       PDK: ihp-sg13cmos5l
-      ALL: '{"REPAIR_HOLD_SETUP_MARGIN": [3.5, 3.0, 2.5, 2.0, 1.5, 0.8], "PL_RESIZER_SETUP_SLACK_MARGIN": 3, "GRT_RESIZER_SETUP_SLACK_MARGIN": 2.8}'
+      ALL: '{}'
     steps:
       - uses: actions/checkout@v7
         with:
