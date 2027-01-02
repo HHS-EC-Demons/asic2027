@@ -170,15 +170,13 @@ class PlaceShorter(OpenROAD.DetailedPlacement):
 MARGIN = Variable("REPAIR_HOLD_SETUP_MARGIN", Decimal, "Setup slack that hold repair leaves.", units="ns", default=Decimal("0.5"))
 
 
-# all wires get new ways after timing repair, and some edges get slow again, so now only wires of repaired nets change
-LAST = """estimate_parasitics -global_routing
-log_cmd repair_design -verbose -slew_margin $::env(GRT_DESIGN_REPAIR_MAX_SLEW_PCT) -cap_margin $::env(GRT_DESIGN_REPAIR_MAX_CAP_PCT)
-log_cmd repair_timing {*}$hold_args
-global_route -start_incremental -allow_congestion
-source $::env(SCRIPTS_DIR)/openroad/common/dpl.tcl
-global_route -end_incremental -allow_congestion -verbose
-write_guide $::env(STEP_DIR)/after_grt.guide
-"""
+# all wires get new ways at the end of timing repair, and some edges get slow again
+EDGES = "log_cmd repair_design -verbose -slew_margin $::env(GRT_DESIGN_REPAIR_MAX_SLEW_PCT) -cap_margin $::env(GRT_DESIGN_REPAIR_MAX_CAP_PCT)\n"
+PLACE = "source $::env(SCRIPTS_DIR)/openroad/common/dpl.tcl\n"
+START = "global_route -start_incremental -allow_congestion\n"
+END = "global_route -end_incremental -allow_congestion -verbose\nwrite_guide $::env(STEP_DIR)/after_grt.guide\n"
+WIRES = "estimate_parasitics -global_routing\n"
+LAST = WIRES + EDGES + "log_cmd repair_timing -verbose -hold -setup_margin $::env(REPAIR_HOLD_SETUP_MARGIN) -hold_margin $::env(REPAIR_LAST_HOLD_MARGIN)\n" + START + PLACE + END
 THEIRS = [v for v in OpenROAD.RepairDesignPostGRT.config_vars if v.name.startswith("GRT_DESIGN_REPAIR_MAX_") and v.name.endswith(("SLEW_PCT", "CAP_PCT"))]
 
 
@@ -188,19 +186,31 @@ class RepairTiming(OpenROAD.ResizerTimingPostGRT):
     name = "Repair Timing With a Setup Margin for Hold Repair"
     config_vars = OpenROAD.ResizerTimingPostGRT.config_vars + THEIRS + [
         MARGIN, FANOUT, SHARE,
-        Variable("REPAIR_LAST", int, "How often slow edges get repaired once all wires have their ways.", default=0)]
+        Variable("REPAIR_LAST", int, "How often slow edges get repaired once all wires have their ways.", default=0),
+        Variable("REPAIR_LAST_HOLD_MARGIN", Decimal, "Hold slack that such a last repair goes for.", default=Decimal("0.08"), units="ns"),
+        Variable("REPAIR_STAY", bool, "Edges get repaired before timing, and wires nobody touched stay.", default=False)]
 
     def get_script_path(self):
         path = own_margin(self, super().get_script_path(), "GRT_RESIZER_SETUP_SLACK_MARGIN")
-        text, end = open(path).read(), "\nwrite_views"
-        if text.count(end) != 1:
-            raise ValueError("no end for a last repair")
+        text = open(path).read()
+
+        def put(old, new):
+            nonlocal text
+            if text.count(old) != 1:
+                raise ValueError(f"no place for a repair at {old}")
+            text = text.replace(old, new)
+
+        if self.config["REPAIR_STAY"]:
+            put(WIRES, WIRES + EDGES)
+            put(PLACE, START + PLACE)
+            put("\nif { $::env(GRT_RESIZER_RUN_GRT) } {\n    source $::env(SCRIPTS_DIR)/openroad/common/grt.tcl\n}\n", "\n" + END)
+        put("\nwrite_views", "\n" + LAST * self.config["REPAIR_LAST"] + "\nwrite_views")
         with open(path, "w") as f:
-            f.write(text.replace(end, "\n" + LAST * self.config["REPAIR_LAST"] + end))
+            f.write(text)
         return path
 
     def run(self, state_in, **kwargs):
-        if self.config["REPAIR_LAST"]:
+        if self.config["REPAIR_LAST"] or self.config["REPAIR_STAY"]:
             more_loads(self)
             below_limits(self)
         return super().run(state_in, **kwargs)
