@@ -63,7 +63,7 @@ After our first result we also started [a draw](https://github.com/HHS-EC-Demons
 
 ## Programs for tight times
 
-We have four draws of 1,000 by now, two above, [one learned by ear](learn.md) and [one on real boards](board.md#result-of-this-draw). Our compiler as of December 31, 2026 stops for 180 of all 4,000, each time for lack of time. So now our compiler writes a second kind of program, and only where a simple one is too slow. Our chip stays as made.
+We have four draws of 1,000 by now, two above, [one learned by ear](learn.md) and [one on a real board](board.md#result-of-two-chips-on-a-real-board). Our compiler as of December 31, 2026 stops for 180 of all 4,000, each time for lack of time. So now our compiler writes a second kind of program, and only where a simple one is too slow. Our chip stays as made.
 
 | Repair | What such a program does | Gains of 180 |
 |---|---|---|
