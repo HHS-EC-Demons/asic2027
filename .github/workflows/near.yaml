@@ -6,7 +6,7 @@ on:
 jobs:
   near:
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       actions: read
       contents: read
@@ -27,11 +27,15 @@ jobs:
           done
           python3 invented/duo.py "$@" duo1 8000 > web/test/near.json
           python3 -c "import json; print(len(json.load(open('web/test/near.json'))), 'protocols')"
-      - run: |                  # each of these in place of any language
-          sed -e '1a import { readFileSync } from "node:fs";' \
-            -e 's#^  for (let i = first; performance.now() .*#  for (const [i, [name, text]] of JSON.parse(readFileSync(new URL("near.json", import.meta.url), "utf8")).entries()) if (i % 4 === first) await talk(name, { text, seed: i });#' \
-            web/test/pair.mjs > web/test/near.mjs
-          grep -c near.json web/test/near.mjs
-          for k in 0 1 2 3; do node web/test/near.mjs talk $k & all="$all $!"; done
-          for one in $all; do wait $one || bad=1; done
+      - run: |                  # each of these in place of any language, and a lost message is always shown
+          LIST='for (const [i, [name, text]] of JSON.parse(readFileSync(new URL("near.json", import.meta.url), "utf8")).entries()) if (i % 4 === first)'
+          sed -e '1a import { readFileSync } from "node:fs";' -e 's#if (++bad < 10)#if (++bad < 10 || text.includes(" lost "))#' \
+            -e "s#^  for (let i = first; performance.now() .*#  $LIST await talk(name, { text, seed: i });#" web/test/pair.mjs > web/test/near.mjs
+          sed -e '/^for (let n = first;/,/^}/d' -e 's#^await one("our example".*##' -e "s#^const end = .*#$LIST await one(name, text, i + 1);#" web/test/ear.mjs > web/test/nearear.mjs
+          node --check web/test/near.mjs && node --check web/test/nearear.mjs && grep -c near.json web/test/near.mjs web/test/nearear.mjs
+          for test in near.mjs\ talk nearear.mjs; do
+            all=
+            for k in 0 1 2 3; do node web/test/$test $k & all="$all $!"; done
+            for one in $all; do wait $one || bad=1; done
+          done
           exit ${bad:-0}
