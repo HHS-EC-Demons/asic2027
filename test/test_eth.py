@@ -8,7 +8,7 @@ from cocotb.utils import get_sim_time
 
 import eth
 import ping
-from chip import asm, fresh, program
+from chip import GATES, asm, fresh, program
 
 SENDING, LOST, REPLIES, CRASHES, DROPPED, FULL = 200, 202, 203, 209, 210, 211
 OLDER = 500     # behind our program
@@ -310,7 +310,7 @@ async def answers_on_a_shared_link(dut, seed):
     dut._log.info(f"SHARED {len(heard)} answers after {len(broken)} crashes")
 
 
-@cocotb.test(timeout_time=20, timeout_unit="ms")
+@cocotb.test(timeout_time=20, timeout_unit="ms", skip=GATES)
 async def hears_a_clock_far_off(dut):
     """a contest answer names a demo board whose clock was 92 ppm off, so how far off may a sender be"""
     c = await begin(dut, "hear")
