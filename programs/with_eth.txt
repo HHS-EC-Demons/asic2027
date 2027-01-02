@@ -1,0 +1,11 @@
+# an ethernet station beside six other contest protocols on one chip, joined by tools/join.py and played by test/test_mix.py
+# an i2c partner gives it a new ip address, and an spi partner reads how many questions it answered
+# ping keeps a frame in words 16 to 159, so queues 0 and 1 stay unused
+ping        TOP=160
+uart_tx     uo0=uo2 queue0=2
+uart_rx     ui0=ui1 queue1=3
+i2c_regs    uio2=uio4 uio3=uio5
+spi_look    uio0=ui2 uio1=ui3 uio2=uo3 uio3=ui4
+jtag_tap    uio0=uio0 uio1=uio1 uio2=uo4 uio3=uio7 net0=net2 REG=480
+swd_host    uio2=uo5 uio3=uio6 queue0=4 queue1=5 LOW=60 HIGH=60
+ps2_device  queue0=6 queue1=7 BOX=483

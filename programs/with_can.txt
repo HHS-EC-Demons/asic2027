@@ -1,0 +1,8 @@
+# can beside five other contest protocols on one chip, joined by tools/join.py and played by test/test_mix.py
+# bytes from a serial line leave as keys of a ps/2 keyboard, and an i2c and an spi partner share 16 registers
+can         BIT=120 RATES=16 BUSY=24 ERRS=25 RATE=26 threads=2
+uart_rx     ui0=ui1 queue1=6
+ps2_device  queue0=6 queue1=7 BOX=27
+spi_regs    uio0=ui2 uio1=ui3 uio2=uo1 uio3=ui4
+i2c_regs    uio2=uio4 uio3=uio5
+jtag_host   uio0=uo2 uio1=uo3 uio2=uio1 uio3=uio0 queue0=4 queue1=5 HALF=30

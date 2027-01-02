@@ -1,0 +1,9 @@
+# a usb keyboard beside six other contest protocols on one chip, joined by tools/join.py and played by test/test_mix.py
+# each led byte of a usb host leaves over a serial line, and an spi partner reads registers which a debugger writes over swd
+usb_kbd     TURN=215 ADDR=480 NEXT=481 CONF=482 FAILS=483 FROM=484 LEFT=485 PID0=486 PID1=487 WAIT=488 WANT=489 PIDO=490 FULL=491 REPORT=492
+uart_tx     uo0=uo4 queue0=1
+i2c_ctrl    uio2=uio4 uio3=uio5 queue0=2 queue1=3 HIGH=245 DELAY=110
+jtag_host   uio0=uo1 uio1=uo2 uio2=ui1 uio3=uio7 queue0=4 queue1=5 HALF=60
+ps2_device  queue0=6 queue1=7 BOX=117
+swd_target  uio2=ui0 uio3=uio6 LO=420 HI=436 ACK=452
+spi_look    uio0=ui2 uio1=ui3 uio2=uo3 uio3=ui4 AT=420
