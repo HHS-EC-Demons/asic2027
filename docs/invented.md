@@ -109,7 +109,7 @@ This last run also played each protocol of two more new seeds, and our compiler 
 | any rate | 2,000 | 1,879, 1,940 | 121, 60 | 0, 0 |
 | 400,000 bits a second or more | 8,886 | 7,507, 8,201 | 1,378, 685 | 1, 0 |
 
-No program which worked before stops or goes wrong now. Our older compiler got one of these protocols wrong, and our new one names a limit there, see [mistakes.md](mistakes.md).
+No protocol which worked before stops or goes wrong now. Our older compiler got one of these protocols wrong, and our new one names a limit there, see [mistakes.md](mistakes.md). On all new seeds of this run [5 controllers](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53289634440) have no program any more, since a turn of our host could make a bit late there, and for none of these 5 protocols had our older compiler a program for a device.
 
 [`faults.py`](../invented/faults.py) plants 28 faults in our compiler, one at a time, and each makes an old example [go wrong](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53282312313).
 
