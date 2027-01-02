@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""tells which protocols of spots.txt show a fault of faults.RARE, spot.py part parts plays"""
+"""tells which protocols of spots.txt show a fault of faults.RARE, spot.py part parts plays, then numbers of faults if not all"""
 
 import json
 import os
@@ -16,7 +16,7 @@ import draw                         # noqa: E402
 import faults                       # noqa: E402
 import run                          # noqa: E402
 
-PART, PARTS, PLAYS = map(int, sys.argv[1:4])
+PART, PARTS, PLAYS, *SOME = map(int, sys.argv[1:])
 
 
 def write(maker, text, role):
@@ -41,7 +41,7 @@ def plays(what):
 rows = [(seed, int(i)) for seed, _, ids in (line.strip().partition(":=") for line in open(os.path.join(HERE, "spots.txt"))) for i in ids.split(",")]
 todo = [(seed, i, draw.text(draw.draw(seed, i))) for seed, i in rows[PART - 1::PARTS]]
 right = {(seed, i, role): write(describe, text, role) for seed, i, text in todo for role in run.ROLES}
-for what, file, *changes in faults.RARE[1:]:
+for what, file, *changes in [faults.RARE[k] for k in SOME] or faults.RARE[1:]:
     maker, jobs = faults.compiler(file, *changes), []
     for seed, i, text in todo:
         for role in run.ROLES:

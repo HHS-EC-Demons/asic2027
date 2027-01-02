@@ -46,7 +46,7 @@ def job(what):
     for worst in False, True:
         env = {**os.environ, "TURNS": str(TURNS), "PORT": str(TURNS // 9)}
         if worst:
-            env["WORST"] = "1"
+            env["WORST"] = env["BUSY"] = "1"
         with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
             for n in range(PLAYS):
                 f.write("\n".join([f"task {n} {i + 1 + 100003 * n}", "sheet 0", text.rstrip(), ".", *out]) + "\n")
