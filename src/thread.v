@@ -255,7 +255,15 @@ module thread #(
   wire [15:0] wait_n = (p & {16{waits & use_p}}) | (q & {16{waits & use_q}});
   // a step of play ends at a change, so its last clock is where `high` begins to count
   wire [7:0] tick = (far & ~event_now) ? 8'd0 : (m_tape & ~(re_p & ~p_bad)) ? t_step : 8'd1;
-  wire [16:0] ago_n = (ago & {17{~clear}}) - {1'b0, wait_n} + {9'd0, tick} + {16'd0, fill & fill_lag & ~far};
+  // ago or 0, less wait_n, plus tick, in three parts that count at once and get their carry last
+  wire [16:0] base = ago & {17{~clear}}, less = {1'b1, ~wait_n}, more = {9'd0, tick};
+  wire [16:0] bits = base ^ less ^ more;
+  wire [16:0] twos = {(base[15:0] & less[15:0]) | (base[15:0] & more[15:0]) | (less[15:0] & more[15:0]), 1'b1};
+  wire [6:0] sum_l = {1'b0, bits[5:0]} + {1'b0, twos[5:0]} + {6'd0, fill & fill_lag & ~far};
+  wire [6:0] sum_m = {1'b0, bits[11:6]} + {1'b0, twos[11:6]};
+  wire [4:0] sum_h = bits[16:12] + twos[16:12];
+  wire carry_h = sum_m[6] | (&sum_m[5:0] & sum_l[6]);
+  wire [16:0] ago_n = {sum_h + {4'd0, carry_h}, sum_m[5:0] + {5'd0, sum_l[6]}, sum_l[5:0]};
 
   // ---- drive ----
   wire [2:0] ccode = {1'b0, cur[4:3]};
