@@ -225,10 +225,18 @@ def todo(a, seed):
     some = [int(i) for i in a.only.split(",")] if a.only else range(a.count)
     rate = {i: draw.draw(seed, i)["rate"] for i in some}
     part, parts = map(int, a.part.split("/"))
-    return sorted((i for i in some if rate[i] >= a.least), key=lambda i: rate[i])[part - 1::parts]
+    mine = sorted((i for i in some if rate[i] >= a.least), key=lambda i: rate[i])[part - 1::parts]
+    return [i for i in mine if tight(draw.text(draw.draw(seed, i)))] if a.tight else mine
+
+
+def tight(text):
+    """whether our compiler has programs for both sides, and a simple one for one side at most"""
+    return fits(text) and not lottery.simple(text)
 
 
 def play(a):
+    if a.pins:
+        os.environ["PINS"] = "1"
     rows = [r for word in a.seed.split(",") for r in round_of(a, lottery.value(word))]
     with open(a.out, "w") as f:
         for r in rows:
@@ -390,6 +398,8 @@ def main():
         one.add_argument("--out", default="part.json")
         one.add_argument("--only", help="numbers with commas between")
         one.add_argument("--least", type=int, default=0, help="leaves out slower rates")
+        one.add_argument("--tight", action="store_true", help="only languages where a simple program stops and a tight one does not")
+        one.add_argument("--pins", action="store_true", help="each edge comes to our chip up to one clock early or late")
         one.add_argument("--runs", type=int, help="how many run side by side")
     two = sub.add_parser("table")
     two.add_argument("parts", nargs="+")
