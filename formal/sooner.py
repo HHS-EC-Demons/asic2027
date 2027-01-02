@@ -33,6 +33,8 @@ FAULTS = [
     ("core.v", "(alive[i] | fill[i]) &", "alive[i] &"),
     ("core.v", "x_a[15:8] == x_b[15:8]", "x_a[15:9] == x_b[15:9]"),
     ("thread.v", "sum_m[6] | (&sum_m[5:0] & sum_l[6])", "sum_m[6]"),
+    ("thread.v", "(far & ~event_now) ? ago : more", "more"),
+    ("thread.v", "re_p ? 8'd1 : step", "step"),
 ]
 
 
