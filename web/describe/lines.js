@@ -329,6 +329,11 @@ class Line {
     return n * this.t;
   }
 
+  // clocks each bit of a frame lasts, one after another, or null if all last equally long
+  spans() {
+    return null;
+  }
+
   delays() {
     this.b.set("p", this.T);
     this.b.set("q", max(2, half(this.T)));
@@ -563,6 +568,10 @@ class Plain extends Line {
     return 0;
   }
 
+  spans(steps) {
+    return this.mixedOut ? steps.slice(1) : null; // a bit ends where a next one begins
+  }
+
   lead() {
     const { b } = this;
     b.mode(...this.rx([...this.nrz(), "sync"]));
@@ -708,17 +717,22 @@ class Uart extends Line {
       for (const p of [low, low + 1]) {
         for (const start of "pq") {
           for (const rest of "pq") {
-            const at = { p, q: 2 * low + 1 - p }, steps = sizes.flatMap((k, i) => times([at["pq"[i % 2]]], k));
-            const off = this.even([...steps, ...times([at[rest]], stops), at[start]], n + 1 + stops);
-            if (!best || off < best.off) best = { off, at, sizes, start, rest };
+            const at = { p, q: 2 * low + 1 - p };
+            const steps = [...sizes.flatMap((k, i) => times([at["pq"[i % 2]]], k)), ...times([at[rest]], stops), at[start]];
+            const off = this.even(steps, n + 1 + stops);
+            if (!best || off < best.off) best = { off, at, sizes, start, rest, steps };
           }
         }
       }
       if (best.off <= 0) break;
     }
     if (best.off > 0) stop(`too fast, a level of a character is ${fixed(best.off, 2)} clocks off with any delays`);
-    Object.assign(this, { at: best.at, start: best.start, stops: best.rest });
+    Object.assign(this, { at: best.at, start: best.start, stops: best.rest, steps: best.steps });
     this.partsOf = best.sizes.map((k, i) => [k, "pq"[i % 2], best.at["pq"[i % 2]]]);
+  }
+
+  spans() {
+    return this.b.tight ? this.steps : null; // of each character
   }
 
   still() {

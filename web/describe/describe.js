@@ -1307,7 +1307,7 @@ export function write(text, role) {
         if (count < most) timing(m, [most, most, most, count]); // a short frame leaves less time to catch up after long ones
       }
       const all = m.lines.join("\n"), poly = s.check?.kind === "crc" ? flip(s.check.poly, s.check.bits) : 0;
-      return { text: `${all}\n`, prog: assemble(all), poly };
+      return { text: `${all}\n`, prog: assemble(all), poly, spans: (count) => m.code.spans(delays(m, count)[1]) };
     } catch (e) {
       const long = e instanceof AsmError && e.message.includes("512");
       if (!long && !(e instanceof Limit)) throw e;
