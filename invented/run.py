@@ -21,6 +21,7 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from itertools import product
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
@@ -131,7 +132,9 @@ def again(a):
     with open(os.path.join(HERE, "again.txt")) as f:
         todo = [line.split() for line in f if not line.startswith("#")]
     bad = not todo
-    for name in todo:
+    for worst, name in product((False, True), todo):        # a second time each level change strays as far as it may
+        if worst:
+            os.environ["WORST"] = "1"
         if len(name) == 1:              # a description in a file, and both roles have to work
             with open(os.path.join(HERE, name[0])) as f:
                 r = bench(0, f.read(), {})

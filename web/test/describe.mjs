@@ -37,8 +37,8 @@ for (const [file, name, other = name] of [["describe", "MEMORY", "FREE"], ["desc
 // each code with bits of 8 to 64 clocks, since too fast begins somewhere between
 const given = Object.keys(CODES).flatMap((code) => Array.from({ length: 57 }, (_, i) => change(change(EXAMPLE, "code", code), "rate", Math.round(60e6 / (i + 8)))));
 // and protocols which need a tight program
-const again = readFileSync(join(ROOT, "invented/again.txt"), "utf8").match(/^hard \d+$/gm);
-given.push(...again.map((line) => text(draw("hard", Number(line.slice(5))))));
+const again = readFileSync(join(ROOT, "invented/again.txt"), "utf8").match(/^\w+ \d+$/gm);
+given.push(...again.map((line) => line.split(" ")).map(([seed, id]) => text(draw(seed, Number(id)))));
 const how = { input: JSON.stringify(given), encoding: "utf8", maxBuffer: 2 ** 30 };
 for (const line of execFileSync("python3", ["-B", join(import.meta.dirname, "describe.py"), SEED, drawn, typed], how).trim().split("\n")) {
   const { kind, i, sheet, said } = JSON.parse(line);

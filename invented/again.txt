@@ -57,3 +57,19 @@ hard 4283
 hard 5256
 hard 3354
 hard 2137
+# a host took a turn while a next bit was due, in all but 5994 and 8065
+tight7 11325
+tight7 11421
+tight7 15796
+tight7 18164
+tight8 371
+tight8 8538
+tight8 12939
+tight8 15744
+tight8 18603
+tight8 19920
+host1 2395
+# a lead was read too close to a next level
+tight7 5994
+# a slow edge looked like a missing one
+tight7 8065
