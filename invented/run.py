@@ -5,10 +5,12 @@
 usage run.py try mine.txt
       run.py play seed count [--part 1/8] [--out part.json]
       run.py again
+      run.py due round123, and run.py wait round123
       run.py table part*.json [--csv results.csv]
 try plays a description of your own, docs/describe.md tells how to write one
 seed is a word, or round and a number for a public random value of drand
 again plays each protocol of again.txt, a seed and a number or a file, which our compiler or our judge once got wrong
+due ends with an error if a round of drand is out already or takes longer than a run on GitHub may wait, and wait waits for it
 """
 
 import argparse
@@ -21,7 +23,6 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-from itertools import product
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
@@ -32,16 +33,22 @@ from lines import Limit             # noqa: E402
 ROLES = "controller", "device"
 CHAIN = "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971"    # quicknet of drand
 FIRST, EACH = 1692803367, 3         # when round 1 came out, and seconds between two rounds
+HARD = {"WORST": "1", "TURNS": "36"}        # each level change strays as far as it may, beside a host which slows our program down
+
+
+def due(seed):
+    """when a round of drand comes out"""
+    at = FIRST + (int(seed[5:]) - 1) * EACH
+    print(f"{seed} is due {time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(at))} UTC", flush=True)
+    return at
 
 
 def value(seed):
     """a seed in words, or what drand published in a round"""
     if not seed.startswith("round"):
         return seed
+    time.sleep(max(0, due(seed) + 5 - time.time()))
     no = int(seed[5:])
-    due = FIRST + (no - 1) * EACH
-    print(f"round {no} is due {time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(due))} UTC", flush=True)
-    time.sleep(max(0, due + 5 - time.time()))
     got = subprocess.run(["curl", "-sSf", "--retry", "9", "--retry-all-errors", f"https://api.drand.sh/{CHAIN}/public/{no}"],
                          stdout=subprocess.PIPE, text=True, check=True).stdout
     print(got)
@@ -55,7 +62,7 @@ def frames(prog, *polys):
     return out + [[0xA0, 0] + [h for p in polys for h in (p, 0)], [0x60, 0]]
 
 
-def bench(i, text, wrong):
+def bench(i, text, wrong, **env):
     """plays one protocol, `wrong` holds a copy with a planted mistake for each role"""
     out = [f"task {i} {i + 1}", "sheet 0", text.rstrip(), "."]
     known = {"id": i, "text": text, "stopped": {}, "words": {}}
@@ -72,7 +79,8 @@ def bench(i, text, wrong):
     with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
         f.write("\n".join(out) + "\n")
         f.flush()
-        r = subprocess.run([os.path.join(HERE, "obj", "bench"), f.name, "0", "1"], stdout=subprocess.PIPE, text=True)
+        r = subprocess.run([os.path.join(HERE, "obj", "bench"), f.name, "0", "1"], stdout=subprocess.PIPE, text=True,
+                           env={**os.environ, **env})
     if r.returncode:
         return {**known, **{role: f"bench ended with {r.returncode}" for role in known["words"]}}
     return {**known, **json.loads(r.stdout)}
@@ -86,14 +94,26 @@ def simple(text):
         return False
 
 
-def drawn(seed, i, fast, tight=False):
+def drawn(seed, i, fast=False, tight=False, twice=False):
     """a protocol from its number to its result, or None if a try leaves it out"""
     p = draw.draw(seed, i)
     if fast and p["rate"] < 400000 or tight and simple(draw.text(p)):
         return None
     wrong = {role: draw.spoil(p, role, draw.Dice(f"{seed}/{i}/{role}")) for role in ROLES}
     r = bench(i, draw.text(p), {role: draw.text(q) for role, (q, _) in wrong.items()})
+    if twice:
+        hard = bench(i, draw.text(p), {}, **HARD)
+        r.update({role: r[role] or hard[role] and "in a hard play " + hard[role] for role in r["words"]},
+                 clocks=r.get("clocks", 0) + hard.get("clocks", 0), turns=hard.get("turns", 0))
     return {**r, "spoiled": {role: way for role, (_, way) in wrong.items()}}
+
+
+def early(a):
+    """a draw counts only if all else was fixed before its number was out"""
+    if not a.seed.startswith("round"):
+        print(f"{a.seed} is a word of ours, so this is practice")
+    elif not 600 < due(a.seed) - time.time() < 5 * 3600:
+        sys.exit("take a round which comes out in 10 minutes to 5 hours")
 
 
 def own(a):
@@ -115,7 +135,7 @@ def play(a):
     some = [int(i) for i in a.only.split(",")] if a.only else range(a.count)
     todo = sorted(some[part - 1::parts], key=lambda i: draw.draw(seed, i)["rate"])      # slow ones take longest
     with ThreadPoolExecutor(a.runs or os.cpu_count()) as pool:
-        for r in pool.map(lambda i: drawn(seed, i, a.fast, a.tight), todo):
+        for r in pool.map(lambda i: drawn(seed, i, a.fast, a.tight, a.twice), todo):
             if not r:
                 continue
             known.append(r)
@@ -131,21 +151,23 @@ def play(a):
 def again(a):
     with open(os.path.join(HERE, "again.txt")) as f:
         todo = [line.split() for line in f if not line.startswith("#")]
+
+    def once(name):
+        if len(name) > 1:
+            return drawn(name[0], int(name[1]), twice=True)
+        with open(os.path.join(HERE, name[0])) as f:        # a description in a file, and both roles have to work
+            text = f.read()
+        r, hard = bench(0, text, {}), bench(0, text, {}, **HARD)
+        return {**r, **{role: outcome(r, role) != "works" and outcome(r, role) or hard[role] for role in ROLES}}
+
     bad = not todo
-    for worst, name in product((False, True), todo):        # a second time each level change strays as far as it may
-        if worst:
-            os.environ["WORST"] = "1"
-        if len(name) == 1:              # a description in a file, and both roles have to work
-            with open(os.path.join(HERE, name[0])) as f:
-                r = bench(0, f.read(), {})
-            did = "works" if all(outcome(r, role) == "works" for role in ROLES) else "wrong"
-        else:
-            r = drawn(name[0], int(name[1]), False)
-            did = verdict(r)
-        print(did, *name)
-        if did == "wrong":
-            tell(r)
-            bad = True
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        for name, r in zip(todo, pool.map(once, todo)):
+            did = verdict(r) if len(name) > 1 else "wrong" if any(r[role] for role in ROLES) else "works"
+            print(did, *name, flush=True)
+            if did == "wrong":
+                tell(r)
+                bad = True
     sys.exit(bad)
 
 
@@ -264,14 +286,17 @@ def main():
     one.add_argument("--fast", action="store_true", help="fast protocols only")
     one.add_argument("--tight", action="store_true", help="only protocols where a simpler program stops")
     one.add_argument("--worst", action="store_true", help="each level change strays as far as it may")
+    one.add_argument("--twice", action="store_true", help="plays once more, as --worst does and beside a host which slows our program down")
     one.add_argument("--only", help="numbers with commas between")
     one.add_argument("--runs", type=int, help="how many run side by side")
     sub.add_parser("again")
+    sub.add_parser("due").add_argument("seed")
+    sub.add_parser("wait").add_argument("seed")
     two = sub.add_parser("table")
     two.add_argument("parts", nargs="+")
     two.add_argument("--csv", help="also write a line for each protocol")
     a = p.parse_args()
-    {"try": own, "play": play, "again": again, "table": table}[a.act](a)
+    {"try": own, "play": play, "again": again, "due": early, "wait": lambda a: value(a.seed), "table": table}[a.act](a)
 
 
 if __name__ == "__main__":
