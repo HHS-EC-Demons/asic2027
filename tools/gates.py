@@ -8,7 +8,8 @@ python3 tools/gates.py 52412428710 go 8         # keeps to 8 runners, and ends o
 python3 tools/gates.py 52412428710 table        # what each gave so far
 python3 tools/gates.py 52412428710 go 8 flash   # only those with this word, also for a list or a table
 
-runs/gates_52412428710.json keeps their numbers, so a second go starts only what is missing.
+runs/gates_52412428710.json keeps their numbers, so a second go leaves alone what passed or
+still runs, and starts again what failed or was cancelled.
 """
 import concurrent.futures
 import json
@@ -78,12 +79,15 @@ def busy(run, n):
 
 
 def go(layout, todo, file, most):
-    """starts what has no run yet, and with a limit waits for free runners before each"""
+    """starts what has not passed yet, and with a limit waits for free runners before each"""
     branch = subprocess.check_output(["git", "rev-parse", "--abbrev-ref", "HEAD"], text=True).strip()
     runs = json.loads(file.read_text()) if file.exists() else {}
     for name, flow, inputs, n, *_ in todo:
         if name in runs:
-            continue
+            end = ask("api", f"repos/{REPO}/actions/runs/{runs[name][0]}", "--jq", '.conclusion//"runs"', tries=4).strip()
+            if end in ("success", "runs"):
+                print(name, "passed" if end == "success" else "still runs", "in", runs[name][0], flush=True)
+                continue
         inputs = {"layout": layout} | inputs
         if most and flow in ("test", "bench") and n > 1:
             inputs["most"] = n = min(n, most // 2 or 1)         # a large one leaves room for others
