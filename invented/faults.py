@@ -22,6 +22,9 @@ FAULTS = [
     ("a host takes no turn of ours", "describe", "hurry = not m.code.patient()", "hurry = False"),
     ("a slow edge is a missing one", "lines", "self.q = round(1.25 * t) - self.p", "self.q = round(t / 2)"),
     ("a lead is read at full speed", "lines", "for n in self.s.lead]      # see hold", "for n in ()]"),
+    ("an answer comes as late as it may", "describe", "min(aim, b + 0.25 - loose)", "aim"),
+    ("a tape plays before anyone listens", "describe", "play[::-1] if c.marked else play", "play"),
+    ("a first half of a bit is heard late", "lines", "- AFTER[self.pace]), first + last", "), first + last"),
     ("a word of pulses comes from an old place", "describe", "{int(at) - 1}]", "{int(at)}]"),
     ("a jump between pulses takes no time", "lines", "ways[0][1] - 3", "ways[0][1]"),
     ("each pulse has one space", "lines", 'b.op(f"mov p, {space}")', 'b.op(f"mov p, {s0}")'),
@@ -69,15 +72,18 @@ def program(describe, text, role):
         return None
 
 
-def outcome(r):
-    """what goes wrong in one play"""
-    return [r[role] for role in run.ROLES if r.get(role)]
+def goes(sheet):
+    """a first thing that goes wrong in a few plays"""
+    i, text = sheet
+    plays = (run.bench(k, text, {}) for k in [i, *range(PLAYS)])
+    return next((f"{i} {role} {r[role]}" for r in plays for role in run.ROLES if r.get(role)), "")
 
 
 def main():
     with open(os.path.join(HERE, "again.txt")) as f:
         rows = [line.split() for line in f if not line.startswith("#")]
-    sheets = [(int(row[1]), draw.text(draw.draw(row[0], int(row[1])))) for row in rows if len(row) == 2]
+    drawn = [(int(row[1]), draw.draw(row[0], int(row[1]))) for row in rows if len(row) == 2]
+    sheets = [(i, draw.text(p)) for i, p in drawn if p["rate"] >= 400000]       # slow ones take long and need no tight program
     right = [[program(run.describe, text, role) for role in run.ROLES] for _, text in sheets]
     os.environ["WORST"] = "1"
     bad = False
@@ -86,10 +92,11 @@ def main():
         run.Limit = run.describe.Limit
         todo = [sheet for sheet, want in zip(sheets, right) if not file or
                 any(got and got != old for got, old in zip((program(run.describe, sheet[1], role) for role in run.ROLES), want))]
-        plays = [(k, text) for i, text in todo for k in [i, *range(PLAYS)]]
         with ThreadPoolExecutor(os.cpu_count()) as pool:
-            wrong = {text for (_, text), r in zip(plays, pool.map(lambda a: run.bench(*a, {}), plays)) if outcome(r)}
+            wrong = [why for why in pool.map(goes, todo) if why]
         print(f"fault {what}, {len(wrong)} of {len(todo)} protocols go wrong", flush=True)
+        if not file:
+            print("\n".join(wrong))
         bad |= bool(wrong) != bool(file)
     sys.exit(bad)
 
