@@ -4,7 +4,7 @@ name: learn
 #   learn/plan holds how many parts, how many run side by side, then what learn/run.py gets
 on:
   push:
-    branches: [learn]
+    branches: [learn, stops]
     paths:
       - learn/plan
 
