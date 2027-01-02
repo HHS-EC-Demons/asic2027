@@ -31,6 +31,9 @@ def put(words):
             config["SLOTS_HOLD"] = value.startswith("all")
             config["CLOCK_NEST"] = not value.endswith("flat")
             steps["+Yosys.Synthesis"] = "Project.NestClocks"
+        elif key == "apart":            # stop or all, whose registers a placer does not pull together
+            config["PLACE_APART"] = "*stop_*" if value == "stop" else "*"
+            steps["OpenROAD.GlobalPlacement"] = "Project.PlaceApart"
         else:
             config[key] = json.loads(value)
     json.dump(config, open("src/config.json", "w"), indent=2)
