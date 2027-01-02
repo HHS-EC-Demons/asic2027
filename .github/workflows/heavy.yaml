@@ -1,6 +1,6 @@
 name: heavy
 
-# timing of a finished layout with heavier wires, and where its slow paths go
+# checks of a finished layout which its own flow leaves out
 on:
   push:
     branches: [swift]
@@ -14,7 +14,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       RUN: '53270850816'
       GH_TOKEN: ${{ github.token }}
@@ -34,11 +34,11 @@ jobs:
           pdk_name: ihp-sg13cmos5l
           pdk_version: ${{ env.PDK_VERSION }}
           pdk_root: /home/runner/pdk
-      - run: |
-          for f in $(find made -name antenna_summary.rpt -o -name antenna.rpt | sort); do echo "== $f"; grep -aE "VIOL|PAR|│|net" $f | head -12; done
-          mkdir -p solid/out && python3 -m venv v && v/bin/pip install -q klayout
-      - run: v/bin/python solid/check.py antenna
+      - run: mkdir -p solid/out && python3 -m venv v && v/bin/pip install -q klayout
+      - run: v/bin/python solid/check.py limits
       - if: ${{ !cancelled() }}
-        run: v/bin/python solid/check.py enable
+        run: v/bin/python solid/check.py inputs
       - if: ${{ !cancelled() }}
-        run: v/bin/python solid/check.py supply
+        run: v/bin/python solid/check.py density
+      - if: ${{ !cancelled() }}
+        run: v/bin/python solid/check.py maximal
