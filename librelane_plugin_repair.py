@@ -176,7 +176,10 @@ PLACE = "source $::env(SCRIPTS_DIR)/openroad/common/dpl.tcl\n"
 START = "global_route -start_incremental -allow_congestion\n"
 END = "global_route -end_incremental -allow_congestion -verbose\nwrite_guide $::env(STEP_DIR)/after_grt.guide\n"
 WIRES = "estimate_parasitics -global_routing\n"
-LAST = WIRES + EDGES + "log_cmd repair_timing -verbose -hold -setup_margin $::env(REPAIR_HOLD_SETUP_MARGIN) -hold_margin $::env(REPAIR_LAST_HOLD_MARGIN)\n" + START + PLACE + END
+TIMES = """log_cmd repair_timing -verbose -setup -setup_margin $::env(REPAIR_HOLD_SETUP_MARGIN)
+log_cmd repair_timing -verbose -hold -setup_margin $::env(REPAIR_HOLD_SETUP_MARGIN) -hold_margin $::env(REPAIR_LAST_HOLD_MARGIN)
+"""
+LAST = WIRES + EDGES + TIMES + START + PLACE + END
 THEIRS = [v for v in OpenROAD.RepairDesignPostGRT.config_vars if v.name.startswith("GRT_DESIGN_REPAIR_MAX_") and v.name.endswith(("SLEW_PCT", "CAP_PCT"))]
 
 
