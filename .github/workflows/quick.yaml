@@ -17,8 +17,8 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - { name: choose, src: c9792155, to: RepairTiming }
-          - { name: choose_timed, src: c9792155, to: RepairTiming, set: '{"PL_TIMING_DRIVEN": 1}' }
+          - { name: tape, src: ccc35514, to: RepairTiming }
+          - { name: tape_high, src: ccc35514, to: RepairTiming, set: '{"REPAIR_HOLD_SETUP_MARGIN": [4.0, 3.5, 3.0, 2.5, 2.0, 1.5, 0.8], "PL_RESIZER_SETUP_SLACK_MARGIN": 3.5, "GRT_RESIZER_SETUP_SLACK_MARGIN": 3.4}' }
     env:
       PDK: ihp-sg13cmos5l
       ALL: '{"REPAIR_HOLD_SETUP_MARGIN": [3.5, 3.0, 2.5, 2.0, 1.5, 0.8], "PL_RESIZER_SETUP_SLACK_MARGIN": 3, "GRT_RESIZER_SETUP_SLACK_MARGIN": 2.8}'
