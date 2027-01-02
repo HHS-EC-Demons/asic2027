@@ -120,3 +120,15 @@ clock1 3359
 clock1 3278
 clock1 1568
 clock1 3075
+# a clock runs on while we listen, which costs time
+clock2 945
+clock2 2090
+clock2 3038
+clock2 3862
+clock2 3693
+clock2 5887
+clock2 5013
+clock2 5283
+clock2 8097
+clock2 10371
+clock2 2696
