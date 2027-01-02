@@ -24,7 +24,7 @@ next:   pull x, 0
         shr y, 8
         beq y, 0, change
 
-# puts y bytes in queue 1, and looks three times at io for each bit, so one short pulse does no harm
+# puts y bytes in queue 1, and looks at io twice for each bit, and once more if both differ, each a quarter cycle apart
 read:   mov q, 0x100
 bit:    do 1 { p: ; p: c1 }
         mov x, pins
@@ -32,6 +32,7 @@ bit:    do 1 { p: ; p: c1 }
         mov z, pins
         xor x, z
         bclr x, 0, sure
+        do 1 { p: }
         mov z, pins
 sure:   do 1 { p: c0 }
         and z, 1
@@ -55,6 +56,7 @@ change: do 1 { p: ; p: c1 }
         mov z, pins
         xor x, z
         bclr x, 0, told
+        do 1 { p: }
         mov z, pins
 told:   do 1 { p: c0 }
         bset z, 0, over
