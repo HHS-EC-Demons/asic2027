@@ -117,6 +117,8 @@ Our learner gains from this too. We drew 130 languages from a new seed where our
 
 Two of our chips also spoke [313 tight protocols](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53281420365) with each other, all 100 from above and 213 of a new seed, with clocks as far apart as allowed. Each message came through, and each level changed where [our page](https://asic2027.netlify.app/lab.html#view=invent) draws it. A chip which learned a language by ear on our page keeps simple programs, since [20 of 313](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53279315064) lost a message or were learned wrongly with tight ones.
 
+All of this ran on our Verilog, and no tight program has met a real board yet.
+
 ```
 sh invented/build.sh
 python3 invented/run.py play mine 3000 --fast --tight --worst --out part.json
