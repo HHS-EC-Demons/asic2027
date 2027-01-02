@@ -7,10 +7,12 @@
 .equ KEYS 497           # usages of all other keys held down, in order, then 0
 .equ MOST 14            # as many as this list holds
 .equ GIVE 0x1000        # marks an led byte beside bytes of a keyboard
+.equ CALM 0x1800        # no byte is on its way
+.equ REST 6000          # clocks without an edge on its clock which say so, 100 us
 # a page of its own
 .equ FLAGS 0            # what came before a code, 0x80 e0, 0x100 f0 as a key goes up, 0x200 e1
-.equ STEP 1             # 1 while 0xed waits for an answer, 2 while lights do, plus 4 for each time it asked again
-.equ LEDS 2
+.equ STEP 1             # what it owes us, 1 an answer to 0xed, 2 to lights, plus 4 for each time it asked again, 0x100 a byte once more
+.equ LEDS 2             # its lights, plus 8 until it hears about them
 
 .word TABLE 0x4200 0x3e00 0x3a3c 0x453b 0x4300 0x3f41 0x2b3d 0x0035
 .word TABLE+8 0xe200 0x00e1 0x14e0 0x001e 0 0x161d 0x1a04 0x001f
@@ -31,10 +33,29 @@
         spawn bytes
         spawn lights
         spawn give
+        wire ck=net1            # its clock without spikes, from ps2_host
+        mode limit
 
-next:   pull x, 5
+next:   ld x, [my+STEP]         # a command cuts a byte on its way, which then may get lost, so it goes out right behind a byte
+        bne x, 0, read          # or while none comes, and only if nothing else is open
+        ld y, [my+LEDS]
+        blt y, 8, read
+        and y, 7
+        st y, [my+LEDS]
+        mov x, 1
+say:    st x, [my+STEP]
+        ld y, [my+LEDS]
+        and y, 7
+        bclr x, 0, ask
+        mov y, 0xed
+ask:    push 6, y
+read:   pull x, 5
+        bge x, CALM, next
         bge x, GIVE, lamp
         bge x, 0x100, odd
+        ld y, [my+STEP]
+        and y, 0xff
+        st y, [my+STEP]
         mov y, 0x100
         beq x, 0xf0, note
         mov y, 0x80
@@ -106,13 +127,17 @@ note:   ld x, [my+FLAGS]
         st x, [my+FLAGS]
         jmp next
 
-odd:    mov y, 0xfe             # a broken byte, so ask for it again
-        blt x, 0x400, ask
-        beq x, 0x400, next      # a byte of ours went through
-        st zero, [my+STEP]      # nobody took it
-        jmp next
+odd:    beq x, 0x400, read      # a byte of ours went through
+        bge x, 0x400, done      # nobody took it
+        beq x, 0x200, anew      # it stopped halfway, as if somebody had pulled its plug
+        ld x, [my+STEP]
+        or x, 0x100
+        st x, [my+STEP]
+        mov y, 0xfe             # wrong parity, so it has to say this byte again
+        jmp ask
 
 anew:   st zero, [my+FLAGS]
+        st zero, [my+STEP]
         ld y, [MODS]
         st zero, [MODS]
         mov z, KEYS
@@ -121,30 +146,32 @@ wipe:   ld x, [z]
         or y, x
         add z, 1
         bne x, 0, wipe
-        beq y, 0, light         # it has forgotten its lights
-        pin net3, high
-        jmp light
+        ld x, [my+LEDS]         # it has forgotten its lights
+        or x, 8
+        st x, [my+LEDS]
+        beq y, 0, next
+        jmp new
 
 lamp:   shl y, x, 1             # num, caps and scroll lock are bits 0 to 2 in usb, and bits 1, 2 and 0 here
         and y, 6
         shr x, 2
         and x, 1
         or x, y
+        or x, 8
         st x, [my+LEDS]
-light:  mov x, 1
-        st x, [my+STEP]
-        mov y, 0xed
-ask:    push 6, y
-        jmp next
+        mov q, REST
+        mov h, calm
+        do 1 { now: }
+        do 1 { edge: }
+        jmp read                # a byte comes, and lights go out behind it
+calm:   mov x, CALM             # behind bytes which wait here
+        push 5, x
+        jmp read
 
 took:   ld x, [my+STEP]
         bclr x, 0, done
         mov x, 2
-say:    st x, [my+STEP]
-        ld y, [my+LEDS]
-        bclr x, 0, ask
-        mov y, 0xed
-        jmp ask
+        jmp say
 again:  ld x, [my+STEP]
         beq x, 0, next
         add x, 4
