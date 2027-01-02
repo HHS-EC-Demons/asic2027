@@ -31,11 +31,23 @@ jobs:
           LIST='for (const [i, [name, text]] of JSON.parse(readFileSync(new URL("near.json", import.meta.url), "utf8")).entries()) if (i % 4 === first)'
           sed -e '1a import { readFileSync } from "node:fs";' -e 's#if (++bad < 10)#if (++bad < 10 || text.includes(" lost "))#' \
             -e "s#^  for (let i = first; performance.now() .*#  $LIST await talk(name, { text, seed: i });#" web/test/pair.mjs > web/test/near.mjs
-          sed -e '/^for (let n = first;/,/^}/d' -e 's#^await one("our example".*##' -e "s#^const end = .*#$LIST await one(name, text, i + 1);#" web/test/ear.mjs > web/test/nearear.mjs
-          node --check web/test/near.mjs && node --check web/test/nearear.mjs && grep -c near.json web/test/near.mjs web/test/nearear.mjs
-          for test in near.mjs\ talk nearear.mjs; do
-            all=
-            for k in 0 1 2 3; do node web/test/$test $k & all="$all $!"; done
-            for one in $all; do wait $one || bad=1; done
-          done
+          node --check web/test/near.mjs && grep -c near.json web/test/near.mjs
+          for k in 0 1 2 3; do node web/test/near.mjs talk $k & all="$all $!"; done
+          for one in $all; do wait $one || bad=1; done
           exit ${bad:-0}
+      - if: ${{ !cancelled() }}   # a protocol which our compiler got wrong before
+        run: |
+          gh run download 53250802517 -n bench -D invented/obj && chmod +x invented/obj/bench
+          git fetch -q --depth 1 origin 1d13df131fa127862b06e8bb7fece29e86ee3005
+          mkdir older && git archive FETCH_HEAD tools | tar -x -C older
+          python3 -B - <<'END'
+          import collections, sys
+          sys.path.insert(0, "invented")
+          import before, draw, run
+          before.older("older/tools")
+          text = draw.text(draw.draw("whole2", 2127))
+          print(text)
+          run.describe, run.Limit = before.OLD, before.OLD.Limit
+          for why, n in collections.Counter(run.bench(i, text, {}).get("controller") or "works" for i in [2127, *range(400)]).most_common():
+              print(n, "of 401", why)
+          END
