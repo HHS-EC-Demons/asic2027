@@ -1,0 +1,1921 @@
+kind,seed,start,free,verdict,ms,truth,answer,text,since,odd
+text,2020551508,rest,still,right,1.288,uart data1 1000000,uart data1 1000000,whole,0,0
+text,2020551548,rest,still,right,2.491,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text,2020551588,rest,still,right,1.291,uart data3 230400,uart data3 230400,whole,0,0
+text without rests,2020551628,rest,still,right,2.68,uart data2 115200 turned,uart data2 115200 turned,whole,0,0
+text,2020551668,rest,still,right,33.886,uart data0 38400 turned,uart data0 38400 turned,whole,138,6
+text,2020551708,rest,still,right,11.934,uart data0 9600 turned,uart data0 9600 turned,whole,0,0
+pairs,2020551508,rest,still,right,4.52,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+pairs,2020551548,rest,still,right,2.772,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+pairs,2020551588,rest,still,right,2.353,uart data0 921600,uart data0 921600,whole,0,0
+pairs without rests,2020551628,rest,still,right,1.08,uart data0 230400,uart data0 230400,whole,0,0
+pairs without rests,2020551668,rest,still,right,781.982,uart data1 19200 turned,uart data1 19200 turned,whole,0,0
+pairs,2020551708,rest,still,right,31.39,uart data1 9600,uart data1 9600,whole,0,0
+text,2020551508,rest,noise,right,1.688,uart data1 1000000,uart data1 1000000,whole,0,0
+text,2020551548,rest,noise,right,2.187,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text,2020551588,rest,noise,right,1.092,uart data3 230400,uart data3 230400,whole,0,0
+text without rests,2020551628,rest,noise,right,2.072,uart data2 115200 turned,uart data2 115200 turned,whole,0,0
+text,2020551668,rest,noise,right,33.886,uart data0 38400 turned,uart data0 38400 turned,whole,138,6
+text,2020551708,rest,noise,right,11.94,uart data0 9600 turned,uart data0 9600 turned,whole,30,0
+pairs,2020551508,rest,noise,right,4.161,uart data3 115200 turned,uart data3 115200 turned,whole,11,0
+pairs,2020551548,rest,noise,right,3.812,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+pairs,2020551588,rest,noise,right,3.057,uart data0 921600,uart data0 921600,whole,18,0
+pairs without rests,2020551628,rest,noise,right,0.913,uart data0 230400,uart data0 230400,whole,0,0
+pairs without rests,2020551668,rest,noise,right,782.075,uart data1 19200 turned,uart data1 19200 turned,whole,0,0
+pairs,2020551708,rest,noise,right,43.038,uart data1 9600,uart data1 9600,whole,17,0
+text,2020551508,mid traffic,still,right,0.75,uart data1 1000000,uart data1 1000000,whole,90,0
+text,2020551548,mid traffic,still,right,11.352,uart data3 115200 turned,uart data3 115200 turned,whole,198,0
+text,2020551588,mid traffic,still,right,5.62,uart data3 230400,uart data3 230400,whole,226,0
+text without rests,2020551628,mid traffic,still,right,11.348,uart data2 115200 turned,uart data2 115200 turned,whole,224,0
+text,2020551668,mid traffic,still,right,33.768,uart data0 38400 turned,uart data0 38400 turned,whole,167,0
+text,2020551708,mid traffic,still,right,23.534,uart data0 9600 turned,uart data0 9600 turned,whole,30,0
+pairs,2020551508,mid traffic,still,right,3.777,uart data3 115200 turned,uart data3 115200 turned,whole,24,0
+pairs,2020551548,mid traffic,still,right,2.024,uart data2 230400 turned,uart data2 230400 turned,whole,16,0
+pairs,2020551588,mid traffic,still,right,1.569,uart data0 921600,uart data0 921600,whole,126,0
+pairs without rests,2020551628,mid traffic,still,right,2.078,uart data0 230400,uart data0 230400,whole,82,0
+pairs without rests,2020551668,mid traffic,still,undecided,,uart data1 19200 turned,,,,
+pairs,2020551708,mid traffic,still,right,33.531,uart data1 9600,uart data1 9600,whole,1,0
+text,2020551508,mid traffic,noise,right,0.753,uart data1 1000000,uart data1 1000000,whole,90,0
+text,2020551548,mid traffic,noise,right,11.342,uart data3 115200 turned,uart data3 115200 turned,whole,198,0
+text,2020551588,mid traffic,noise,right,5.62,uart data3 230400,uart data3 230400,whole,226,0
+text without rests,2020551628,mid traffic,noise,right,11.348,uart data2 115200 turned,uart data2 115200 turned,whole,224,0
+text,2020551668,mid traffic,noise,right,33.768,uart data0 38400 turned,uart data0 38400 turned,whole,167,0
+text,2020551708,mid traffic,noise,right,357.195,uart data0 9600 turned,uart data0 9600 turned,whole,338,0
+pairs,2020551508,mid traffic,noise,right,3.608,uart data3 115200 turned,uart data3 115200 turned,whole,24,0
+pairs,2020551548,mid traffic,noise,right,2.068,uart data2 230400 turned,uart data2 230400 turned,whole,16,0
+pairs,2020551588,mid traffic,noise,right,1.633,uart data0 921600,uart data0 921600,whole,126,0
+pairs without rests,2020551628,mid traffic,noise,right,2.241,uart data0 230400,uart data0 230400,whole,82,0
+pairs without rests,2020551668,mid traffic,noise,undecided,,uart data1 19200 turned,,,,
+pairs,2020551708,mid traffic,noise,right,41.009,uart data1 9600,uart data1 9600,whole,17,0
+text without rests,2020551517,rest,still,right,1.582,uart data3 1000000 turned,uart data3 1000000 turned,whole,25,0
+text,2020551557,rest,still,right,23.153,uart data0 57600,uart data0 57600,whole,136,4
+text,2020551597,rest,still,right,22.756,uart data2 57600,uart data2 57600,whole,130,0
+text,2020551637,rest,still,right,51.243,uart data1 9600 turned,uart data1 9600 turned,whole,0,0
+text,2020551677,rest,still,right,1.265,uart data2 921600 turned,uart data2 921600 turned,whole,0,0
+text,2020551717,rest,still,right,13.124,uart data3 19200,uart data3 19200,whole,0,0
+pairs,2020551517,rest,still,right,35.096,uart data3 9600 turned,uart data3 9600 turned,whole,0,0
+pairs without rests,2020551557,rest,still,undecided,,uart data3 9600 turned,,,,
+pairs,2020551597,rest,still,right,1.579,uart data1 921600 turned,uart data1 921600 turned,whole,0,0
+pairs,2020551637,rest,still,right,10.363,uart data0 9600,uart data0 9600,whole,0,0
+pairs,2020551677,rest,still,right,3.71,uart data1 460800,uart data1 460800,whole,0,0
+pairs,2020551717,rest,still,right,2.257,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text without rests,2020551517,rest,noise,right,1.614,uart data3 1000000 turned,uart data3 1000000 turned,whole,25,0
+text,2020551557,rest,noise,right,4.027,uart data0 57600,uart data0 57600,whole,0,0
+text,2020551597,rest,noise,right,4.059,uart data2 57600,uart data2 57600,whole,46,0
+text,2020551637,rest,noise,undecided,,uart data1 9600 turned,,,,
+text,2020551677,rest,noise,right,1.796,uart data2 921600 turned,uart data2 921600 turned,whole,0,0
+text,2020551717,rest,noise,right,13.137,uart data3 19200,uart data3 19200,whole,0,0
+pairs,2020551517,rest,noise,right,62.936,uart data3 9600 turned,uart data3 9600 turned,whole,29,0
+pairs without rests,2020551557,rest,noise,undecided,,uart data3 9600 turned,,,,
+pairs,2020551597,rest,noise,undecided,,uart data1 921600 turned,,,,
+pairs,2020551637,rest,noise,right,10.363,uart data0 9600,uart data0 9600,whole,33,0
+pairs,2020551677,rest,noise,right,25.777,uart data1 460800,uart data1 460800,whole,409,0
+pairs,2020551717,rest,noise,right,4.056,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text without rests,2020551517,mid traffic,still,right,1.665,uart data3 1000000 turned,uart data3 1000000 turned,whole,256,0
+text,2020551557,mid traffic,still,right,22.555,uart data0 57600,uart data0 57600,whole,178,0
+text,2020551597,mid traffic,still,right,22.552,uart data2 57600,uart data2 57600,whole,176,0
+text,2020551637,mid traffic,still,right,47.55,uart data1 9600 turned,uart data1 9600 turned,whole,5,0
+text,2020551677,mid traffic,still,right,0.945,uart data2 921600 turned,uart data2 921600 turned,whole,300,0
+text,2020551717,mid traffic,still,right,12.558,uart data3 19200,uart data3 19200,whole,41,0
+pairs,2020551517,mid traffic,still,right,24.622,uart data3 9600 turned,uart data3 9600 turned,whole,2,0
+pairs without rests,2020551557,mid traffic,still,undecided,,uart data3 9600 turned,,,,
+pairs,2020551597,mid traffic,still,undecided,,uart data1 921600 turned,,,,
+pairs,2020551637,mid traffic,still,right,15.14,uart data0 9600,uart data0 9600,whole,3,0
+pairs,2020551677,mid traffic,still,right,3.019,uart data1 460800,uart data1 460800,whole,52,0
+pairs,2020551717,mid traffic,still,right,3.793,uart data3 115200 turned,uart data3 115200 turned,whole,21,0
+text without rests,2020551517,mid traffic,noise,right,1.665,uart data3 1000000 turned,uart data3 1000000 turned,whole,256,0
+text,2020551557,mid traffic,noise,right,22.523,uart data0 57600,uart data0 57600,whole,178,0
+text,2020551597,mid traffic,noise,right,22.523,uart data2 57600,uart data2 57600,whole,176,0
+text,2020551637,mid traffic,noise,right,365.697,uart data1 9600 turned,uart data1 9600 turned,whole,142,0
+text,2020551677,mid traffic,noise,right,0.964,uart data2 921600 turned,uart data2 921600 turned,whole,300,0
+text,2020551717,mid traffic,noise,right,16.289,uart data3 19200,uart data3 19200,whole,38,0
+pairs,2020551517,mid traffic,noise,right,24.622,uart data3 9600 turned,uart data3 9600 turned,whole,2,0
+pairs without rests,2020551557,mid traffic,noise,undecided,,uart data3 9600 turned,,,,
+pairs,2020551597,mid traffic,noise,undecided,,uart data1 921600 turned,,,,
+pairs,2020551637,mid traffic,noise,right,15.144,uart data0 9600,uart data0 9600,whole,85,0
+pairs,2020551677,mid traffic,noise,right,3.329,uart data1 460800,uart data1 460800,whole,52,0
+pairs,2020551717,mid traffic,noise,right,4.075,uart data3 115200 turned,uart data3 115200 turned,whole,21,0
+text,2020551518,rest,still,right,2.478,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text without rests,2020551558,rest,still,right,68.324,uart data0 19200,uart data0 19200,whole,130,0
+text without rests,2020551598,rest,still,right,1.988,uart data0 460800,uart data0 460800,whole,0,0
+text without rests,2020551638,rest,still,right,11.755,uart data3 9600,uart data3 9600,whole,0,0
+text without rests,2020551678,rest,still,right,11.96,uart data3 9600 turned,uart data3 9600 turned,whole,0,0
+text,2020551718,rest,still,right,2.568,uart data3 230400 turned,uart data3 230400 turned,whole,0,0
+pairs,2020551518,rest,still,right,2.03,uart data3 115200,uart data3 115200,whole,0,0
+pairs without rests,2020551558,rest,still,undecided,,uart data3 9600,,,,
+pairs,2020551598,rest,still,right,7.464,uart data2 19200 turned,uart data2 19200 turned,whole,0,0
+pairs without rests,2020551638,rest,still,right,4.059,uart data0 57600 turned,uart data0 57600 turned,whole,0,0
+pairs,2020551678,rest,still,right,4.606,uart data1 57600 turned,uart data1 57600 turned,whole,0,0
+pairs,2020551718,rest,still,right,46.398,uart data2 9600 turned,uart data2 9600 turned,whole,0,0
+text,2020551518,rest,noise,right,2.232,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text without rests,2020551558,rest,noise,right,100.689,uart data0 19200,uart data0 19200,whole,230,4
+text without rests,2020551598,rest,noise,right,1.988,uart data0 460800,uart data0 460800,whole,0,0
+text without rests,2020551638,rest,noise,right,11.912,uart data3 9600,uart data3 9600,whole,0,0
+text without rests,2020551678,rest,noise,right,11.966,uart data3 9600 turned,uart data3 9600 turned,whole,39,0
+text,2020551718,rest,noise,right,2.078,uart data3 230400 turned,uart data3 230400 turned,whole,0,0
+pairs,2020551518,rest,noise,right,2.104,uart data3 115200,uart data3 115200,whole,0,0
+pairs without rests,2020551558,rest,noise,undecided,,uart data3 9600,,,,
+pairs,2020551598,rest,noise,right,6.19,uart data2 19200 turned,uart data2 19200 turned,whole,0,0
+pairs without rests,2020551638,rest,noise,right,4.158,uart data0 57600 turned,uart data0 57600 turned,whole,35,0
+pairs,2020551678,rest,noise,right,4.196,uart data1 57600 turned,uart data1 57600 turned,whole,0,0
+pairs,2020551718,rest,noise,undecided,,uart data2 9600 turned,,,,
+text,2020551518,mid traffic,still,right,1.361,uart data3 115200 turned,uart data3 115200 turned,whole,60,0
+text without rests,2020551558,mid traffic,still,right,67.55,uart data0 19200,uart data0 19200,whole,171,0
+text without rests,2020551598,mid traffic,still,right,56.033,uart data0 460800,uart data0 460800,whole,2440,0
+text without rests,2020551638,mid traffic,still,right,865.592,uart data3 9600,uart data3 9600,whole,751,0
+text without rests,2020551678,mid traffic,still,right,877.883,uart data3 9600 turned,uart data3 9600 turned,whole,819,0
+text,2020551718,mid traffic,still,right,0.961,uart data3 230400 turned,uart data3 230400 turned,whole,36,0
+pairs,2020551518,mid traffic,still,right,21.345,uart data3 115200,uart data3 115200,whole,300,0
+pairs without rests,2020551558,mid traffic,still,undecided,,uart data3 9600,,,,
+pairs,2020551598,mid traffic,still,right,7.662,uart data2 19200 turned,uart data2 19200 turned,whole,3,0
+pairs without rests,2020551638,mid traffic,still,right,4.001,uart data0 57600 turned,uart data0 57600 turned,whole,68,0
+pairs,2020551678,mid traffic,still,right,3.979,uart data1 57600 turned,uart data1 57600 turned,whole,30,0
+pairs,2020551718,mid traffic,still,right,36.26,uart data2 9600 turned,uart data2 9600 turned,whole,2,1
+text,2020551518,mid traffic,noise,right,1.358,uart data3 115200 turned,uart data3 115200 turned,whole,60,0
+text without rests,2020551558,mid traffic,noise,right,67.54,uart data0 19200,uart data0 19200,whole,171,0
+text without rests,2020551598,mid traffic,noise,right,7.076,uart data0 460800,uart data0 460800,whole,367,0
+text without rests,2020551638,mid traffic,noise,right,865.592,uart data3 9600,uart data3 9600,whole,751,0
+text without rests,2020551678,mid traffic,noise,right,269.009,uart data3 9600 turned,uart data3 9600 turned,whole,264,0
+text,2020551718,mid traffic,noise,right,0.984,uart data3 230400 turned,uart data3 230400 turned,whole,36,0
+pairs,2020551518,mid traffic,noise,right,21.364,uart data3 115200,uart data3 115200,whole,300,0
+pairs without rests,2020551558,mid traffic,noise,undecided,,uart data3 9600,,,,
+pairs,2020551598,mid traffic,noise,right,7.86,uart data2 19200 turned,uart data2 19200 turned,whole,56,0
+pairs without rests,2020551638,mid traffic,noise,right,18.392,uart data0 57600 turned,uart data0 57600 turned,whole,149,0
+pairs,2020551678,mid traffic,noise,right,4.369,uart data1 57600 turned,uart data1 57600 turned,whole,30,0
+pairs,2020551718,mid traffic,noise,right,43.806,uart data2 9600 turned,uart data2 9600 turned,whole,2,1
+text,2020551519,rest,still,right,23.803,uart data2 9600,uart data2 9600,whole,0,0
+text without rests,2020551559,rest,still,right,23.153,uart data2 57600 turned,uart data2 57600 turned,whole,135,3
+text without rests,2020551599,rest,still,right,7.409,uart data1 460800 turned,uart data1 460800 turned,whole,293,0
+text,2020551639,rest,still,right,1.118,uart data2 921600,uart data2 921600,whole,0,0
+text,2020551679,rest,still,right,3.963,uart data0 57600,uart data0 57600,whole,0,0
+text without rests,2020551719,rest,still,right,7.028,uart data2 38400 turned,uart data2 38400 turned,whole,0,0
+pairs without rests,2020551519,rest,still,right,1.067,uart data2 921600 turned,uart data2 921600 turned,whole,0,0
+pairs,2020551559,rest,still,right,1.761,uart data3 921600 turned,uart data3 921600 turned,whole,0,0
+pairs,2020551599,rest,still,right,8.456,uart data0 38400 turned,uart data0 38400 turned,whole,0,0
+pairs without rests,2020551639,rest,still,right,1.569,uart data3 921600 turned,uart data3 921600 turned,whole,0,0
+pairs,2020551679,rest,still,right,1.825,uart data1 1000000,uart data1 1000000,whole,0,0
+pairs,2020551719,rest,still,right,1.387,uart data1 1000000,uart data1 1000000,whole,0,0
+text,2020551519,rest,noise,right,364.35,uart data2 9600,uart data2 9600,whole,137,0
+text without rests,2020551559,rest,noise,right,4.241,uart data2 57600 turned,uart data2 57600 turned,whole,0,0
+text without rests,2020551599,rest,noise,right,62.081,uart data1 460800 turned,uart data1 460800 turned,whole,2588,0
+text,2020551639,rest,noise,right,4.452,uart data2 921600,uart data2 921600,whole,300,0
+text,2020551679,rest,noise,right,4.168,uart data0 57600,uart data0 57600,whole,40,0
+text without rests,2020551719,rest,noise,right,7.083,uart data2 38400 turned,uart data2 38400 turned,whole,0,0
+pairs without rests,2020551519,rest,noise,undecided,,uart data2 921600 turned,,,,
+pairs,2020551559,rest,noise,right,1.774,uart data3 921600 turned,uart data3 921600 turned,whole,0,0
+pairs,2020551599,rest,noise,right,8.369,uart data0 38400 turned,uart data0 38400 turned,whole,0,0
+pairs without rests,2020551639,rest,noise,right,29.787,uart data3 921600 turned,uart data3 921600 turned,whole,2455,0
+pairs,2020551679,rest,noise,right,1.652,uart data1 1000000,uart data1 1000000,whole,0,0
+pairs,2020551719,rest,noise,right,3.684,uart data1 1000000,uart data1 1000000,whole,300,0
+text,2020551519,mid traffic,still,right,25.556,uart data2 9600,uart data2 9600,whole,2,0
+text without rests,2020551559,mid traffic,still,right,22.555,uart data2 57600 turned,uart data2 57600 turned,whole,184,0
+text without rests,2020551599,mid traffic,still,right,8.11,uart data1 460800 turned,uart data1 460800 turned,whole,551,0
+text,2020551639,mid traffic,still,right,1.009,uart data2 921600,uart data2 921600,whole,300,0
+text,2020551679,mid traffic,still,right,4.02,uart data0 57600,uart data0 57600,whole,93,0
+text without rests,2020551719,mid traffic,still,right,6.83,uart data2 38400 turned,uart data2 38400 turned,whole,86,0
+pairs without rests,2020551519,mid traffic,still,undecided,,uart data2 921600 turned,,,,
+pairs,2020551559,mid traffic,still,right,1.665,uart data3 921600 turned,uart data3 921600 turned,whole,32,0
+pairs,2020551599,mid traffic,still,right,7.313,uart data0 38400 turned,uart data0 38400 turned,whole,30,0
+pairs without rests,2020551639,mid traffic,still,right,0.9,uart data3 921600 turned,uart data3 921600 turned,whole,343,0
+pairs,2020551679,mid traffic,still,right,1.556,uart data1 1000000,uart data1 1000000,whole,107,0
+pairs,2020551719,mid traffic,still,right,3.665,uart data1 1000000,uart data1 1000000,whole,600,0
+text,2020551519,mid traffic,noise,right,48.273,uart data2 9600,uart data2 9600,whole,20,0
+text without rests,2020551559,mid traffic,noise,right,22.513,uart data2 57600 turned,uart data2 57600 turned,whole,195,0
+text without rests,2020551599,mid traffic,noise,right,14.622,uart data1 460800 turned,uart data1 460800 turned,whole,861,0
+text,2020551639,mid traffic,noise,right,4.459,uart data2 921600,uart data2 921600,whole,600,0
+text,2020551679,mid traffic,noise,right,4.136,uart data0 57600,uart data0 57600,whole,65,0
+text without rests,2020551719,mid traffic,noise,right,6.875,uart data2 38400 turned,uart data2 38400 turned,whole,86,0
+pairs without rests,2020551519,mid traffic,noise,undecided,,uart data2 921600 turned,,,,
+pairs,2020551559,mid traffic,noise,right,1.665,uart data3 921600 turned,uart data3 921600 turned,whole,32,0
+pairs,2020551599,mid traffic,noise,right,7.691,uart data0 38400 turned,uart data0 38400 turned,whole,30,0
+pairs without rests,2020551639,mid traffic,noise,right,0.929,uart data3 921600 turned,uart data3 921600 turned,whole,343,0
+pairs,2020551679,mid traffic,noise,right,1.556,uart data1 1000000,uart data1 1000000,whole,107,0
+pairs,2020551719,mid traffic,noise,right,4.324,uart data1 1000000,uart data1 1000000,whole,600,0
+text without rests,2020551520,rest,still,right,137.009,uart data3 9600 turned,uart data3 9600 turned,whole,131,0
+text,2020551560,rest,still,right,7.284,uart data3 19200,uart data3 19200,whole,0,0
+text,2020551600,rest,still,right,3.985,uart data1 57600,uart data1 57600,whole,0,0
+text without rests,2020551640,rest,still,right,23.582,uart data1 57600 turned,uart data1 57600 turned,whole,135,2
+text,2020551680,rest,still,right,2.264,uart data0 460800,uart data0 460800,whole,0,0
+text,2020551720,rest,still,right,1.608,uart data3 1000000,uart data3 1000000,whole,0,0
+pairs without rests,2020551520,rest,still,right,1.304,uart data2 921600,uart data2 921600,whole,0,0
+pairs,2020551560,rest,still,right,2.347,uart data1 921600,uart data1 921600,whole,0,0
+pairs without rests,2020551600,rest,still,right,2.404,uart data0 460800,uart data0 460800,whole,0,0
+pairs without rests,2020551640,rest,still,undecided,,uart data1 57600,,,,
+pairs,2020551680,rest,still,right,1.55,uart data2 1000000 turned,uart data2 1000000 turned,whole,0,0
+pairs,2020551720,rest,still,right,0.99,uart data2 921600,uart data2 921600,whole,0,0
+text without rests,2020551520,rest,noise,right,136.411,uart data3 9600 turned,uart data3 9600 turned,whole,140,8
+text,2020551560,rest,noise,right,131.224,uart data3 19200,uart data3 19200,whole,293,0
+text,2020551600,rest,noise,right,3.752,uart data1 57600,uart data1 57600,whole,39,0
+text without rests,2020551640,rest,noise,right,4.017,uart data1 57600 turned,uart data1 57600 turned,whole,0,0
+text,2020551680,rest,noise,right,2.334,uart data0 460800,uart data0 460800,whole,0,0
+text,2020551720,rest,noise,right,1.636,uart data3 1000000,uart data3 1000000,whole,0,0
+pairs without rests,2020551520,rest,noise,right,1.332,uart data2 921600,uart data2 921600,whole,0,0
+pairs,2020551560,rest,noise,right,2.404,uart data1 921600,uart data1 921600,whole,0,0
+pairs without rests,2020551600,rest,noise,right,66.049,uart data0 460800,uart data0 460800,stopped,0,0
+pairs without rests,2020551640,rest,noise,right,3.87,uart data1 57600,uart data1 57600,whole,0,0
+pairs,2020551680,rest,noise,right,1.569,uart data2 1000000 turned,uart data2 1000000 turned,whole,0,0
+pairs,2020551720,rest,noise,right,1.704,uart data2 921600,uart data2 921600,whole,30,0
+text without rests,2020551520,mid traffic,still,right,135.099,uart data3 9600 turned,uart data3 9600 turned,whole,174,0
+text,2020551560,mid traffic,still,right,6.891,uart data3 19200,uart data3 19200,whole,83,0
+text,2020551600,mid traffic,still,right,3.816,uart data1 57600,uart data1 57600,whole,100,0
+text without rests,2020551640,mid traffic,still,right,22.548,uart data1 57600 turned,uart data1 57600 turned,whole,176,0
+text,2020551680,mid traffic,still,right,1.614,uart data0 460800,uart data0 460800,whole,30,0
+text,2020551720,mid traffic,still,right,1.092,uart data3 1000000,uart data3 1000000,whole,300,0
+pairs without rests,2020551520,mid traffic,still,right,0.808,uart data2 921600,uart data2 921600,whole,148,0
+pairs,2020551560,mid traffic,still,right,1.544,uart data1 921600,uart data1 921600,whole,82,0
+pairs without rests,2020551600,mid traffic,still,undecided,,uart data0 460800,,,,
+pairs without rests,2020551640,mid traffic,still,undecided,,uart data1 57600,,,,
+pairs,2020551680,mid traffic,still,right,0.932,uart data2 1000000 turned,uart data2 1000000 turned,whole,90,0
+pairs,2020551720,mid traffic,still,right,1.912,uart data2 921600,uart data2 921600,whole,90,0
+text without rests,2020551520,mid traffic,noise,right,181.326,uart data3 9600 turned,uart data3 9600 turned,whole,213,1
+text,2020551560,mid traffic,noise,right,147.892,uart data3 19200,uart data3 19200,whole,319,0
+text,2020551600,mid traffic,noise,right,3.681,uart data1 57600,uart data1 57600,whole,92,0
+text without rests,2020551640,mid traffic,noise,right,22.545,uart data1 57600 turned,uart data1 57600 turned,whole,176,0
+text,2020551680,mid traffic,noise,right,1.688,uart data0 460800,uart data0 460800,whole,30,0
+text,2020551720,mid traffic,noise,right,1.124,uart data3 1000000,uart data3 1000000,whole,300,0
+pairs without rests,2020551520,mid traffic,noise,right,0.82,uart data2 921600,uart data2 921600,whole,148,0
+pairs,2020551560,mid traffic,noise,right,1.601,uart data1 921600,uart data1 921600,whole,82,0
+pairs without rests,2020551600,mid traffic,noise,undecided,,uart data0 460800,,,,
+pairs without rests,2020551640,mid traffic,noise,undecided,,uart data1 57600,,,,
+pairs,2020551680,mid traffic,noise,right,0.952,uart data2 1000000 turned,uart data2 1000000 turned,whole,90,0
+pairs,2020551720,mid traffic,noise,undecided,,uart data2 921600,,,,
+text without rests,2020551521,rest,still,right,136.82,uart data1 9600,uart data1 9600,whole,132,0
+text,2020551561,rest,still,right,1.179,uart data0 1000000,uart data0 1000000,whole,0,0
+text,2020551601,rest,still,right,6.984,uart data2 38400 turned,uart data2 38400 turned,whole,0,0
+text,2020551641,rest,still,right,3.988,uart data1 115200 turned,uart data1 115200 turned,whole,0,0
+text,2020551681,rest,still,right,1.608,uart data3 921600,uart data3 921600,whole,0,0
+text without rests,2020551721,rest,still,right,12.417,uart data1 19200,uart data1 19200,whole,0,0
+pairs,2020551521,rest,still,right,3.918,uart data2 57600,uart data2 57600,whole,0,0
+pairs,2020551561,rest,still,right,42.644,uart data0 57600 turned,uart data0 57600 turned,whole,276,0
+pairs without rests,2020551601,rest,still,right,1.281,uart data3 230400,uart data3 230400,whole,0,0
+pairs,2020551641,rest,still,right,1.195,uart data3 115200,uart data3 115200,whole,0,0
+pairs without rests,2020551681,rest,still,right,2.046,uart data3 460800 turned,uart data3 460800 turned,whole,0,0
+pairs,2020551721,rest,still,right,9.899,uart data1 19200 turned,uart data1 19200 turned,whole,0,0
+text without rests,2020551521,rest,noise,right,136.443,uart data1 9600,uart data1 9600,whole,132,0
+text,2020551561,rest,noise,right,1.684,uart data0 1000000,uart data0 1000000,whole,30,0
+text,2020551601,rest,noise,right,6.83,uart data2 38400 turned,uart data2 38400 turned,whole,2,0
+text,2020551641,rest,noise,right,4.065,uart data1 115200 turned,uart data1 115200 turned,whole,0,0
+text,2020551681,rest,noise,right,1.771,uart data3 921600,uart data3 921600,whole,16,0
+text without rests,2020551721,rest,noise,right,15.198,uart data1 19200,uart data1 19200,whole,42,0
+pairs,2020551521,rest,noise,right,3.931,uart data2 57600,uart data2 57600,whole,0,0
+pairs,2020551561,rest,noise,right,4.052,uart data0 57600 turned,uart data0 57600 turned,whole,0,0
+pairs without rests,2020551601,rest,noise,right,0.907,uart data3 230400,uart data3 230400,whole,0,0
+pairs,2020551641,rest,noise,right,2.046,uart data3 115200,uart data3 115200,whole,0,0
+pairs without rests,2020551681,rest,noise,right,1.819,uart data3 460800 turned,uart data3 460800 turned,whole,0,0
+pairs,2020551721,rest,noise,right,9.899,uart data1 19200 turned,uart data1 19200 turned,whole,0,0
+text without rests,2020551521,mid traffic,still,right,135.288,uart data1 9600,uart data1 9600,whole,161,0
+text,2020551561,mid traffic,still,right,0.846,uart data0 1000000,uart data0 1000000,whole,330,0
+text,2020551601,mid traffic,still,right,6.798,uart data2 38400 turned,uart data2 38400 turned,whole,2,0
+text,2020551641,mid traffic,still,right,7.214,uart data1 115200 turned,uart data1 115200 turned,whole,26,0
+text,2020551681,mid traffic,still,right,1.425,uart data3 921600,uart data3 921600,whole,260,0
+text without rests,2020551721,mid traffic,still,right,12.404,uart data1 19200,uart data1 19200,whole,64,0
+pairs,2020551521,mid traffic,still,right,3.812,uart data2 57600,uart data2 57600,whole,6,0
+pairs,2020551561,mid traffic,still,right,48.59,uart data0 57600 turned,uart data0 57600 turned,whole,344,0
+pairs without rests,2020551601,mid traffic,still,right,0.92,uart data3 230400,uart data3 230400,whole,129,0
+pairs,2020551641,mid traffic,still,undecided,,uart data3 115200,,,,
+pairs without rests,2020551681,mid traffic,still,undecided,,uart data3 460800 turned,,,,
+pairs,2020551721,mid traffic,still,right,11.742,uart data1 19200 turned,uart data1 19200 turned,whole,2,0
+text without rests,2020551521,mid traffic,noise,right,182.827,uart data1 9600,uart data1 9600,whole,207,0
+text,2020551561,mid traffic,noise,right,0.872,uart data0 1000000,uart data0 1000000,whole,330,0
+text,2020551601,mid traffic,noise,right,6.798,uart data2 38400 turned,uart data2 38400 turned,whole,2,0
+text,2020551641,mid traffic,noise,right,7.643,uart data1 115200 turned,uart data1 115200 turned,whole,26,0
+text,2020551681,mid traffic,noise,right,1.72,uart data3 921600,uart data3 921600,whole,288,0
+text without rests,2020551721,mid traffic,noise,right,15.425,uart data1 19200,uart data1 19200,whole,64,0
+pairs,2020551521,mid traffic,noise,right,4.184,uart data2 57600,uart data2 57600,whole,6,0
+pairs,2020551561,mid traffic,noise,right,48.632,uart data0 57600 turned,uart data0 57600 turned,whole,338,0
+pairs without rests,2020551601,mid traffic,noise,right,0.948,uart data3 230400,uart data3 230400,whole,129,0
+pairs,2020551641,mid traffic,noise,undecided,,uart data3 115200,,,,
+pairs without rests,2020551681,mid traffic,noise,undecided,,uart data3 460800 turned,,,,
+pairs,2020551721,mid traffic,noise,right,11.822,uart data1 19200 turned,uart data1 19200 turned,whole,5,0
+text without rests,2020551522,rest,still,right,4.353,uart data1 57600,uart data1 57600,whole,0,0
+text,2020551562,rest,still,right,4.545,uart data0 57600 turned,uart data0 57600 turned,whole,0,0
+text,2020551602,rest,still,right,7.099,uart data1 38400,uart data1 38400,whole,0,0
+text,2020551642,rest,still,right,7.348,uart data2 57600,uart data2 57600,whole,0,0
+text without rests,2020551682,rest,still,right,1.076,uart data2 921600 turned,uart data2 921600 turned,whole,0,0
+text,2020551722,rest,still,right,2.34,uart data1 460800 turned,uart data1 460800 turned,whole,0,0
+pairs without rests,2020551522,rest,still,right,2.299,uart data0 460800,uart data0 460800,whole,0,0
+pairs,2020551562,rest,still,right,1.128,uart data0 115200 turned,uart data0 115200 turned,whole,0,0
+pairs,2020551602,rest,still,right,1.102,uart data0 115200,uart data0 115200,whole,0,0
+pairs,2020551642,rest,still,right,2.526,uart data3 115200,uart data3 115200,whole,0,0
+pairs,2020551682,rest,still,right,1.086,uart data1 1000000,uart data1 1000000,whole,0,0
+pairs,2020551722,rest,still,right,7.323,uart data1 57600,uart data1 57600,whole,0,0
+text without rests,2020551522,rest,noise,right,11.748,uart data1 57600,uart data1 57600,whole,0,0
+text,2020551562,rest,noise,right,4.587,uart data0 57600 turned,uart data0 57600 turned,whole,0,0
+text,2020551602,rest,noise,right,7.14,uart data1 38400,uart data1 38400,whole,0,0
+text,2020551642,rest,noise,right,11.089,uart data2 57600,uart data2 57600,whole,0,0
+text without rests,2020551682,rest,noise,right,1.105,uart data2 921600 turned,uart data2 921600 turned,whole,0,0
+text,2020551722,rest,noise,right,8.305,uart data1 460800 turned,uart data1 460800 turned,whole,293,0
+pairs without rests,2020551522,rest,noise,right,2.369,uart data0 460800,uart data0 460800,whole,0,0
+pairs,2020551562,rest,noise,right,1.128,uart data0 115200 turned,uart data0 115200 turned,whole,0,0
+pairs,2020551602,rest,noise,right,1.102,uart data0 115200,uart data0 115200,whole,0,0
+pairs,2020551642,rest,noise,right,2.548,uart data3 115200,uart data3 115200,whole,0,0
+pairs,2020551682,rest,noise,right,3.006,uart data1 1000000,uart data1 1000000,whole,120,0
+pairs,2020551722,rest,noise,right,7.329,uart data1 57600,uart data1 57600,whole,0,0
+text without rests,2020551522,mid traffic,still,right,7.566,uart data1 57600,uart data1 57600,whole,46,0
+text,2020551562,mid traffic,still,right,4.203,uart data0 57600 turned,uart data0 57600 turned,whole,30,0
+text,2020551602,mid traffic,still,right,6.843,uart data1 38400,uart data1 38400,whole,148,0
+text,2020551642,mid traffic,still,right,3.793,uart data2 57600,uart data2 57600,whole,9,0
+text without rests,2020551682,mid traffic,still,right,1.678,uart data2 921600 turned,uart data2 921600 turned,whole,669,0
+text,2020551722,mid traffic,still,right,8.616,uart data1 460800 turned,uart data1 460800 turned,whole,371,0
+pairs without rests,2020551522,mid traffic,still,right,1.732,uart data0 460800,uart data0 460800,whole,84,0
+pairs,2020551562,mid traffic,still,right,21.982,uart data0 115200 turned,uart data0 115200 turned,whole,300,0
+pairs,2020551602,mid traffic,still,right,47.326,uart data0 115200,uart data0 115200,whole,642,0
+pairs,2020551642,mid traffic,still,right,3.902,uart data3 115200,uart data3 115200,whole,47,0
+pairs,2020551682,mid traffic,still,right,0.772,uart data1 1000000,uart data1 1000000,whole,348,0
+pairs,2020551722,mid traffic,still,right,7.329,uart data1 57600,uart data1 57600,whole,8,0
+text without rests,2020551522,mid traffic,noise,right,39.07,uart data1 57600,uart data1 57600,whole,273,0
+text,2020551562,mid traffic,noise,right,4.456,uart data0 57600 turned,uart data0 57600 turned,whole,30,0
+text,2020551602,mid traffic,noise,right,6.888,uart data1 38400,uart data1 38400,whole,148,0
+text,2020551642,mid traffic,noise,right,3.908,uart data2 57600,uart data2 57600,whole,9,0
+text without rests,2020551682,mid traffic,noise,right,2.305,uart data2 921600 turned,uart data2 921600 turned,whole,727,0
+text,2020551722,mid traffic,noise,right,10.676,uart data1 460800 turned,uart data1 460800 turned,whole,515,0
+pairs without rests,2020551522,mid traffic,noise,right,1.816,uart data0 460800,uart data0 460800,whole,84,0
+pairs,2020551562,mid traffic,noise,right,21.982,uart data0 115200 turned,uart data0 115200 turned,whole,300,0
+pairs,2020551602,mid traffic,noise,right,47.326,uart data0 115200,uart data0 115200,whole,642,0
+pairs,2020551642,mid traffic,noise,right,3.966,uart data3 115200,uart data3 115200,whole,47,0
+pairs,2020551682,mid traffic,noise,right,0.798,uart data1 1000000,uart data1 1000000,whole,348,0
+pairs,2020551722,mid traffic,noise,right,7.336,uart data1 57600,uart data1 57600,whole,8,0
+text,2020551523,rest,still,right,2.353,uart data0 1000000,uart data0 1000000,whole,0,0
+text,2020551563,rest,still,right,135.876,uart data2 9600 turned,uart data2 9600 turned,whole,134,2
+text,2020551603,rest,still,right,1.448,uart data1 1000000 turned,uart data1 1000000 turned,whole,0,0
+text,2020551643,rest,still,right,12.536,uart data2 38400,uart data2 38400,whole,0,0
+text,2020551683,rest,still,right,1.307,uart data0 1000000,uart data0 1000000,whole,0,0
+text,2020551723,rest,still,right,2.58,uart data0 115200 turned,uart data0 115200 turned,whole,0,0
+pairs without rests,2020551523,rest,still,right,1.592,uart data0 921600 turned,uart data0 921600 turned,whole,0,0
+pairs without rests,2020551563,rest,still,undecided,,uart data0 19200,,,,
+pairs,2020551603,rest,still,right,2.315,uart data1 115200,uart data1 115200,whole,0,0
+pairs without rests,2020551643,rest,still,undecided,,uart data2 38400 turned,,,,
+pairs,2020551683,rest,still,right,11.387,uart data3 9600,uart data3 9600,whole,0,0
+pairs without rests,2020551723,rest,still,undecided,,uart data1 38400,,,,
+text,2020551523,rest,noise,right,6.734,uart data0 1000000,uart data0 1000000,whole,155,0
+text,2020551563,rest,noise,right,136.328,uart data2 9600 turned,uart data2 9600 turned,whole,161,0
+text,2020551603,rest,noise,right,1.742,uart data1 1000000 turned,uart data1 1000000 turned,whole,0,0
+text,2020551643,rest,noise,right,21.928,uart data2 38400,uart data2 38400,whole,23,0
+text,2020551683,rest,noise,right,4.177,uart data0 1000000,uart data0 1000000,whole,321,0
+text,2020551723,rest,noise,right,2.6,uart data0 115200 turned,uart data0 115200 turned,whole,0,0
+pairs without rests,2020551523,rest,noise,right,2.004,uart data0 921600 turned,uart data0 921600 turned,whole,117,0
+pairs without rests,2020551563,rest,noise,right,26.577,uart data0 19200,uart data0 19200,whole,68,0
+pairs,2020551603,rest,noise,right,2.142,uart data1 115200,uart data1 115200,whole,0,0
+pairs without rests,2020551643,rest,noise,undecided,,uart data2 38400 turned,,,,
+pairs,2020551683,rest,noise,right,11.393,uart data3 9600,uart data3 9600,whole,75,0
+pairs without rests,2020551723,rest,noise,right,6.948,uart data1 38400,uart data1 38400,whole,0,0
+text,2020551523,mid traffic,still,right,1.531,uart data0 1000000,uart data0 1000000,whole,67,0
+text,2020551563,mid traffic,still,right,135.064,uart data2 9600 turned,uart data2 9600 turned,whole,166,0
+text,2020551603,mid traffic,still,right,2.622,uart data1 1000000 turned,uart data1 1000000 turned,whole,360,0
+text,2020551643,mid traffic,still,right,12.126,uart data2 38400,uart data2 38400,whole,5,0
+text,2020551683,mid traffic,still,right,0.788,uart data0 1000000,uart data0 1000000,whole,87,0
+text,2020551723,mid traffic,still,right,3.969,uart data0 115200 turned,uart data0 115200 turned,whole,81,0
+pairs without rests,2020551523,mid traffic,still,right,11.643,uart data0 921600 turned,uart data0 921600 turned,whole,1542,0
+pairs without rests,2020551563,mid traffic,still,right,13.336,uart data0 19200,uart data0 19200,whole,74,0
+pairs,2020551603,mid traffic,still,right,1.992,uart data1 115200,uart data1 115200,whole,49,0
+pairs without rests,2020551643,mid traffic,still,right,386.507,uart data2 38400 turned,uart data2 38400 turned,whole,0,0
+pairs,2020551683,mid traffic,still,right,12.603,uart data3 9600,uart data3 9600,whole,80,0
+pairs without rests,2020551723,mid traffic,still,right,386.564,uart data1 38400,uart data1 38400,whole,0,0
+text,2020551523,mid traffic,noise,right,1.662,uart data0 1000000,uart data0 1000000,whole,67,0
+text,2020551563,mid traffic,noise,right,135.086,uart data2 9600 turned,uart data2 9600 turned,whole,166,0
+text,2020551603,mid traffic,noise,right,5.284,uart data1 1000000 turned,uart data1 1000000 turned,whole,540,0
+text,2020551643,mid traffic,noise,right,16.478,uart data2 38400,uart data2 38400,whole,5,0
+text,2020551683,mid traffic,noise,right,0.811,uart data0 1000000,uart data0 1000000,whole,87,0
+text,2020551723,mid traffic,noise,right,4.148,uart data0 115200 turned,uart data0 115200 turned,whole,81,0
+pairs without rests,2020551523,mid traffic,noise,right,11.649,uart data0 921600 turned,uart data0 921600 turned,whole,1551,0
+pairs without rests,2020551563,mid traffic,noise,right,13.368,uart data0 19200,uart data0 19200,whole,74,0
+pairs,2020551603,mid traffic,noise,right,2.014,uart data1 115200,uart data1 115200,whole,49,0
+pairs without rests,2020551643,mid traffic,noise,undecided,,uart data2 38400 turned,,,,
+pairs,2020551683,mid traffic,noise,right,12.606,uart data3 9600,uart data3 9600,whole,80,0
+pairs without rests,2020551723,mid traffic,noise,right,386.564,uart data1 38400,uart data1 38400,whole,0,0
+text,2020551524,rest,still,right,1.492,uart data2 230400,uart data2 230400,whole,0,0
+text,2020551564,rest,still,right,2.126,uart data2 460800,uart data2 460800,whole,0,0
+text,2020551604,rest,still,right,4.468,uart data1 115200,uart data1 115200,whole,0,0
+text,2020551644,rest,still,right,3.867,uart data0 115200,uart data0 115200,whole,0,0
+text without rests,2020551684,rest,still,right,2.331,uart data3 115200,uart data3 115200,whole,0,0
+text,2020551724,rest,still,right,4.491,uart data0 57600 turned,uart data0 57600 turned,whole,0,0
+pairs without rests,2020551524,rest,still,right,1.23,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+pairs without rests,2020551564,rest,still,right,2.276,uart data2 115200 turned,uart data2 115200 turned,whole,0,0
+pairs,2020551604,rest,still,right,25.294,uart data3 19200,uart data3 19200,whole,0,0
+pairs without rests,2020551644,rest,still,right,1.092,uart data1 115200,uart data1 115200,whole,0,0
+pairs,2020551684,rest,still,right,1.326,uart data3 230400 turned,uart data3 230400 turned,whole,0,0
+pairs,2020551724,rest,still,right,7.704,uart data2 19200 turned,uart data2 19200 turned,whole,0,0
+text,2020551524,rest,noise,right,1.96,uart data2 230400,uart data2 230400,whole,0,0
+text,2020551564,rest,noise,right,2.209,uart data2 460800,uart data2 460800,whole,0,0
+text,2020551604,rest,noise,right,4.056,uart data1 115200,uart data1 115200,whole,0,0
+text,2020551644,rest,noise,right,4.116,uart data0 115200,uart data0 115200,whole,0,0
+text without rests,2020551684,rest,noise,right,2.072,uart data3 115200,uart data3 115200,whole,0,0
+text,2020551724,rest,noise,right,4.353,uart data0 57600 turned,uart data0 57600 turned,whole,0,0
+pairs without rests,2020551524,rest,noise,right,1.144,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+pairs without rests,2020551564,rest,noise,right,2.212,uart data2 115200 turned,uart data2 115200 turned,whole,0,0
+pairs,2020551604,rest,noise,undecided,,uart data3 19200,,,,
+pairs without rests,2020551644,rest,noise,right,2.04,uart data1 115200,uart data1 115200,whole,0,0
+pairs,2020551684,rest,noise,right,1.131,uart data3 230400 turned,uart data3 230400 turned,whole,0,0
+pairs,2020551724,rest,noise,right,6.875,uart data2 19200 turned,uart data2 19200 turned,whole,0,0
+text,2020551524,mid traffic,still,right,48.174,uart data2 230400,uart data2 230400,whole,1147,0
+text,2020551564,mid traffic,still,right,2.011,uart data2 460800,uart data2 460800,whole,300,0
+text,2020551604,mid traffic,still,right,1.956,uart data1 115200,uart data1 115200,whole,17,0
+text,2020551644,mid traffic,still,right,3.771,uart data0 115200,uart data0 115200,whole,30,0
+text without rests,2020551684,mid traffic,still,right,2.046,uart data3 115200,uart data3 115200,whole,128,0
+text,2020551724,mid traffic,still,right,3.956,uart data0 57600 turned,uart data0 57600 turned,whole,61,0
+pairs without rests,2020551524,mid traffic,still,undecided,,uart data2 230400 turned,,,,
+pairs without rests,2020551564,mid traffic,still,undecided,,uart data2 115200 turned,,,,
+pairs,2020551604,mid traffic,still,right,25.409,uart data3 19200,uart data3 19200,whole,1,0
+pairs without rests,2020551644,mid traffic,still,undecided,,uart data1 115200,,,,
+pairs,2020551684,mid traffic,still,right,1.016,uart data3 230400 turned,uart data3 230400 turned,whole,60,0
+pairs,2020551724,mid traffic,still,right,10.113,uart data2 19200 turned,uart data2 19200 turned,whole,82,0
+text,2020551524,mid traffic,noise,right,14.212,uart data2 230400,uart data2 230400,whole,411,0
+text,2020551564,mid traffic,noise,undecided,,uart data2 460800,,,,
+text,2020551604,mid traffic,noise,right,2.062,uart data1 115200,uart data1 115200,whole,17,0
+text,2020551644,mid traffic,noise,right,4.228,uart data0 115200,uart data0 115200,whole,30,0
+text without rests,2020551684,mid traffic,noise,right,1.966,uart data3 115200,uart data3 115200,whole,82,0
+text,2020551724,mid traffic,noise,right,4.5,uart data0 57600 turned,uart data0 57600 turned,whole,61,0
+pairs without rests,2020551524,mid traffic,noise,undecided,,uart data2 230400 turned,,,,
+pairs without rests,2020551564,mid traffic,noise,right,128.913,uart data2 115200 turned,uart data2 115200 turned,whole,0,0
+pairs,2020551604,mid traffic,noise,right,26.872,uart data3 19200,uart data3 19200,whole,3,0
+pairs without rests,2020551644,mid traffic,noise,right,127.035,uart data1 115200,uart data1 115200,whole,0,0
+pairs,2020551684,mid traffic,noise,right,0.977,uart data3 230400 turned,uart data3 230400 turned,whole,60,0
+pairs,2020551724,mid traffic,noise,right,10.116,uart data2 19200 turned,uart data2 19200 turned,whole,82,0
+text,2020551525,rest,still,right,23.07,uart data0 57600 turned,uart data0 57600 turned,whole,135,2
+text,2020551565,rest,still,right,2.267,uart data1 921600,uart data1 921600,whole,0,0
+text,2020551605,rest,still,right,1.057,uart data2 921600 turned,uart data2 921600 turned,whole,0,0
+text,2020551645,rest,still,right,3.793,uart data2 460800,uart data2 460800,whole,0,0
+text without rests,2020551685,rest,still,right,4.318,uart data1 38400,uart data1 38400,whole,0,0
+text,2020551725,rest,still,right,12.968,uart data3 19200,uart data3 19200,whole,0,0
+pairs without rests,2020551525,rest,still,right,0.916,uart data3 921600,uart data3 921600,whole,0,0
+pairs,2020551565,rest,still,right,23.236,uart data3 19200 turned,uart data3 19200 turned,whole,0,0
+pairs,2020551605,rest,still,right,12.84,uart data0 38400 turned,uart data0 38400 turned,whole,0,0
+pairs,2020551645,rest,still,right,31.268,uart data0 9600,uart data0 9600,whole,0,0
+pairs,2020551685,rest,still,right,2.459,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+pairs,2020551725,rest,still,right,117.006,uart data2 57600,uart data2 57600,whole,590,0
+text,2020551525,rest,noise,right,23.07,uart data0 57600 turned,uart data0 57600 turned,whole,135,2
+text,2020551565,rest,noise,right,3.076,uart data1 921600,uart data1 921600,whole,20,0
+text,2020551605,rest,noise,right,3.176,uart data2 921600 turned,uart data2 921600 turned,whole,150,0
+text,2020551645,rest,noise,right,21.803,uart data2 460800,uart data2 460800,whole,325,0
+text without rests,2020551685,rest,noise,right,6.817,uart data1 38400,uart data1 38400,whole,0,0
+text,2020551725,rest,noise,right,18.734,uart data3 19200,uart data3 19200,whole,0,0
+pairs without rests,2020551525,rest,noise,right,0.923,uart data3 921600,uart data3 921600,whole,0,0
+pairs,2020551565,rest,noise,right,23.246,uart data3 19200 turned,uart data3 19200 turned,whole,0,0
+pairs,2020551605,rest,noise,right,45.272,uart data0 38400 turned,uart data0 38400 turned,whole,68,0
+pairs,2020551645,rest,noise,right,43.483,uart data0 9600,uart data0 9600,whole,19,0
+pairs,2020551685,rest,noise,right,2.097,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+pairs,2020551725,rest,noise,right,117.134,uart data2 57600,uart data2 57600,whole,590,0
+text,2020551525,mid traffic,still,right,22.552,uart data0 57600 turned,uart data0 57600 turned,whole,171,0
+text,2020551565,mid traffic,still,right,1.592,uart data1 921600,uart data1 921600,whole,13,0
+text,2020551605,mid traffic,still,right,0.939,uart data2 921600 turned,uart data2 921600 turned,whole,330,0
+text,2020551645,mid traffic,still,right,3.035,uart data2 460800,uart data2 460800,whole,86,0
+text without rests,2020551685,mid traffic,still,right,33.636,uart data1 38400,uart data1 38400,whole,142,0
+text,2020551725,mid traffic,still,right,13.435,uart data3 19200,uart data3 19200,whole,181,0
+pairs without rests,2020551525,mid traffic,still,undecided,,uart data3 921600,,,,
+pairs,2020551565,mid traffic,still,right,17.201,uart data3 19200 turned,uart data3 19200 turned,whole,4,0
+pairs,2020551605,mid traffic,still,right,6.398,uart data0 38400 turned,uart data0 38400 turned,whole,9,0
+pairs,2020551645,mid traffic,still,right,23.553,uart data0 9600,uart data0 9600,whole,14,0
+pairs,2020551685,mid traffic,still,right,0.939,uart data2 230400 turned,uart data2 230400 turned,whole,35,0
+pairs,2020551725,mid traffic,still,right,112.347,uart data2 57600,uart data2 57600,whole,590,0
+text,2020551525,mid traffic,noise,right,22.52,uart data0 57600 turned,uart data0 57600 turned,whole,171,0
+text,2020551565,mid traffic,noise,right,1.707,uart data1 921600,uart data1 921600,whole,13,0
+text,2020551605,mid traffic,noise,right,0.958,uart data2 921600 turned,uart data2 921600 turned,whole,330,0
+text,2020551645,mid traffic,noise,right,3.313,uart data2 460800,uart data2 460800,whole,86,0
+text without rests,2020551685,mid traffic,noise,right,33.636,uart data1 38400,uart data1 38400,whole,142,0
+text,2020551725,mid traffic,noise,right,13.448,uart data3 19200,uart data3 19200,whole,181,0
+pairs without rests,2020551525,mid traffic,noise,undecided,,uart data3 921600,,,,
+pairs,2020551565,mid traffic,noise,right,17.201,uart data3 19200 turned,uart data3 19200 turned,whole,4,0
+pairs,2020551605,mid traffic,noise,right,6.996,uart data0 38400 turned,uart data0 38400 turned,whole,9,0
+pairs,2020551645,mid traffic,noise,right,129.15,uart data0 9600,uart data0 9600,whole,52,0
+pairs,2020551685,mid traffic,noise,right,1.022,uart data2 230400 turned,uart data2 230400 turned,whole,35,0
+pairs,2020551725,mid traffic,noise,undecided,,uart data2 57600,,,,
+text without rests,2020551526,rest,still,right,3.588,uart data1 38400,uart data1 38400,whole,0,0
+text,2020551566,rest,still,right,22.744,uart data1 57600,uart data1 57600,whole,137,5
+text without rests,2020551606,rest,still,right,4.161,uart data3 57600,uart data3 57600,whole,0,0
+text without rests,2020551646,rest,still,right,7.307,uart data3 38400,uart data3 38400,whole,0,0
+text without rests,2020551686,rest,still,right,1.08,uart data2 1000000,uart data2 1000000,whole,0,0
+text without rests,2020551726,rest,still,right,2.132,uart data2 115200,uart data2 115200,whole,0,0
+pairs,2020551526,rest,still,right,1.428,uart data0 230400 turned,uart data0 230400 turned,whole,0,0
+pairs,2020551566,rest,still,right,1.777,uart data0 921600 turned,uart data0 921600 turned,whole,0,0
+pairs,2020551606,rest,still,right,158.996,uart data2 57600 turned,uart data2 57600 turned,whole,900,0
+pairs without rests,2020551646,rest,still,right,1563.508,uart data0 9600 turned,uart data0 9600 turned,whole,1430,0
+pairs without rests,2020551686,rest,still,right,1.057,uart data0 1000000 turned,uart data0 1000000 turned,whole,0,0
+pairs without rests,2020551726,rest,still,right,1.624,uart data3 230400 turned,uart data3 230400 turned,whole,0,0
+text without rests,2020551526,rest,noise,right,3.761,uart data1 38400,uart data1 38400,whole,76,0
+text,2020551566,rest,noise,right,3.931,uart data1 57600,uart data1 57600,whole,40,0
+text without rests,2020551606,rest,noise,right,4.161,uart data3 57600,uart data3 57600,whole,0,0
+text without rests,2020551646,rest,noise,right,6.961,uart data3 38400,uart data3 38400,whole,0,0
+text without rests,2020551686,rest,noise,right,33.166,uart data2 1000000,uart data2 1000000,whole,3000,0
+text without rests,2020551726,rest,noise,right,2.104,uart data2 115200,uart data2 115200,whole,0,0
+pairs,2020551526,rest,noise,right,2.113,uart data0 230400 turned,uart data0 230400 turned,whole,0,0
+pairs,2020551566,rest,noise,right,1.816,uart data0 921600 turned,uart data0 921600 turned,whole,0,0
+pairs,2020551606,rest,noise,right,4.248,uart data2 57600 turned,uart data2 57600 turned,whole,40,0
+pairs without rests,2020551646,rest,noise,undecided,,uart data0 9600 turned,,,,
+pairs without rests,2020551686,rest,noise,undecided,,uart data0 1000000 turned,,,,
+pairs without rests,2020551726,rest,noise,right,2.091,uart data3 230400 turned,uart data3 230400 turned,whole,0,0
+text without rests,2020551526,mid traffic,still,right,6.561,uart data1 38400,uart data1 38400,whole,55,0
+text,2020551566,mid traffic,still,right,22.536,uart data1 57600,uart data1 57600,whole,174,0
+text without rests,2020551606,mid traffic,still,right,3.838,uart data3 57600,uart data3 57600,whole,56,0
+text without rests,2020551646,mid traffic,still,right,6.628,uart data3 38400,uart data3 38400,whole,55,0
+text without rests,2020551686,mid traffic,still,right,5.147,uart data2 1000000,uart data2 1000000,whole,788,0
+text without rests,2020551726,mid traffic,still,right,11.246,uart data2 115200,uart data2 115200,whole,202,0
+pairs,2020551526,mid traffic,still,right,1.483,uart data0 230400 turned,uart data0 230400 turned,whole,90,0
+pairs,2020551566,mid traffic,still,right,1.681,uart data0 921600 turned,uart data0 921600 turned,whole,83,0
+pairs,2020551606,mid traffic,still,right,48.561,uart data2 57600 turned,uart data2 57600 turned,whole,300,0
+pairs without rests,2020551646,mid traffic,still,undecided,,uart data0 9600 turned,,,,
+pairs without rests,2020551686,mid traffic,still,undecided,,uart data0 1000000 turned,,,,
+pairs without rests,2020551726,mid traffic,still,right,4.852,uart data3 230400 turned,uart data3 230400 turned,whole,194,0
+text without rests,2020551526,mid traffic,noise,right,7.144,uart data1 38400,uart data1 38400,whole,55,0
+text,2020551566,mid traffic,noise,right,22.52,uart data1 57600,uart data1 57600,whole,174,0
+text without rests,2020551606,mid traffic,noise,right,4.116,uart data3 57600,uart data3 57600,whole,54,0
+text without rests,2020551646,mid traffic,noise,right,5.816,uart data3 38400,uart data3 38400,whole,100,0
+text without rests,2020551686,mid traffic,noise,right,7.105,uart data2 1000000,uart data2 1000000,whole,960,0
+text without rests,2020551726,mid traffic,noise,right,11.24,uart data2 115200,uart data2 115200,whole,202,0
+pairs,2020551526,mid traffic,noise,right,1.492,uart data0 230400 turned,uart data0 230400 turned,whole,90,0
+pairs,2020551566,mid traffic,noise,right,1.732,uart data0 921600 turned,uart data0 921600 turned,whole,83,0
+pairs,2020551606,mid traffic,noise,right,48.395,uart data2 57600 turned,uart data2 57600 turned,whole,300,0
+pairs without rests,2020551646,mid traffic,noise,undecided,,uart data0 9600 turned,,,,
+pairs without rests,2020551686,mid traffic,noise,undecided,,uart data0 1000000 turned,,,,
+pairs without rests,2020551726,mid traffic,noise,right,64.836,uart data3 230400 turned,uart data3 230400 turned,whole,1474,0
+text without rests,2020551509,rest,still,right,1.608,uart data1 921600,uart data1 921600,whole,0,0
+text,2020551549,rest,still,right,67.768,uart data2 19200,uart data2 19200,whole,130,0
+text,2020551589,rest,still,right,23.169,uart data2 57600,uart data2 57600,whole,133,0
+text without rests,2020551629,rest,still,right,11.064,uart data3 9600,uart data3 9600,whole,0,0
+text,2020551669,rest,still,right,32.66,uart data0 19200,uart data0 19200,whole,0,0
+text,2020551709,rest,still,right,1.428,uart data1 230400 turned,uart data1 230400 turned,whole,0,0
+pairs,2020551509,rest,still,right,1.7,uart data2 230400,uart data2 230400,whole,0,0
+pairs without rests,2020551549,rest,still,right,1.179,uart data1 230400,uart data1 230400,whole,0,0
+pairs,2020551589,rest,still,right,1.281,uart data3 230400,uart data3 230400,whole,0,0
+pairs,2020551629,rest,still,right,16.027,uart data1 19200,uart data1 19200,whole,0,0
+pairs,2020551669,rest,still,right,2.574,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+pairs without rests,2020551709,rest,still,right,2.011,uart data2 460800 turned,uart data2 460800 turned,whole,0,0
+text without rests,2020551509,rest,noise,right,27.732,uart data1 921600,uart data1 921600,whole,2529,0
+text,2020551549,rest,noise,right,67.72,uart data2 19200,uart data2 19200,whole,165,0
+text,2020551589,rest,noise,right,23.169,uart data2 57600,uart data2 57600,whole,133,0
+text without rests,2020551629,rest,noise,right,11.07,uart data3 9600,uart data3 9600,whole,44,0
+text,2020551669,rest,noise,right,6.788,uart data0 19200,uart data0 19200,whole,32,0
+text,2020551709,rest,noise,right,2.148,uart data1 230400 turned,uart data1 230400 turned,whole,0,0
+pairs,2020551509,rest,noise,right,2.04,uart data2 230400,uart data2 230400,whole,0,0
+pairs without rests,2020551549,rest,noise,right,0.91,uart data1 230400,uart data1 230400,whole,0,0
+pairs,2020551589,rest,noise,right,0.9,uart data3 230400,uart data3 230400,whole,0,0
+pairs,2020551629,rest,noise,right,16.027,uart data1 19200,uart data1 19200,whole,0,0
+pairs,2020551669,rest,noise,right,2.104,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+pairs without rests,2020551709,rest,noise,right,2.088,uart data2 460800 turned,uart data2 460800 turned,whole,0,0
+text without rests,2020551509,mid traffic,still,right,1.412,uart data1 921600,uart data1 921600,whole,597,0
+text,2020551549,mid traffic,still,right,67.102,uart data2 19200,uart data2 19200,whole,166,0
+text,2020551589,mid traffic,still,right,22.552,uart data2 57600,uart data2 57600,whole,173,0
+text without rests,2020551629,mid traffic,still,right,17.185,uart data3 9600,uart data3 9600,whole,49,0
+text,2020551669,mid traffic,still,right,30.065,uart data0 19200,uart data0 19200,whole,93,0
+text,2020551709,mid traffic,still,right,1.0,uart data1 230400 turned,uart data1 230400 turned,whole,154,0
+pairs,2020551509,mid traffic,still,right,1.201,uart data2 230400,uart data2 230400,whole,127,0
+pairs without rests,2020551549,mid traffic,still,right,40.66,uart data1 230400,uart data1 230400,whole,924,0
+pairs,2020551589,mid traffic,still,right,1.902,uart data3 230400,uart data3 230400,whole,60,0
+pairs,2020551629,mid traffic,still,right,15.448,uart data1 19200,uart data1 19200,whole,2,0
+pairs,2020551669,mid traffic,still,right,0.948,uart data2 230400 turned,uart data2 230400 turned,whole,26,0
+pairs without rests,2020551709,mid traffic,still,undecided,,uart data2 460800 turned,,,,
+text without rests,2020551509,mid traffic,noise,right,1.412,uart data1 921600,uart data1 921600,whole,597,0
+text,2020551549,mid traffic,noise,right,67.102,uart data2 19200,uart data2 19200,whole,166,0
+text,2020551589,mid traffic,noise,right,22.552,uart data2 57600,uart data2 57600,whole,173,0
+text without rests,2020551629,mid traffic,noise,right,19.044,uart data3 9600,uart data3 9600,whole,97,0
+text,2020551669,mid traffic,noise,right,30.033,uart data0 19200,uart data0 19200,whole,93,0
+text,2020551709,mid traffic,noise,right,1.032,uart data1 230400 turned,uart data1 230400 turned,whole,154,0
+pairs,2020551509,mid traffic,noise,right,1.201,uart data2 230400,uart data2 230400,whole,127,0
+pairs without rests,2020551549,mid traffic,noise,right,10.35,uart data1 230400,uart data1 230400,whole,234,0
+pairs,2020551589,mid traffic,noise,right,1.931,uart data3 230400,uart data3 230400,whole,60,0
+pairs,2020551629,mid traffic,noise,right,16.856,uart data1 19200,uart data1 19200,whole,2,0
+pairs,2020551669,mid traffic,noise,right,0.987,uart data2 230400 turned,uart data2 230400 turned,whole,26,0
+pairs without rests,2020551709,mid traffic,noise,undecided,,uart data2 460800 turned,,,,
+text without rests,2020551527,rest,still,right,2.203,uart data1 460800,uart data1 460800,whole,0,0
+text without rests,2020551567,rest,still,right,2.318,uart data1 230400 turned,uart data1 230400 turned,whole,0,0
+text without rests,2020551607,rest,still,right,34.286,uart data0 38400,uart data0 38400,whole,131,0
+text,2020551647,rest,still,right,4.644,uart data2 57600 turned,uart data2 57600 turned,whole,0,0
+text,2020551687,rest,still,right,12.251,uart data2 9600 turned,uart data2 9600 turned,whole,0,0
+text without rests,2020551727,rest,still,right,1.64,uart data3 230400 turned,uart data3 230400 turned,whole,0,0
+pairs without rests,2020551527,rest,still,right,782.484,uart data2 19200 turned,uart data2 19200 turned,whole,0,0
+pairs without rests,2020551567,rest,still,right,1.16,uart data3 921600 turned,uart data3 921600 turned,whole,0,0
+pairs without rests,2020551607,rest,still,right,261.086,uart data2 57600 turned,uart data2 57600 turned,whole,0,0
+pairs,2020551647,rest,still,right,7.713,uart data2 57600,uart data2 57600,whole,0,0
+pairs,2020551687,rest,still,right,12.856,uart data2 9600 turned,uart data2 9600 turned,whole,0,0
+pairs,2020551727,rest,still,right,2.475,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text without rests,2020551527,rest,noise,right,7.828,uart data1 460800,uart data1 460800,whole,372,0
+text without rests,2020551567,rest,noise,right,2.164,uart data1 230400 turned,uart data1 230400 turned,whole,0,0
+text without rests,2020551607,rest,noise,right,34.068,uart data0 38400,uart data0 38400,whole,172,0
+text,2020551647,rest,noise,right,4.139,uart data2 57600 turned,uart data2 57600 turned,whole,0,0
+text,2020551687,rest,noise,right,12.251,uart data2 9600 turned,uart data2 9600 turned,whole,0,0
+text without rests,2020551727,rest,noise,right,2.193,uart data3 230400 turned,uart data3 230400 turned,whole,0,0
+pairs without rests,2020551527,rest,noise,right,7.022,uart data2 19200 turned,uart data2 19200 turned,whole,34,0
+pairs without rests,2020551567,rest,noise,undecided,,uart data3 921600 turned,,,,
+pairs without rests,2020551607,rest,noise,right,4.171,uart data2 57600 turned,uart data2 57600 turned,whole,0,0
+pairs,2020551647,rest,noise,right,7.716,uart data2 57600,uart data2 57600,whole,0,0
+pairs,2020551687,rest,noise,right,12.856,uart data2 9600 turned,uart data2 9600 turned,whole,0,0
+pairs,2020551727,rest,noise,right,2.196,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text without rests,2020551527,mid traffic,still,right,2.84,uart data1 460800,uart data1 460800,whole,258,0
+text without rests,2020551567,mid traffic,still,right,1.044,uart data1 230400 turned,uart data1 230400 turned,whole,151,0
+text without rests,2020551607,mid traffic,still,right,34.168,uart data0 38400,uart data0 38400,whole,174,0
+text,2020551647,mid traffic,still,right,2.238,uart data2 57600 turned,uart data2 57600 turned,whole,86,0
+text,2020551687,mid traffic,still,right,883.24,uart data2 9600 turned,uart data2 9600 turned,whole,820,0
+text without rests,2020551727,mid traffic,still,right,5.62,uart data3 230400 turned,uart data3 230400 turned,whole,220,0
+pairs without rests,2020551527,mid traffic,still,right,777.803,uart data2 19200 turned,uart data2 19200 turned,whole,0,0
+pairs without rests,2020551567,mid traffic,still,undecided,,uart data3 921600 turned,,,,
+pairs without rests,2020551607,mid traffic,still,undecided,,uart data2 57600 turned,,,,
+pairs,2020551647,mid traffic,still,right,7.147,uart data2 57600,uart data2 57600,whole,12,0
+pairs,2020551687,mid traffic,still,right,12.836,uart data2 9600 turned,uart data2 9600 turned,whole,2,0
+pairs,2020551727,mid traffic,still,right,24.513,uart data3 115200 turned,uart data3 115200 turned,whole,340,0
+text without rests,2020551527,mid traffic,noise,right,2.84,uart data1 460800,uart data1 460800,whole,258,0
+text without rests,2020551567,mid traffic,noise,right,1.086,uart data1 230400 turned,uart data1 230400 turned,whole,151,0
+text without rests,2020551607,mid traffic,noise,right,34.168,uart data0 38400,uart data0 38400,whole,174,0
+text,2020551647,mid traffic,noise,right,2.718,uart data2 57600 turned,uart data2 57600 turned,whole,86,0
+text,2020551687,mid traffic,noise,right,883.24,uart data2 9600 turned,uart data2 9600 turned,whole,820,0
+text without rests,2020551727,mid traffic,noise,right,5.62,uart data3 230400 turned,uart data3 230400 turned,whole,220,0
+pairs without rests,2020551527,mid traffic,noise,undecided,,uart data2 19200 turned,,,,
+pairs without rests,2020551567,mid traffic,noise,right,14.948,uart data3 921600 turned,uart data3 921600 turned,whole,1548,0
+pairs without rests,2020551607,mid traffic,noise,undecided,,uart data2 57600 turned,,,,
+pairs,2020551647,mid traffic,noise,right,7.147,uart data2 57600,uart data2 57600,whole,12,0
+pairs,2020551687,mid traffic,noise,right,12.836,uart data2 9600 turned,uart data2 9600 turned,whole,2,0
+pairs,2020551727,mid traffic,noise,right,24.513,uart data3 115200 turned,uart data3 115200 turned,whole,340,0
+text,2020551528,rest,still,right,2.427,uart data3 115200,uart data3 115200,whole,0,0
+text without rests,2020551568,rest,still,right,4.587,uart data0 57600 turned,uart data0 57600 turned,whole,0,0
+text,2020551608,rest,still,right,1.217,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+text,2020551648,rest,still,right,4.209,uart data1 115200 turned,uart data1 115200 turned,whole,0,0
+text,2020551688,rest,still,right,1.537,uart data3 230400 turned,uart data3 230400 turned,whole,0,0
+text,2020551728,rest,still,right,1.854,uart data2 1000000,uart data2 1000000,whole,0,0
+pairs without rests,2020551528,rest,still,undecided,,uart data2 38400 turned,,,,
+pairs,2020551568,rest,still,right,1.393,uart data1 921600,uart data1 921600,whole,0,0
+pairs,2020551608,rest,still,right,11.966,uart data0 19200 turned,uart data0 19200 turned,whole,0,0
+pairs,2020551648,rest,still,right,53.0,uart data0 57600,uart data0 57600,whole,336,0
+pairs,2020551688,rest,still,right,11.022,uart data3 19200 turned,uart data3 19200 turned,whole,0,0
+pairs without rests,2020551728,rest,still,right,3.988,uart data2 57600,uart data2 57600,whole,0,0
+text,2020551528,rest,noise,right,2.027,uart data3 115200,uart data3 115200,whole,0,0
+text without rests,2020551568,rest,noise,right,4.052,uart data0 57600 turned,uart data0 57600 turned,whole,0,0
+text,2020551608,rest,noise,right,1.224,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+text,2020551648,rest,noise,right,4.238,uart data1 115200 turned,uart data1 115200 turned,whole,0,0
+text,2020551688,rest,noise,right,2.148,uart data3 230400 turned,uart data3 230400 turned,whole,0,0
+text,2020551728,rest,noise,right,14.152,uart data2 1000000,uart data2 1000000,whole,476,0
+pairs without rests,2020551528,rest,noise,undecided,,uart data2 38400 turned,,,,
+pairs,2020551568,rest,noise,right,1.713,uart data1 921600,uart data1 921600,whole,0,0
+pairs,2020551608,rest,noise,right,12.046,uart data0 19200 turned,uart data0 19200 turned,whole,2,0
+pairs,2020551648,rest,noise,right,3.924,uart data0 57600,uart data0 57600,whole,0,0
+pairs,2020551688,rest,noise,right,10.942,uart data3 19200 turned,uart data3 19200 turned,whole,4,0
+pairs without rests,2020551728,rest,noise,right,4.024,uart data2 57600,uart data2 57600,whole,0,0
+text,2020551528,mid traffic,still,right,2.03,uart data3 115200,uart data3 115200,whole,91,0
+text without rests,2020551568,mid traffic,still,right,4.136,uart data0 57600 turned,uart data0 57600 turned,whole,58,0
+text,2020551608,mid traffic,still,right,1.016,uart data2 230400 turned,uart data2 230400 turned,whole,30,0
+text,2020551648,mid traffic,still,right,3.828,uart data1 115200 turned,uart data1 115200 turned,whole,6,0
+text,2020551688,mid traffic,still,right,5.672,uart data3 230400 turned,uart data3 230400 turned,whole,182,0
+text,2020551728,mid traffic,still,right,1.566,uart data2 1000000,uart data2 1000000,whole,161,0
+pairs without rests,2020551528,mid traffic,still,undecided,,uart data2 38400 turned,,,,
+pairs,2020551568,mid traffic,still,right,1.915,uart data1 921600,uart data1 921600,whole,60,0
+pairs,2020551608,mid traffic,still,right,12.852,uart data0 19200 turned,uart data0 19200 turned,whole,3,0
+pairs,2020551648,mid traffic,still,right,47.364,uart data0 57600,uart data0 57600,whole,300,0
+pairs,2020551688,mid traffic,still,right,9.982,uart data3 19200 turned,uart data3 19200 turned,whole,6,0
+pairs without rests,2020551728,mid traffic,still,right,22.942,uart data2 57600,uart data2 57600,whole,165,0
+text,2020551528,mid traffic,noise,right,2.049,uart data3 115200,uart data3 115200,whole,91,0
+text without rests,2020551568,mid traffic,noise,right,4.212,uart data0 57600 turned,uart data0 57600 turned,whole,58,0
+text,2020551608,mid traffic,noise,right,1.025,uart data2 230400 turned,uart data2 230400 turned,whole,30,0
+text,2020551648,mid traffic,noise,right,4.433,uart data1 115200 turned,uart data1 115200 turned,whole,6,0
+text,2020551688,mid traffic,noise,right,5.672,uart data3 230400 turned,uart data3 230400 turned,whole,182,0
+text,2020551728,mid traffic,noise,right,1.681,uart data2 1000000,uart data2 1000000,whole,161,0
+pairs without rests,2020551528,mid traffic,noise,undecided,,uart data2 38400 turned,,,,
+pairs,2020551568,mid traffic,noise,right,34.74,uart data1 921600,uart data1 921600,whole,840,0
+pairs,2020551608,mid traffic,noise,right,12.856,uart data0 19200 turned,uart data0 19200 turned,whole,3,0
+pairs,2020551648,mid traffic,noise,right,49.16,uart data0 57600,uart data0 57600,whole,336,0
+pairs,2020551688,mid traffic,noise,right,9.982,uart data3 19200 turned,uart data3 19200 turned,whole,6,0
+pairs without rests,2020551728,mid traffic,noise,right,22.98,uart data2 57600,uart data2 57600,whole,165,0
+text,2020551529,rest,still,right,3.745,uart data1 115200,uart data1 115200,whole,0,0
+text,2020551569,rest,still,right,1.48,uart data0 921600 turned,uart data0 921600 turned,whole,0,0
+text without rests,2020551609,rest,still,right,1.566,uart data1 1000000 turned,uart data1 1000000 turned,whole,0,0
+text without rests,2020551649,rest,still,right,67.956,uart data1 19200 turned,uart data1 19200 turned,whole,134,3
+text without rests,2020551689,rest,still,right,2.443,uart data2 115200,uart data2 115200,whole,0,0
+text,2020551729,rest,still,right,1.355,uart data3 1000000 turned,uart data3 1000000 turned,whole,0,0
+pairs,2020551529,rest,still,right,2.004,uart data1 460800 turned,uart data1 460800 turned,whole,0,0
+pairs,2020551569,rest,still,right,7.0,uart data3 19200 turned,uart data3 19200 turned,whole,0,0
+pairs,2020551609,rest,still,right,1.7,uart data3 115200,uart data3 115200,whole,0,0
+pairs,2020551649,rest,still,right,2.315,uart data1 115200,uart data1 115200,whole,0,0
+pairs without rests,2020551689,rest,still,undecided,,uart data1 38400 turned,,,,
+pairs,2020551729,rest,still,right,2.276,uart data0 1000000 turned,uart data0 1000000 turned,whole,0,0
+text,2020551529,rest,noise,right,3.979,uart data1 115200,uart data1 115200,whole,1,0
+text,2020551569,rest,noise,right,3.534,uart data0 921600 turned,uart data0 921600 turned,whole,308,0
+text without rests,2020551609,rest,noise,right,1.585,uart data1 1000000 turned,uart data1 1000000 turned,whole,0,0
+text without rests,2020551649,rest,noise,right,68.148,uart data1 19200 turned,uart data1 19200 turned,whole,165,0
+text without rests,2020551689,rest,noise,right,2.468,uart data2 115200,uart data2 115200,whole,0,0
+text,2020551729,rest,noise,right,2.788,uart data3 1000000 turned,uart data3 1000000 turned,whole,251,0
+pairs,2020551529,rest,noise,undecided,,uart data1 460800 turned,,,,
+pairs,2020551569,rest,noise,right,10.993,uart data3 19200 turned,uart data3 19200 turned,whole,87,0
+pairs,2020551609,rest,noise,right,1.988,uart data3 115200,uart data3 115200,whole,0,0
+pairs,2020551649,rest,noise,right,2.033,uart data1 115200,uart data1 115200,whole,0,0
+pairs without rests,2020551689,rest,noise,right,3.272,uart data1 38400 turned,uart data1 38400 turned,whole,38,0
+pairs,2020551729,rest,noise,right,1.966,uart data0 1000000 turned,uart data0 1000000 turned,whole,0,0
+text,2020551529,mid traffic,still,right,3.761,uart data1 115200,uart data1 115200,whole,9,0
+text,2020551569,mid traffic,still,right,1.412,uart data0 921600 turned,uart data0 921600 turned,whole,572,0
+text without rests,2020551609,mid traffic,still,right,1.313,uart data1 1000000 turned,uart data1 1000000 turned,whole,642,0
+text without rests,2020551649,mid traffic,still,right,68.168,uart data1 19200 turned,uart data1 19200 turned,whole,175,0
+text without rests,2020551689,mid traffic,still,right,11.246,uart data2 115200,uart data2 115200,whole,179,0
+text,2020551729,mid traffic,still,right,0.872,uart data3 1000000 turned,uart data3 1000000 turned,whole,128,0
+pairs,2020551529,mid traffic,still,undecided,,uart data1 460800 turned,,,,
+pairs,2020551569,mid traffic,still,right,12.564,uart data3 19200 turned,uart data3 19200 turned,whole,48,0
+pairs,2020551609,mid traffic,still,right,22.072,uart data3 115200,uart data3 115200,whole,300,0
+pairs,2020551649,mid traffic,still,right,2.075,uart data1 115200,uart data1 115200,whole,85,0
+pairs without rests,2020551689,mid traffic,still,right,387.057,uart data1 38400 turned,uart data1 38400 turned,whole,0,0
+pairs,2020551729,mid traffic,still,right,1.681,uart data0 1000000 turned,uart data0 1000000 turned,whole,43,0
+text,2020551529,mid traffic,noise,right,4.059,uart data1 115200,uart data1 115200,whole,9,0
+text,2020551569,mid traffic,noise,right,2.18,uart data0 921600 turned,uart data0 921600 turned,whole,600,0
+text without rests,2020551609,mid traffic,noise,right,1.313,uart data1 1000000 turned,uart data1 1000000 turned,whole,642,0
+text without rests,2020551649,mid traffic,noise,right,68.168,uart data1 19200 turned,uart data1 19200 turned,whole,175,0
+text without rests,2020551689,mid traffic,noise,right,11.246,uart data2 115200,uart data2 115200,whole,179,0
+text,2020551729,mid traffic,noise,right,0.907,uart data3 1000000 turned,uart data3 1000000 turned,whole,159,0
+pairs,2020551529,mid traffic,noise,right,8.859,uart data1 460800 turned,uart data1 460800 turned,whole,472,0
+pairs,2020551569,mid traffic,noise,right,14.04,uart data3 19200 turned,uart data3 19200 turned,whole,67,0
+pairs,2020551609,mid traffic,noise,right,22.1,uart data3 115200,uart data3 115200,whole,300,0
+pairs,2020551649,mid traffic,noise,right,2.264,uart data1 115200,uart data1 115200,whole,82,0
+pairs without rests,2020551689,mid traffic,noise,right,387.057,uart data1 38400 turned,uart data1 38400 turned,whole,0,0
+pairs,2020551729,mid traffic,noise,right,1.793,uart data0 1000000 turned,uart data0 1000000 turned,whole,43,0
+text,2020551530,rest,still,right,3.425,uart data3 460800,uart data3 460800,whole,0,0
+text,2020551570,rest,still,right,2.219,uart data0 230400,uart data0 230400,whole,0,0
+text,2020551610,rest,still,right,2.385,uart data0 115200 turned,uart data0 115200 turned,whole,0,0
+text,2020551650,rest,still,right,1.915,uart data2 460800 turned,uart data2 460800 turned,whole,0,0
+text without rests,2020551690,rest,still,right,1.272,uart data0 1000000 turned,uart data0 1000000 turned,whole,0,0
+text,2020551730,rest,still,right,1.396,uart data2 1000000,uart data2 1000000,whole,0,0
+pairs without rests,2020551530,rest,still,undecided,,uart data2 57600,,,,
+pairs,2020551570,rest,still,right,7.284,uart data3 57600,uart data3 57600,whole,0,0
+pairs without rests,2020551610,rest,still,right,1.576,uart data1 921600 turned,uart data1 921600 turned,whole,0,0
+pairs,2020551650,rest,still,right,0.872,uart data2 1000000,uart data2 1000000,whole,0,0
+pairs,2020551690,rest,still,right,25.16,uart data3 19200,uart data3 19200,whole,0,0
+pairs,2020551730,rest,still,right,0.881,uart data2 460800,uart data2 460800,whole,0,0
+text,2020551530,rest,noise,right,18.452,uart data3 460800,uart data3 460800,whole,282,0
+text,2020551570,rest,noise,right,2.03,uart data0 230400,uart data0 230400,whole,0,0
+text,2020551610,rest,noise,right,4.28,uart data0 115200 turned,uart data0 115200 turned,whole,0,0
+text,2020551650,rest,noise,right,1.982,uart data2 460800 turned,uart data2 460800 turned,whole,0,0
+text without rests,2020551690,rest,noise,right,1.294,uart data0 1000000 turned,uart data0 1000000 turned,whole,0,0
+text,2020551730,rest,noise,right,2.664,uart data2 1000000,uart data2 1000000,whole,180,0
+pairs without rests,2020551530,rest,noise,undecided,,uart data2 57600,,,,
+pairs,2020551570,rest,noise,right,18.728,uart data3 57600,uart data3 57600,whole,33,0
+pairs without rests,2020551610,rest,noise,undecided,,uart data1 921600 turned,,,,
+pairs,2020551650,rest,noise,right,0.894,uart data2 1000000,uart data2 1000000,whole,0,0
+pairs,2020551690,rest,noise,right,269.508,uart data3 19200,uart data3 19200,whole,199,0
+pairs,2020551730,rest,noise,right,1.726,uart data2 460800,uart data2 460800,whole,0,0
+text,2020551530,mid traffic,still,right,3.022,uart data3 460800,uart data3 460800,whole,21,0
+text,2020551570,mid traffic,still,right,1.969,uart data0 230400,uart data0 230400,whole,36,0
+text,2020551610,mid traffic,still,right,3.979,uart data0 115200 turned,uart data0 115200 turned,whole,122,0
+text,2020551650,mid traffic,still,right,7.422,uart data2 460800 turned,uart data2 460800 turned,whole,300,0
+text without rests,2020551690,mid traffic,still,right,0.884,uart data0 1000000 turned,uart data0 1000000 turned,whole,206,0
+text,2020551730,mid traffic,still,right,0.836,uart data2 1000000,uart data2 1000000,whole,420,0
+pairs without rests,2020551530,mid traffic,still,undecided,,uart data2 57600,,,,
+pairs,2020551570,mid traffic,still,right,7.233,uart data3 57600,uart data3 57600,whole,14,0
+pairs without rests,2020551610,mid traffic,still,right,13.268,uart data1 921600 turned,uart data1 921600 turned,whole,1548,0
+pairs,2020551650,mid traffic,still,right,1.384,uart data2 1000000,uart data2 1000000,whole,30,0
+pairs,2020551690,mid traffic,still,right,13.464,uart data3 19200,uart data3 19200,whole,4,1
+pairs,2020551730,mid traffic,still,right,0.894,uart data2 460800,uart data2 460800,whole,90,0
+text,2020551530,mid traffic,noise,right,3.31,uart data3 460800,uart data3 460800,whole,21,0
+text,2020551570,mid traffic,noise,right,1.985,uart data0 230400,uart data0 230400,whole,36,0
+text,2020551610,mid traffic,noise,right,4.452,uart data0 115200 turned,uart data0 115200 turned,whole,132,0
+text,2020551650,mid traffic,noise,right,7.368,uart data2 460800 turned,uart data2 460800 turned,whole,300,0
+text without rests,2020551690,mid traffic,noise,right,0.897,uart data0 1000000 turned,uart data0 1000000 turned,whole,206,0
+text,2020551730,mid traffic,noise,right,0.846,uart data2 1000000,uart data2 1000000,whole,420,0
+pairs without rests,2020551530,mid traffic,noise,undecided,,uart data2 57600,,,,
+pairs,2020551570,mid traffic,noise,right,19.182,uart data3 57600,uart data3 57600,whole,42,0
+pairs without rests,2020551610,mid traffic,noise,right,13.268,uart data1 921600 turned,uart data1 921600 turned,whole,1548,0
+pairs,2020551650,mid traffic,noise,right,1.662,uart data2 1000000,uart data2 1000000,whole,30,0
+pairs,2020551690,mid traffic,noise,right,13.716,uart data3 19200,uart data3 19200,whole,15,0
+pairs,2020551730,mid traffic,noise,right,0.916,uart data2 460800,uart data2 460800,whole,90,0
+text,2020551531,rest,still,right,32.856,uart data1 9600,uart data1 9600,whole,0,0
+text,2020551571,rest,still,right,68.788,uart data0 19200 turned,uart data0 19200 turned,whole,131,0
+text,2020551611,rest,still,right,0.98,uart data3 921600,uart data3 921600,whole,0,0
+text,2020551651,rest,still,right,2.1,uart data3 921600 turned,uart data3 921600 turned,whole,0,0
+text,2020551691,rest,still,right,12.571,uart data0 19200,uart data0 19200,whole,0,0
+text,2020551731,rest,still,right,1.684,uart data3 460800,uart data3 460800,whole,0,0
+pairs,2020551531,rest,still,right,16.622,uart data2 19200,uart data2 19200,whole,0,0
+pairs,2020551571,rest,still,right,0.99,uart data0 230400,uart data0 230400,whole,0,0
+pairs,2020551611,rest,still,right,2.404,uart data3 460800,uart data3 460800,whole,0,0
+pairs,2020551651,rest,still,right,4.331,uart data0 57600 turned,uart data0 57600 turned,whole,0,0
+pairs,2020551691,rest,still,right,2.273,uart data1 921600 turned,uart data1 921600 turned,whole,0,0
+pairs,2020551731,rest,still,right,4.299,uart data0 38400 turned,uart data0 38400 turned,whole,0,0
+text,2020551531,rest,noise,right,32.792,uart data1 9600,uart data1 9600,whole,0,0
+text,2020551571,rest,noise,right,7.195,uart data0 19200 turned,uart data0 19200 turned,whole,38,0
+text,2020551611,rest,noise,right,0.907,uart data3 921600,uart data3 921600,whole,0,0
+text,2020551651,rest,noise,right,5.259,uart data3 921600 turned,uart data3 921600 turned,whole,101,0
+text,2020551691,rest,noise,right,17.128,uart data0 19200,uart data0 19200,whole,0,0
+text,2020551731,rest,noise,right,1.684,uart data3 460800,uart data3 460800,whole,0,0
+pairs,2020551531,rest,noise,right,16.881,uart data2 19200,uart data2 19200,whole,30,0
+pairs,2020551571,rest,noise,right,2.065,uart data0 230400,uart data0 230400,whole,0,0
+pairs,2020551611,rest,noise,right,6.689,uart data3 460800,uart data3 460800,whole,278,0
+pairs,2020551651,rest,noise,right,4.363,uart data0 57600 turned,uart data0 57600 turned,whole,0,0
+pairs,2020551691,rest,noise,right,7.048,uart data1 921600 turned,uart data1 921600 turned,whole,168,0
+pairs,2020551731,rest,noise,right,6.558,uart data0 38400 turned,uart data0 38400 turned,whole,0,0
+text,2020551531,mid traffic,still,right,31.294,uart data1 9600,uart data1 9600,whole,63,0
+text,2020551571,mid traffic,still,right,68.177,uart data0 19200 turned,uart data0 19200 turned,whole,179,0
+text,2020551611,mid traffic,still,right,3.291,uart data3 921600,uart data3 921600,whole,90,0
+text,2020551651,mid traffic,still,right,1.716,uart data3 921600 turned,uart data3 921600 turned,whole,151,0
+text,2020551691,mid traffic,still,right,15.291,uart data0 19200,uart data0 19200,whole,80,0
+text,2020551731,mid traffic,still,right,2.814,uart data3 460800,uart data3 460800,whole,257,0
+pairs,2020551531,mid traffic,still,right,18.052,uart data2 19200,uart data2 19200,whole,30,0
+pairs,2020551571,mid traffic,still,right,1.982,uart data0 230400,uart data0 230400,whole,33,0
+pairs,2020551611,mid traffic,still,right,0.804,uart data3 460800,uart data3 460800,whole,169,0
+pairs,2020551651,mid traffic,still,right,3.947,uart data0 57600 turned,uart data0 57600 turned,whole,30,0
+pairs,2020551691,mid traffic,still,right,1.697,uart data1 921600 turned,uart data1 921600 turned,whole,113,0
+pairs,2020551731,mid traffic,still,right,3.55,uart data0 38400 turned,uart data0 38400 turned,whole,59,0
+text,2020551531,mid traffic,noise,right,30.484,uart data1 9600,uart data1 9600,whole,63,0
+text,2020551571,mid traffic,noise,right,68.171,uart data0 19200 turned,uart data0 19200 turned,whole,179,0
+text,2020551611,mid traffic,noise,right,3.457,uart data3 921600,uart data3 921600,whole,90,0
+text,2020551651,mid traffic,noise,right,1.809,uart data3 921600 turned,uart data3 921600 turned,whole,151,0
+text,2020551691,mid traffic,noise,right,15.937,uart data0 19200,uart data0 19200,whole,80,0
+text,2020551731,mid traffic,noise,right,2.814,uart data3 460800,uart data3 460800,whole,257,0
+pairs,2020551531,mid traffic,noise,right,18.196,uart data2 19200,uart data2 19200,whole,30,0
+pairs,2020551571,mid traffic,noise,right,1.988,uart data0 230400,uart data0 230400,whole,33,0
+pairs,2020551611,mid traffic,noise,right,0.833,uart data3 460800,uart data3 460800,whole,169,0
+pairs,2020551651,mid traffic,noise,right,4.043,uart data0 57600 turned,uart data0 57600 turned,whole,30,0
+pairs,2020551691,mid traffic,noise,right,1.729,uart data1 921600 turned,uart data1 921600 turned,whole,113,0
+pairs,2020551731,mid traffic,noise,right,3.611,uart data0 38400 turned,uart data0 38400 turned,whole,59,0
+text,2020551532,rest,still,right,13.179,uart data1 9600 turned,uart data1 9600 turned,whole,0,0
+text,2020551572,rest,still,right,2.488,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text,2020551612,rest,still,right,23.256,uart data2 57600,uart data2 57600,whole,130,0
+text without rests,2020551652,rest,still,right,6.814,uart data0 38400 turned,uart data0 38400 turned,whole,0,0
+text,2020551692,rest,still,right,4.132,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text,2020551732,rest,still,right,28.286,uart data1 9600 turned,uart data1 9600 turned,whole,0,0
+pairs without rests,2020551532,rest,still,right,4.795,uart data1 57600,uart data1 57600,whole,0,0
+pairs,2020551572,rest,still,right,1.736,uart data1 1000000,uart data1 1000000,whole,0,0
+pairs without rests,2020551612,rest,still,right,391.441,uart data0 38400,uart data0 38400,whole,0,0
+pairs,2020551652,rest,still,right,13.316,uart data2 19200 turned,uart data2 19200 turned,whole,0,0
+pairs,2020551692,rest,still,right,1.297,uart data2 230400,uart data2 230400,whole,0,0
+pairs,2020551732,rest,still,right,4.094,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text,2020551532,rest,noise,right,130.084,uart data1 9600 turned,uart data1 9600 turned,whole,148,0
+text,2020551572,rest,noise,right,2.513,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text,2020551612,rest,noise,right,4.02,uart data2 57600,uart data2 57600,whole,0,0
+text without rests,2020551652,rest,noise,right,5.787,uart data0 38400 turned,uart data0 38400 turned,whole,96,0
+text,2020551692,rest,noise,right,4.024,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text,2020551732,rest,noise,right,388.011,uart data1 9600 turned,uart data1 9600 turned,whole,151,0
+pairs without rests,2020551532,rest,noise,right,3.841,uart data1 57600,uart data1 57600,whole,0,0
+pairs,2020551572,rest,noise,right,8.712,uart data1 1000000,uart data1 1000000,whole,260,0
+pairs without rests,2020551612,rest,noise,right,391.441,uart data0 38400,uart data0 38400,whole,0,0
+pairs,2020551652,rest,noise,right,13.316,uart data2 19200 turned,uart data2 19200 turned,whole,12,0
+pairs,2020551692,rest,noise,right,2.126,uart data2 230400,uart data2 230400,whole,0,0
+pairs,2020551732,rest,noise,right,3.956,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text,2020551532,mid traffic,still,right,16.161,uart data1 9600 turned,uart data1 9600 turned,whole,43,0
+text,2020551572,mid traffic,still,right,3.995,uart data3 115200 turned,uart data3 115200 turned,whole,60,0
+text,2020551612,mid traffic,still,right,39.435,uart data2 57600,uart data2 57600,whole,286,0
+text without rests,2020551652,mid traffic,still,right,36.286,uart data0 38400 turned,uart data0 38400 turned,whole,188,0
+text,2020551692,mid traffic,still,right,2.04,uart data3 115200 turned,uart data3 115200 turned,whole,20,0
+text,2020551732,mid traffic,still,right,25.915,uart data1 9600 turned,uart data1 9600 turned,whole,1,0
+pairs without rests,2020551532,mid traffic,still,right,7.39,uart data1 57600,uart data1 57600,whole,59,0
+pairs,2020551572,mid traffic,still,right,1.544,uart data1 1000000,uart data1 1000000,whole,80,0
+pairs without rests,2020551612,mid traffic,still,right,390.184,uart data0 38400,uart data0 38400,whole,0,0
+pairs,2020551652,mid traffic,still,right,14.564,uart data2 19200 turned,uart data2 19200 turned,whole,16,0
+pairs,2020551692,mid traffic,still,right,1.595,uart data2 230400,uart data2 230400,whole,30,0
+pairs,2020551732,mid traffic,still,right,3.812,uart data3 115200 turned,uart data3 115200 turned,whole,6,0
+text,2020551532,mid traffic,noise,right,18.852,uart data1 9600 turned,uart data1 9600 turned,whole,53,0
+text,2020551572,mid traffic,noise,right,4.062,uart data3 115200 turned,uart data3 115200 turned,whole,60,0
+text,2020551612,mid traffic,noise,right,47.867,uart data2 57600,uart data2 57600,whole,300,0
+text without rests,2020551652,mid traffic,noise,right,50.612,uart data0 38400 turned,uart data0 38400 turned,whole,228,0
+text,2020551692,mid traffic,noise,right,2.203,uart data3 115200 turned,uart data3 115200 turned,whole,20,0
+text,2020551732,mid traffic,noise,undecided,,uart data1 9600 turned,,,,
+pairs without rests,2020551532,mid traffic,noise,right,7.851,uart data1 57600,uart data1 57600,whole,59,0
+pairs,2020551572,mid traffic,noise,right,1.681,uart data1 1000000,uart data1 1000000,whole,80,0
+pairs without rests,2020551612,mid traffic,noise,right,390.1,uart data0 38400,uart data0 38400,whole,0,0
+pairs,2020551652,mid traffic,noise,right,14.564,uart data2 19200 turned,uart data2 19200 turned,whole,16,0
+pairs,2020551692,mid traffic,noise,right,1.998,uart data2 230400,uart data2 230400,whole,30,0
+pairs,2020551732,mid traffic,noise,right,4.046,uart data3 115200 turned,uart data3 115200 turned,whole,6,0
+text,2020551533,rest,still,right,2.065,uart data0 115200 turned,uart data0 115200 turned,whole,0,0
+text without rests,2020551573,rest,still,right,1.889,uart data0 460800 turned,uart data0 460800 turned,whole,0,0
+text without rests,2020551613,rest,still,right,1.086,uart data2 230400,uart data2 230400,whole,0,0
+text,2020551653,rest,still,right,2.776,uart data0 115200 turned,uart data0 115200 turned,whole,0,0
+text,2020551693,rest,still,right,27.409,uart data1 9600,uart data1 9600,whole,0,0
+text without rests,2020551733,rest,still,right,2.344,uart data1 115200,uart data1 115200,whole,0,0
+pairs,2020551533,rest,still,right,11.838,uart data1 19200 turned,uart data1 19200 turned,whole,0,0
+pairs without rests,2020551573,rest,still,right,0.99,uart data0 115200,uart data0 115200,whole,0,0
+pairs,2020551613,rest,still,right,315.752,uart data3 9600,uart data3 9600,whole,337,0
+pairs without rests,2020551653,rest,still,right,1.086,uart data3 1000000,uart data3 1000000,whole,0,0
+pairs,2020551693,rest,still,undecided,,uart data0 19200 turned,,,,
+pairs,2020551733,rest,still,right,2.094,uart data1 460800,uart data1 460800,whole,0,0
+text,2020551533,rest,noise,right,2.113,uart data0 115200 turned,uart data0 115200 turned,whole,30,0
+text without rests,2020551573,rest,noise,right,1.819,uart data0 460800 turned,uart data0 460800 turned,whole,0,0
+text without rests,2020551613,rest,noise,right,1.092,uart data2 230400,uart data2 230400,whole,0,0
+text,2020551653,rest,noise,right,2.161,uart data0 115200 turned,uart data0 115200 turned,whole,0,0
+text,2020551693,rest,noise,right,240.824,uart data1 9600,uart data1 9600,whole,92,0
+text without rests,2020551733,rest,noise,right,4.19,uart data1 115200,uart data1 115200,whole,0,0
+pairs,2020551533,rest,noise,right,12.075,uart data1 19200 turned,uart data1 19200 turned,whole,0,0
+pairs without rests,2020551573,rest,noise,right,2.088,uart data0 115200,uart data0 115200,whole,0,0
+pairs,2020551613,rest,noise,right,315.083,uart data3 9600,uart data3 9600,whole,337,0
+pairs without rests,2020551653,rest,noise,right,4.44,uart data3 1000000,uart data3 1000000,whole,403,0
+pairs,2020551693,rest,noise,undecided,,uart data0 19200 turned,,,,
+pairs,2020551733,rest,noise,undecided,,uart data1 460800,,,,
+text,2020551533,mid traffic,still,right,2.142,uart data0 115200 turned,uart data0 115200 turned,whole,60,0
+text without rests,2020551573,mid traffic,still,right,8.132,uart data0 460800 turned,uart data0 460800 turned,whole,503,0
+text without rests,2020551613,mid traffic,still,right,5.672,uart data2 230400,uart data2 230400,whole,233,0
+text,2020551653,mid traffic,still,right,2.088,uart data0 115200 turned,uart data0 115200 turned,whole,48,0
+text,2020551693,mid traffic,still,right,28.494,uart data1 9600,uart data1 9600,whole,1,0
+text without rests,2020551733,mid traffic,still,right,11.364,uart data1 115200,uart data1 115200,whole,197,0
+pairs,2020551533,mid traffic,still,right,11.931,uart data1 19200 turned,uart data1 19200 turned,whole,4,0
+pairs without rests,2020551573,mid traffic,still,undecided,,uart data0 115200,,,,
+pairs,2020551613,mid traffic,still,right,312.76,uart data3 9600,uart data3 9600,whole,305,1
+pairs without rests,2020551653,mid traffic,still,right,0.785,uart data3 1000000,uart data3 1000000,whole,241,0
+pairs,2020551693,mid traffic,still,right,15.06,uart data0 19200 turned,uart data0 19200 turned,whole,67,0
+pairs,2020551733,mid traffic,still,right,1.976,uart data1 460800,uart data1 460800,whole,300,0
+text,2020551533,mid traffic,noise,right,2.19,uart data0 115200 turned,uart data0 115200 turned,whole,60,0
+text without rests,2020551573,mid traffic,noise,right,8.209,uart data0 460800 turned,uart data0 460800 turned,whole,483,0
+text without rests,2020551613,mid traffic,noise,right,5.672,uart data2 230400,uart data2 230400,whole,233,0
+text,2020551653,mid traffic,noise,right,2.238,uart data0 115200 turned,uart data0 115200 turned,whole,48,0
+text,2020551693,mid traffic,noise,right,356.212,uart data1 9600,uart data1 9600,whole,135,0
+text without rests,2020551733,mid traffic,noise,right,11.345,uart data1 115200,uart data1 115200,whole,197,0
+pairs,2020551533,mid traffic,noise,right,11.931,uart data1 19200 turned,uart data1 19200 turned,whole,4,0
+pairs without rests,2020551573,mid traffic,noise,undecided,,uart data0 115200,,,,
+pairs,2020551613,mid traffic,noise,right,312.76,uart data3 9600,uart data3 9600,whole,305,1
+pairs without rests,2020551653,mid traffic,noise,right,0.82,uart data3 1000000,uart data3 1000000,whole,241,0
+pairs,2020551693,mid traffic,noise,right,14.977,uart data0 19200 turned,uart data0 19200 turned,whole,67,0
+pairs,2020551733,mid traffic,noise,right,2.065,uart data1 460800,uart data1 460800,whole,300,0
+text,2020551534,rest,still,right,12.59,uart data1 38400,uart data1 38400,whole,0,0
+text,2020551574,rest,still,right,2.244,uart data1 1000000,uart data1 1000000,whole,0,0
+text,2020551614,rest,still,right,1.128,uart data3 230400 turned,uart data3 230400 turned,whole,0,0
+text without rests,2020551654,rest,still,right,2.014,uart data1 460800 turned,uart data1 460800 turned,whole,0,0
+text,2020551694,rest,still,right,7.809,uart data0 19200 turned,uart data0 19200 turned,whole,0,0
+text,2020551734,rest,still,right,12.286,uart data0 38400,uart data0 38400,whole,0,0
+pairs,2020551534,rest,still,right,3.755,uart data2 460800 turned,uart data2 460800 turned,whole,0,0
+pairs,2020551574,rest,still,right,627.012,uart data2 9600,uart data2 9600,broken,,
+pairs,2020551614,rest,still,right,25.105,uart data1 9600 turned,uart data1 9600 turned,whole,0,0
+pairs without rests,2020551654,rest,still,right,2.232,uart data3 460800,uart data3 460800,whole,0,0
+pairs,2020551694,rest,still,right,2.728,uart data2 230400,uart data2 230400,whole,0,0
+pairs without rests,2020551734,rest,still,right,2.676,uart data1 115200 turned,uart data1 115200 turned,whole,0,0
+text,2020551534,rest,noise,right,37.636,uart data1 38400,uart data1 38400,whole,54,0
+text,2020551574,rest,noise,right,7.076,uart data1 1000000,uart data1 1000000,whole,231,0
+text,2020551614,rest,noise,right,1.006,uart data3 230400 turned,uart data3 230400 turned,whole,0,0
+text without rests,2020551654,rest,noise,undecided,,uart data1 460800 turned,,,,
+text,2020551694,rest,noise,right,7.102,uart data0 19200 turned,uart data0 19200 turned,whole,62,0
+text,2020551734,rest,noise,right,26.155,uart data0 38400,uart data0 38400,whole,26,0
+pairs,2020551534,rest,noise,right,29.534,uart data2 460800 turned,uart data2 460800 turned,whole,488,0
+pairs,2020551574,rest,noise,right,1252.004,uart data2 9600,uart data2 9600,whole,1201,0
+pairs,2020551614,rest,noise,right,25.105,uart data1 9600 turned,uart data1 9600 turned,whole,0,0
+pairs without rests,2020551654,rest,noise,undecided,,uart data3 460800,,,,
+pairs,2020551694,rest,noise,right,3.94,uart data2 230400,uart data2 230400,whole,0,0
+pairs without rests,2020551734,rest,noise,right,4.072,uart data1 115200 turned,uart data1 115200 turned,whole,0,0
+text,2020551534,mid traffic,still,right,12.529,uart data1 38400,uart data1 38400,whole,6,0
+text,2020551574,mid traffic,still,right,0.776,uart data1 1000000,uart data1 1000000,whole,151,0
+text,2020551614,mid traffic,still,right,2.072,uart data3 230400 turned,uart data3 230400 turned,whole,30,0
+text without rests,2020551654,mid traffic,still,right,1.777,uart data1 460800 turned,uart data1 460800 turned,whole,244,0
+text,2020551694,mid traffic,still,undecided,,uart data0 19200 turned,,,,
+text,2020551734,mid traffic,still,right,12.209,uart data0 38400,uart data0 38400,whole,7,0
+pairs,2020551534,mid traffic,still,right,3.169,uart data2 460800 turned,uart data2 460800 turned,whole,59,0
+pairs,2020551574,mid traffic,still,right,310.289,uart data2 9600,uart data2 9600,whole,337,0
+pairs,2020551614,mid traffic,still,right,30.555,uart data1 9600 turned,uart data1 9600 turned,whole,1,1
+pairs without rests,2020551654,mid traffic,still,undecided,,uart data3 460800,,,,
+pairs,2020551694,mid traffic,still,right,1.966,uart data2 230400,uart data2 230400,whole,30,0
+pairs without rests,2020551734,mid traffic,still,undecided,,uart data1 115200 turned,,,,
+text,2020551534,mid traffic,noise,right,38.436,uart data1 38400,uart data1 38400,whole,62,0
+text,2020551574,mid traffic,noise,right,0.788,uart data1 1000000,uart data1 1000000,whole,151,0
+text,2020551614,mid traffic,noise,right,2.26,uart data3 230400 turned,uart data3 230400 turned,whole,30,0
+text without rests,2020551654,mid traffic,noise,right,1.812,uart data1 460800 turned,uart data1 460800 turned,whole,244,0
+text,2020551694,mid traffic,noise,right,32.568,uart data0 19200 turned,uart data0 19200 turned,whole,116,0
+text,2020551734,mid traffic,noise,right,309.512,uart data0 38400,uart data0 38400,whole,474,0
+pairs,2020551534,mid traffic,noise,right,3.518,uart data2 460800 turned,uart data2 460800 turned,whole,59,0
+pairs,2020551574,mid traffic,noise,right,310.289,uart data2 9600,uart data2 9600,whole,337,0
+pairs,2020551614,mid traffic,noise,right,48.763,uart data1 9600 turned,uart data1 9600 turned,whole,19,0
+pairs without rests,2020551654,mid traffic,noise,undecided,,uart data3 460800,,,,
+pairs,2020551694,mid traffic,noise,right,2.078,uart data2 230400,uart data2 230400,whole,30,0
+pairs without rests,2020551734,mid traffic,noise,undecided,,uart data1 115200 turned,,,,
+text,2020551535,rest,still,right,1.806,uart data1 460800,uart data1 460800,whole,0,0
+text,2020551575,rest,still,right,1.787,uart data0 460800 turned,uart data0 460800 turned,whole,0,0
+text without rests,2020551615,rest,still,right,1.201,uart data2 1000000,uart data2 1000000,whole,0,0
+text,2020551655,rest,still,right,2.337,uart data0 115200,uart data0 115200,whole,0,0
+text without rests,2020551695,rest,still,right,7.316,uart data2 19200 turned,uart data2 19200 turned,whole,0,0
+text without rests,2020551735,rest,still,right,2.334,uart data3 460800,uart data3 460800,whole,0,0
+pairs,2020551535,rest,still,right,7.019,uart data1 38400 turned,uart data1 38400 turned,whole,0,0
+pairs,2020551575,rest,still,right,2.049,uart data2 115200 turned,uart data2 115200 turned,whole,0,0
+pairs without rests,2020551615,rest,still,right,2.206,uart data2 460800,uart data2 460800,whole,0,0
+pairs,2020551655,rest,still,right,4.411,uart data2 115200 turned,uart data2 115200 turned,whole,0,0
+pairs,2020551695,rest,still,right,2.641,uart data1 115200,uart data1 115200,whole,0,0
+pairs without rests,2020551735,rest,still,undecided,,uart data3 57600 turned,,,,
+text,2020551535,rest,noise,right,1.832,uart data1 460800,uart data1 460800,whole,30,0
+text,2020551575,rest,noise,right,1.854,uart data0 460800 turned,uart data0 460800 turned,whole,0,0
+text without rests,2020551615,rest,noise,right,5.272,uart data2 1000000,uart data2 1000000,whole,522,0
+text,2020551655,rest,noise,right,2.065,uart data0 115200,uart data0 115200,whole,0,0
+text without rests,2020551695,rest,noise,right,7.339,uart data2 19200 turned,uart data2 19200 turned,whole,0,0
+text without rests,2020551735,rest,noise,right,2.334,uart data3 460800,uart data3 460800,whole,0,0
+pairs,2020551535,rest,noise,right,5.656,uart data1 38400 turned,uart data1 38400 turned,whole,70,0
+pairs,2020551575,rest,noise,right,2.049,uart data2 115200 turned,uart data2 115200 turned,whole,0,0
+pairs without rests,2020551615,rest,noise,undecided,,uart data2 460800,,,,
+pairs,2020551655,rest,noise,right,4.142,uart data2 115200 turned,uart data2 115200 turned,whole,10,0
+pairs,2020551695,rest,noise,right,1.992,uart data1 115200,uart data1 115200,whole,0,0
+pairs without rests,2020551735,rest,noise,right,4.235,uart data3 57600 turned,uart data3 57600 turned,whole,0,0
+text,2020551535,mid traffic,still,right,1.659,uart data1 460800,uart data1 460800,whole,60,0
+text,2020551575,mid traffic,still,right,1.71,uart data0 460800 turned,uart data0 460800 turned,whole,240,0
+text without rests,2020551615,mid traffic,still,right,1.3,uart data2 1000000,uart data2 1000000,whole,509,0
+text,2020551655,mid traffic,still,right,11.345,uart data0 115200,uart data0 115200,whole,186,0
+text without rests,2020551695,mid traffic,still,undecided,,uart data2 19200 turned,,,,
+text without rests,2020551735,mid traffic,still,right,14.324,uart data3 460800,uart data3 460800,whole,815,0
+pairs,2020551535,mid traffic,still,right,6.593,uart data1 38400 turned,uart data1 38400 turned,whole,49,0
+pairs,2020551575,mid traffic,still,right,1.336,uart data2 115200 turned,uart data2 115200 turned,whole,30,0
+pairs without rests,2020551615,mid traffic,still,undecided,,uart data2 460800,,,,
+pairs,2020551655,mid traffic,still,right,3.784,uart data2 115200 turned,uart data2 115200 turned,whole,25,0
+pairs,2020551695,mid traffic,still,right,78.849,uart data1 115200,uart data1 115200,whole,892,0
+pairs without rests,2020551735,mid traffic,still,undecided,,uart data3 57600 turned,,,,
+text,2020551535,mid traffic,noise,right,1.71,uart data1 460800,uart data1 460800,whole,60,0
+text,2020551575,mid traffic,noise,right,1.78,uart data0 460800 turned,uart data0 460800 turned,whole,240,0
+text without rests,2020551615,mid traffic,noise,right,1.528,uart data2 1000000,uart data2 1000000,whole,523,0
+text,2020551655,mid traffic,noise,right,11.345,uart data0 115200,uart data0 115200,whole,186,0
+text without rests,2020551695,mid traffic,noise,undecided,,uart data2 19200 turned,,,,
+text without rests,2020551735,mid traffic,noise,right,14.318,uart data3 460800,uart data3 460800,whole,819,0
+pairs,2020551535,mid traffic,noise,right,7.064,uart data1 38400 turned,uart data1 38400 turned,whole,49,0
+pairs,2020551575,mid traffic,noise,right,2.107,uart data2 115200 turned,uart data2 115200 turned,whole,30,0
+pairs without rests,2020551615,mid traffic,noise,undecided,,uart data2 460800,,,,
+pairs,2020551655,mid traffic,noise,right,3.649,uart data2 115200 turned,uart data2 115200 turned,whole,25,0
+pairs,2020551695,mid traffic,noise,right,28.443,uart data1 115200,uart data1 115200,whole,363,0
+pairs without rests,2020551735,mid traffic,noise,undecided,,uart data3 57600 turned,,,,
+text,2020551536,rest,still,right,4.315,uart data0 115200,uart data0 115200,whole,0,0
+text without rests,2020551576,rest,still,right,135.457,uart data2 9600,uart data2 9600,whole,130,0
+text,2020551616,rest,still,right,2.046,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text,2020551656,rest,still,right,6.817,uart data3 38400 turned,uart data3 38400 turned,whole,0,0
+text,2020551696,rest,still,right,0.974,uart data1 1000000,uart data1 1000000,whole,0,0
+text without rests,2020551736,rest,still,right,67.665,uart data2 19200 turned,uart data2 19200 turned,whole,130,0
+pairs,2020551536,rest,still,right,2.049,uart data1 1000000 turned,uart data1 1000000 turned,whole,0,0
+pairs without rests,2020551576,rest,still,right,1.739,uart data1 115200 turned,uart data1 115200 turned,whole,0,0
+pairs,2020551616,rest,still,right,2.724,uart data1 57600 turned,uart data1 57600 turned,whole,0,0
+pairs,2020551656,rest,still,right,1.803,uart data0 460800,uart data0 460800,whole,0,0
+pairs without rests,2020551696,rest,still,undecided,,uart data0 38400,,,,
+pairs without rests,2020551736,rest,still,undecided,,uart data3 19200 turned,,,,
+text,2020551536,rest,noise,right,4.344,uart data0 115200,uart data0 115200,whole,0,0
+text without rests,2020551576,rest,noise,right,135.374,uart data2 9600,uart data2 9600,whole,136,4
+text,2020551616,rest,noise,right,4.059,uart data3 115200 turned,uart data3 115200 turned,whole,1,0
+text,2020551656,rest,noise,right,6.872,uart data3 38400 turned,uart data3 38400 turned,whole,63,0
+text,2020551696,rest,noise,right,5.46,uart data1 1000000,uart data1 1000000,whole,487,0
+text without rests,2020551736,rest,noise,right,67.528,uart data2 19200 turned,uart data2 19200 turned,whole,164,0
+pairs,2020551536,rest,noise,right,3.163,uart data1 1000000 turned,uart data1 1000000 turned,whole,0,0
+pairs without rests,2020551576,rest,noise,right,2.155,uart data1 115200 turned,uart data1 115200 turned,whole,0,0
+pairs,2020551616,rest,noise,right,4.081,uart data1 57600 turned,uart data1 57600 turned,whole,0,0
+pairs,2020551656,rest,noise,right,1.876,uart data0 460800,uart data0 460800,whole,0,0
+pairs without rests,2020551696,rest,noise,undecided,,uart data0 38400,,,,
+pairs without rests,2020551736,rest,noise,undecided,,uart data3 19200 turned,,,,
+text,2020551536,mid traffic,still,right,3.729,uart data0 115200,uart data0 115200,whole,19,0
+text without rests,2020551576,mid traffic,still,right,135.15,uart data2 9600,uart data2 9600,whole,171,0
+text,2020551616,mid traffic,still,right,3.796,uart data3 115200 turned,uart data3 115200 turned,whole,16,0
+text,2020551656,mid traffic,still,right,6.593,uart data3 38400 turned,uart data3 38400 turned,whole,42,0
+text,2020551696,mid traffic,still,right,7.035,uart data1 1000000,uart data1 1000000,whole,767,0
+text without rests,2020551736,mid traffic,still,right,68.193,uart data2 19200 turned,uart data2 19200 turned,whole,175,0
+pairs,2020551536,mid traffic,still,right,2.478,uart data1 1000000 turned,uart data1 1000000 turned,whole,90,0
+pairs without rests,2020551576,mid traffic,still,right,0.99,uart data1 115200 turned,uart data1 115200 turned,whole,55,0
+pairs,2020551616,mid traffic,still,right,26.673,uart data1 57600 turned,uart data1 57600 turned,whole,120,0
+pairs,2020551656,mid traffic,still,undecided,,uart data0 460800,,,,
+pairs without rests,2020551696,mid traffic,still,undecided,,uart data0 38400,,,,
+pairs without rests,2020551736,mid traffic,still,right,779.496,uart data3 19200 turned,uart data3 19200 turned,whole,0,0
+text,2020551536,mid traffic,noise,right,3.729,uart data0 115200,uart data0 115200,whole,19,0
+text without rests,2020551576,mid traffic,noise,right,135.067,uart data2 9600,uart data2 9600,whole,171,0
+text,2020551616,mid traffic,noise,right,3.953,uart data3 115200 turned,uart data3 115200 turned,whole,16,0
+text,2020551656,mid traffic,noise,right,7.083,uart data3 38400 turned,uart data3 38400 turned,whole,42,0
+text,2020551696,mid traffic,noise,right,7.083,uart data1 1000000,uart data1 1000000,whole,769,0
+text without rests,2020551736,mid traffic,noise,right,68.152,uart data2 19200 turned,uart data2 19200 turned,whole,199,0
+pairs,2020551536,mid traffic,noise,right,3.179,uart data1 1000000 turned,uart data1 1000000 turned,whole,90,0
+pairs without rests,2020551576,mid traffic,noise,right,0.996,uart data1 115200 turned,uart data1 115200 turned,whole,55,0
+pairs,2020551616,mid traffic,noise,undecided,,uart data1 57600 turned,,,,
+pairs,2020551656,mid traffic,noise,undecided,,uart data0 460800,,,,
+pairs without rests,2020551696,mid traffic,noise,undecided,,uart data0 38400,,,,
+pairs without rests,2020551736,mid traffic,noise,right,779.921,uart data3 19200 turned,uart data3 19200 turned,whole,0,0
+text,2020551510,rest,still,right,1.054,uart data1 921600 turned,uart data1 921600 turned,whole,0,0
+text,2020551550,rest,still,right,6.785,uart data3 38400 turned,uart data3 38400 turned,whole,0,0
+text without rests,2020551590,rest,still,right,2.011,uart data2 460800,uart data2 460800,whole,0,0
+text,2020551630,rest,still,right,7.486,uart data1 57600 turned,uart data1 57600 turned,whole,0,0
+text,2020551670,rest,still,right,1.009,uart data1 921600,uart data1 921600,whole,0,0
+text,2020551710,rest,still,right,7.15,uart data3 38400,uart data3 38400,whole,0,0
+pairs without rests,2020551510,rest,still,right,2.276,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+pairs,2020551550,rest,still,right,2.52,uart data0 230400,uart data0 230400,whole,0,0
+pairs without rests,2020551590,rest,still,right,1.617,uart data1 921600,uart data1 921600,whole,0,0
+pairs,2020551630,rest,still,right,4.289,uart data0 57600 turned,uart data0 57600 turned,whole,0,0
+pairs without rests,2020551670,rest,still,right,2.004,uart data3 460800 turned,uart data3 460800 turned,whole,0,0
+pairs,2020551710,rest,still,right,12.625,uart data1 38400 turned,uart data1 38400 turned,whole,0,0
+text,2020551510,rest,noise,right,0.897,uart data1 921600 turned,uart data1 921600 turned,whole,0,0
+text,2020551550,rest,noise,right,6.833,uart data3 38400 turned,uart data3 38400 turned,whole,0,0
+text without rests,2020551590,rest,noise,right,13.489,uart data2 460800,uart data2 460800,whole,606,0
+text,2020551630,rest,noise,right,12.068,uart data1 57600 turned,uart data1 57600 turned,whole,1,0
+text,2020551670,rest,noise,right,9.905,uart data1 921600,uart data1 921600,whole,900,0
+text,2020551710,rest,noise,right,15.688,uart data3 38400,uart data3 38400,whole,0,0
+pairs without rests,2020551510,rest,noise,right,2.145,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+pairs,2020551550,rest,noise,right,2.539,uart data0 230400,uart data0 230400,whole,0,0
+pairs without rests,2020551590,rest,noise,undecided,,uart data1 921600,,,,
+pairs,2020551630,rest,noise,right,4.299,uart data0 57600 turned,uart data0 57600 turned,whole,0,0
+pairs without rests,2020551670,rest,noise,right,8.91,uart data3 460800 turned,uart data3 460800 turned,whole,323,0
+pairs,2020551710,rest,noise,right,33.444,uart data1 38400 turned,uart data1 38400 turned,whole,43,0
+text,2020551510,mid traffic,still,right,1.672,uart data1 921600 turned,uart data1 921600 turned,whole,120,0
+text,2020551550,mid traffic,still,right,6.705,uart data3 38400 turned,uart data3 38400 turned,whole,30,0
+text without rests,2020551590,mid traffic,still,right,1.697,uart data2 460800,uart data2 460800,whole,311,0
+text,2020551630,mid traffic,still,right,7.147,uart data1 57600 turned,uart data1 57600 turned,whole,8,0
+text,2020551670,mid traffic,still,right,7.857,uart data1 921600,uart data1 921600,whole,901,0
+text,2020551710,mid traffic,still,right,6.766,uart data3 38400,uart data3 38400,whole,3,0
+pairs without rests,2020551510,mid traffic,still,undecided,,uart data3 115200 turned,,,,
+pairs,2020551550,mid traffic,still,right,1.95,uart data0 230400,uart data0 230400,whole,15,0
+pairs without rests,2020551590,mid traffic,still,undecided,,uart data1 921600,,,,
+pairs,2020551630,mid traffic,still,right,7.345,uart data0 57600 turned,uart data0 57600 turned,whole,4,0
+pairs without rests,2020551670,mid traffic,still,right,1.79,uart data3 460800 turned,uart data3 460800 turned,whole,155,0
+pairs,2020551710,mid traffic,still,right,6.497,uart data1 38400 turned,uart data1 38400 turned,whole,14,0
+text,2020551510,mid traffic,noise,right,2.02,uart data1 921600 turned,uart data1 921600 turned,whole,120,0
+text,2020551550,mid traffic,noise,right,6.747,uart data3 38400 turned,uart data3 38400 turned,whole,30,0
+text without rests,2020551590,mid traffic,noise,right,1.723,uart data2 460800,uart data2 460800,whole,288,0
+text,2020551630,mid traffic,noise,right,9.854,uart data1 57600 turned,uart data1 57600 turned,whole,8,0
+text,2020551670,mid traffic,noise,right,8.315,uart data1 921600,uart data1 921600,whole,900,0
+text,2020551710,mid traffic,noise,right,12.635,uart data3 38400,uart data3 38400,whole,4,0
+pairs without rests,2020551510,mid traffic,noise,right,125.748,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+pairs,2020551550,mid traffic,noise,right,1.995,uart data0 230400,uart data0 230400,whole,15,0
+pairs without rests,2020551590,mid traffic,noise,undecided,,uart data1 921600,,,,
+pairs,2020551630,mid traffic,noise,right,7.348,uart data0 57600 turned,uart data0 57600 turned,whole,4,0
+pairs without rests,2020551670,mid traffic,noise,right,1.87,uart data3 460800 turned,uart data3 460800 turned,whole,189,0
+pairs,2020551710,mid traffic,noise,right,6.52,uart data1 38400 turned,uart data1 38400 turned,whole,14,0
+text without rests,2020551537,rest,still,right,3.828,uart data2 38400,uart data2 38400,whole,0,0
+text,2020551577,rest,still,right,4.065,uart data1 38400 turned,uart data1 38400 turned,whole,0,0
+text without rests,2020551617,rest,still,right,2.324,uart data3 460800 turned,uart data3 460800 turned,whole,0,0
+text without rests,2020551657,rest,still,right,4.619,uart data1 38400 turned,uart data1 38400 turned,whole,0,0
+text,2020551697,rest,still,right,2.545,uart data2 115200,uart data2 115200,whole,0,0
+text without rests,2020551737,rest,still,right,23.153,uart data2 57600 turned,uart data2 57600 turned,whole,136,3
+pairs,2020551537,rest,still,right,6.596,uart data0 38400 turned,uart data0 38400 turned,whole,0,0
+pairs,2020551577,rest,still,right,78.734,uart data3 38400,uart data3 38400,whole,338,0
+pairs without rests,2020551617,rest,still,right,3.95,uart data0 57600,uart data0 57600,whole,0,0
+pairs without rests,2020551657,rest,still,right,1.188,uart data1 230400,uart data1 230400,whole,0,0
+pairs without rests,2020551697,rest,still,right,1.668,uart data2 1000000 turned,uart data2 1000000 turned,whole,0,0
+pairs,2020551737,rest,still,right,2.443,uart data1 1000000 turned,uart data1 1000000 turned,whole,0,0
+text without rests,2020551537,rest,noise,right,7.028,uart data2 38400,uart data2 38400,whole,82,0
+text,2020551577,rest,noise,right,6.894,uart data1 38400 turned,uart data1 38400 turned,whole,61,0
+text without rests,2020551617,rest,noise,right,2.392,uart data3 460800 turned,uart data3 460800 turned,whole,0,0
+text without rests,2020551657,rest,noise,right,4.619,uart data1 38400 turned,uart data1 38400 turned,whole,0,0
+text,2020551697,rest,noise,right,2.033,uart data2 115200,uart data2 115200,whole,0,0
+text without rests,2020551737,rest,noise,right,3.873,uart data2 57600 turned,uart data2 57600 turned,whole,0,0
+pairs,2020551537,rest,noise,right,6.721,uart data0 38400 turned,uart data0 38400 turned,whole,0,0
+pairs,2020551577,rest,noise,right,78.734,uart data3 38400,uart data3 38400,whole,338,0
+pairs without rests,2020551617,rest,noise,right,4.03,uart data0 57600,uart data0 57600,whole,17,0
+pairs without rests,2020551657,rest,noise,undecided,,uart data1 230400,,,,
+pairs without rests,2020551697,rest,noise,right,1.694,uart data2 1000000 turned,uart data2 1000000 turned,whole,0,0
+pairs,2020551737,rest,noise,right,4.932,uart data1 1000000 turned,uart data1 1000000 turned,whole,82,0
+text without rests,2020551537,mid traffic,still,right,6.644,uart data2 38400,uart data2 38400,whole,49,0
+text,2020551577,mid traffic,still,right,90.2,uart data1 38400 turned,uart data1 38400 turned,whole,300,0
+text without rests,2020551617,mid traffic,still,right,1.78,uart data3 460800 turned,uart data3 460800 turned,whole,243,0
+text without rests,2020551657,mid traffic,still,right,34.318,uart data1 38400 turned,uart data1 38400 turned,whole,156,0
+text,2020551697,mid traffic,still,right,2.296,uart data2 115200,uart data2 115200,whole,93,0
+text without rests,2020551737,mid traffic,still,right,22.558,uart data2 57600 turned,uart data2 57600 turned,whole,181,0
+pairs,2020551537,mid traffic,still,right,12.148,uart data0 38400 turned,uart data0 38400 turned,whole,6,0
+pairs,2020551577,mid traffic,still,undecided,,uart data3 38400,,,,
+pairs without rests,2020551617,mid traffic,still,right,3.976,uart data0 57600,uart data0 57600,whole,17,0
+pairs without rests,2020551657,mid traffic,still,undecided,,uart data1 230400,,,,
+pairs without rests,2020551697,mid traffic,still,undecided,,uart data2 1000000 turned,,,,
+pairs,2020551737,mid traffic,still,right,1.662,uart data1 1000000 turned,uart data1 1000000 turned,whole,185,0
+text without rests,2020551537,mid traffic,noise,right,6.808,uart data2 38400,uart data2 38400,whole,49,0
+text,2020551577,mid traffic,noise,right,23.412,uart data1 38400 turned,uart data1 38400 turned,whole,107,0
+text without rests,2020551617,mid traffic,noise,right,1.851,uart data3 460800 turned,uart data3 460800 turned,whole,243,0
+text without rests,2020551657,mid traffic,noise,right,34.356,uart data1 38400 turned,uart data1 38400 turned,whole,156,0
+text,2020551697,mid traffic,noise,right,2.296,uart data2 115200,uart data2 115200,whole,93,0
+text without rests,2020551737,mid traffic,noise,right,22.52,uart data2 57600 turned,uart data2 57600 turned,whole,177,0
+pairs,2020551537,mid traffic,noise,right,13.4,uart data0 38400 turned,uart data0 38400 turned,whole,6,0
+pairs,2020551577,mid traffic,noise,undecided,,uart data3 38400,,,,
+pairs without rests,2020551617,mid traffic,noise,right,4.072,uart data0 57600,uart data0 57600,whole,17,0
+pairs without rests,2020551657,mid traffic,noise,undecided,,uart data1 230400,,,,
+pairs without rests,2020551697,mid traffic,noise,undecided,,uart data2 1000000 turned,,,,
+pairs,2020551737,mid traffic,noise,right,1.774,uart data1 1000000 turned,uart data1 1000000 turned,whole,185,0
+text,2020551538,rest,still,right,2.305,uart data0 460800 turned,uart data0 460800 turned,whole,0,0
+text without rests,2020551578,rest,still,right,67.96,uart data3 19200,uart data3 19200,whole,131,0
+text,2020551618,rest,still,right,7.236,uart data1 38400 turned,uart data1 38400 turned,whole,0,0
+text,2020551658,rest,still,right,21.406,uart data3 19200 turned,uart data3 19200 turned,whole,0,0
+text,2020551698,rest,still,right,8.6,uart data2 38400,uart data2 38400,whole,0,0
+text,2020551738,rest,still,right,12.571,uart data3 38400 turned,uart data3 38400 turned,whole,0,0
+pairs without rests,2020551538,rest,still,right,0.987,uart data2 230400,uart data2 230400,whole,0,0
+pairs,2020551578,rest,still,right,1.633,uart data1 230400 turned,uart data1 230400 turned,whole,0,0
+pairs,2020551618,rest,still,right,314.83,uart data2 9600 turned,uart data2 9600 turned,whole,339,0
+pairs,2020551658,rest,still,right,1.329,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+pairs without rests,2020551698,rest,still,right,391.707,uart data1 38400,uart data1 38400,whole,1443,0
+pairs,2020551738,rest,still,right,8.043,uart data3 57600,uart data3 57600,whole,0,0
+text,2020551538,rest,noise,right,8.948,uart data0 460800 turned,uart data0 460800 turned,whole,300,0
+text without rests,2020551578,rest,noise,right,68.145,uart data3 19200,uart data3 19200,whole,174,0
+text,2020551618,rest,noise,right,6.724,uart data1 38400 turned,uart data1 38400 turned,whole,0,0
+text,2020551658,rest,noise,right,21.291,uart data3 19200 turned,uart data3 19200 turned,whole,75,0
+text,2020551698,rest,noise,right,8.494,uart data2 38400,uart data2 38400,whole,73,0
+text,2020551738,rest,noise,right,12.763,uart data3 38400 turned,uart data3 38400 turned,whole,10,0
+pairs without rests,2020551538,rest,noise,right,0.996,uart data2 230400,uart data2 230400,whole,0,0
+pairs,2020551578,rest,noise,right,1.23,uart data1 230400 turned,uart data1 230400 turned,whole,0,0
+pairs,2020551618,rest,noise,right,315.281,uart data2 9600 turned,uart data2 9600 turned,whole,339,0
+pairs,2020551658,rest,noise,right,1.329,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+pairs without rests,2020551698,rest,noise,right,6.721,uart data1 38400,uart data1 38400,whole,0,0
+pairs,2020551738,rest,noise,right,19.137,uart data3 57600,uart data3 57600,whole,28,0
+text,2020551538,mid traffic,still,right,0.875,uart data0 460800 turned,uart data0 460800 turned,whole,237,0
+text without rests,2020551578,mid traffic,still,right,67.694,uart data3 19200,uart data3 19200,whole,179,0
+text,2020551618,mid traffic,still,right,34.379,uart data1 38400 turned,uart data1 38400 turned,whole,165,0
+text,2020551658,mid traffic,still,right,17.166,uart data3 19200 turned,uart data3 19200 turned,whole,84,0
+text,2020551698,mid traffic,still,right,7.316,uart data2 38400,uart data2 38400,whole,73,0
+text,2020551738,mid traffic,still,right,6.83,uart data3 38400 turned,uart data3 38400 turned,whole,2,0
+pairs without rests,2020551538,mid traffic,still,right,4.74,uart data2 230400,uart data2 230400,whole,232,0
+pairs,2020551578,mid traffic,still,right,11.48,uart data1 230400 turned,uart data1 230400 turned,whole,300,0
+pairs,2020551618,mid traffic,still,right,309.07,uart data2 9600 turned,uart data2 9600 turned,whole,339,0
+pairs,2020551658,mid traffic,still,right,9.553,uart data2 230400 turned,uart data2 230400 turned,whole,300,0
+pairs without rests,2020551698,mid traffic,still,right,387.86,uart data1 38400,uart data1 38400,whole,1451,0
+pairs,2020551738,mid traffic,still,right,7.489,uart data3 57600,uart data3 57600,whole,6,0
+text,2020551538,mid traffic,noise,right,0.9,uart data0 460800 turned,uart data0 460800 turned,whole,237,0
+text without rests,2020551578,mid traffic,noise,right,117.051,uart data3 19200,uart data3 19200,whole,267,0
+text,2020551618,mid traffic,noise,right,6.913,uart data1 38400 turned,uart data1 38400 turned,whole,37,0
+text,2020551658,mid traffic,noise,right,16.936,uart data3 19200 turned,uart data3 19200 turned,whole,75,0
+text,2020551698,mid traffic,noise,right,7.486,uart data2 38400,uart data2 38400,whole,73,0
+text,2020551738,mid traffic,noise,right,112.296,uart data3 38400 turned,uart data3 38400 turned,whole,178,0
+pairs without rests,2020551538,mid traffic,noise,right,7.697,uart data2 230400,uart data2 230400,whole,232,0
+pairs,2020551578,mid traffic,noise,right,11.48,uart data1 230400 turned,uart data1 230400 turned,whole,300,0
+pairs,2020551618,mid traffic,noise,right,309.352,uart data2 9600 turned,uart data2 9600 turned,whole,332,0
+pairs,2020551658,mid traffic,noise,right,9.553,uart data2 230400 turned,uart data2 230400 turned,whole,300,0
+pairs without rests,2020551698,mid traffic,noise,right,387.857,uart data1 38400,uart data1 38400,whole,1451,0
+pairs,2020551738,mid traffic,noise,right,9.96,uart data3 57600,uart data3 57600,whole,6,0
+text,2020551539,rest,still,right,7.467,uart data1 19200 turned,uart data1 19200 turned,whole,0,0
+text,2020551579,rest,still,right,67.87,uart data2 19200,uart data2 19200,whole,130,0
+text,2020551619,rest,still,right,10.894,uart data0 1000000,uart data0 1000000,whole,150,0
+text without rests,2020551659,rest,still,right,6.529,uart data0 38400 turned,uart data0 38400 turned,whole,0,0
+text without rests,2020551699,rest,still,right,0.98,uart data1 460800,uart data1 460800,whole,0,0
+text,2020551739,rest,still,right,4.049,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+pairs without rests,2020551539,rest,still,right,1.403,uart data0 115200,uart data0 115200,whole,0,0
+pairs,2020551579,rest,still,right,1.998,uart data3 921600,uart data3 921600,whole,0,0
+pairs without rests,2020551619,rest,still,right,13.153,uart data3 19200,uart data3 19200,whole,0,0
+pairs,2020551659,rest,still,right,6.59,uart data3 38400 turned,uart data3 38400 turned,whole,0,0
+pairs,2020551699,rest,still,right,2.379,uart data0 921600 turned,uart data0 921600 turned,whole,0,0
+pairs without rests,2020551739,rest,still,right,1.492,uart data2 921600 turned,uart data2 921600 turned,whole,0,0
+text,2020551539,rest,noise,right,7.489,uart data1 19200 turned,uart data1 19200 turned,whole,0,0
+text,2020551579,rest,noise,right,67.87,uart data2 19200,uart data2 19200,whole,130,0
+text,2020551619,rest,noise,right,8.318,uart data0 1000000,uart data0 1000000,whole,90,0
+text without rests,2020551659,rest,noise,right,6.66,uart data0 38400 turned,uart data0 38400 turned,whole,0,0
+text without rests,2020551699,rest,noise,right,3.403,uart data1 460800,uart data1 460800,whole,191,0
+text,2020551739,rest,noise,right,4.104,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+pairs without rests,2020551539,rest,noise,right,2.017,uart data0 115200,uart data0 115200,whole,0,0
+pairs,2020551579,rest,noise,right,6.078,uart data3 921600,uart data3 921600,whole,166,0
+pairs without rests,2020551619,rest,noise,right,57.87,uart data3 19200,uart data3 19200,whole,169,0
+pairs,2020551659,rest,noise,right,6.932,uart data3 38400 turned,uart data3 38400 turned,whole,3,0
+pairs,2020551699,rest,noise,right,3.483,uart data0 921600 turned,uart data0 921600 turned,whole,20,0
+pairs without rests,2020551739,rest,noise,right,1.892,uart data2 921600 turned,uart data2 921600 turned,whole,131,0
+text,2020551539,mid traffic,still,right,7.054,uart data1 19200 turned,uart data1 19200 turned,whole,2,0
+text,2020551579,mid traffic,still,right,67.729,uart data2 19200,uart data2 19200,whole,167,0
+text,2020551619,mid traffic,still,right,1.726,uart data0 1000000,uart data0 1000000,whole,30,0
+text without rests,2020551659,mid traffic,still,right,6.635,uart data0 38400 turned,uart data0 38400 turned,whole,60,0
+text without rests,2020551699,mid traffic,still,right,2.814,uart data1 460800,uart data1 460800,whole,325,0
+text,2020551739,mid traffic,still,right,1.985,uart data2 230400 turned,uart data2 230400 turned,whole,56,0
+pairs without rests,2020551539,mid traffic,still,undecided,,uart data0 115200,,,,
+pairs,2020551579,mid traffic,still,right,1.572,uart data3 921600,uart data3 921600,whole,176,0
+pairs without rests,2020551619,mid traffic,still,right,6.587,uart data3 19200,uart data3 19200,whole,72,0
+pairs,2020551659,mid traffic,still,right,12.257,uart data3 38400 turned,uart data3 38400 turned,whole,10,0
+pairs,2020551699,mid traffic,still,right,1.864,uart data0 921600 turned,uart data0 921600 turned,whole,60,0
+pairs without rests,2020551739,mid traffic,still,right,0.926,uart data2 921600 turned,uart data2 921600 turned,whole,317,0
+text,2020551539,mid traffic,noise,right,109.307,uart data1 19200 turned,uart data1 19200 turned,whole,180,0
+text,2020551579,mid traffic,noise,right,236.625,uart data2 19200,uart data2 19200,whole,492,0
+text,2020551619,mid traffic,noise,right,1.79,uart data0 1000000,uart data0 1000000,whole,30,0
+text without rests,2020551659,mid traffic,noise,right,6.792,uart data0 38400 turned,uart data0 38400 turned,whole,60,0
+text without rests,2020551699,mid traffic,noise,right,3.355,uart data1 460800,uart data1 460800,whole,349,0
+text,2020551739,mid traffic,noise,right,2.107,uart data2 230400 turned,uart data2 230400 turned,whole,56,0
+pairs without rests,2020551539,mid traffic,noise,undecided,,uart data0 115200,,,,
+pairs,2020551579,mid traffic,noise,right,1.662,uart data3 921600,uart data3 921600,whole,176,0
+pairs without rests,2020551619,mid traffic,noise,right,7.102,uart data3 19200,uart data3 19200,whole,72,0
+pairs,2020551659,mid traffic,noise,right,24.046,uart data3 38400 turned,uart data3 38400 turned,whole,33,0
+pairs,2020551699,mid traffic,noise,right,1.72,uart data0 921600 turned,uart data0 921600 turned,whole,60,0
+pairs without rests,2020551739,mid traffic,noise,right,0.961,uart data2 921600 turned,uart data2 921600 turned,whole,317,0
+text,2020551540,rest,still,right,2.6,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text,2020551580,rest,still,right,10.449,uart data2 19200 turned,uart data2 19200 turned,whole,0,0
+text,2020551620,rest,still,right,68.984,uart data1 19200 turned,uart data1 19200 turned,whole,131,0
+text,2020551660,rest,still,right,1.889,uart data2 460800 turned,uart data2 460800 turned,whole,0,0
+text without rests,2020551700,rest,still,right,1.656,uart data2 460800 turned,uart data2 460800 turned,whole,0,0
+text without rests,2020551740,rest,still,right,11.87,uart data1 9600,uart data1 9600,whole,0,0
+pairs without rests,2020551540,rest,still,right,1.192,uart data3 1000000,uart data3 1000000,whole,0,0
+pairs,2020551580,rest,still,right,105.38,uart data2 57600 turned,uart data2 57600 turned,whole,636,0
+pairs,2020551620,rest,still,right,1.22,uart data3 230400 turned,uart data3 230400 turned,whole,0,0
+pairs without rests,2020551660,rest,still,right,2.078,uart data1 115200 turned,uart data1 115200 turned,whole,0,0
+pairs without rests,2020551700,rest,still,right,1.937,uart data2 460800 turned,uart data2 460800 turned,whole,0,0
+pairs without rests,2020551740,rest,still,right,6.836,uart data2 19200,uart data2 19200,whole,0,0
+text,2020551540,rest,noise,right,3.976,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text,2020551580,rest,noise,right,18.187,uart data2 19200 turned,uart data2 19200 turned,whole,70,0
+text,2020551620,rest,noise,right,7.083,uart data1 19200 turned,uart data1 19200 turned,whole,33,0
+text,2020551660,rest,noise,right,1.819,uart data2 460800 turned,uart data2 460800 turned,whole,0,0
+text without rests,2020551700,rest,noise,right,13.384,uart data2 460800 turned,uart data2 460800 turned,whole,629,0
+text without rests,2020551740,rest,noise,right,12.043,uart data1 9600,uart data1 9600,whole,80,0
+pairs without rests,2020551540,rest,noise,right,1.224,uart data3 1000000,uart data3 1000000,whole,0,0
+pairs,2020551580,rest,noise,right,105.38,uart data2 57600 turned,uart data2 57600 turned,whole,636,0
+pairs,2020551620,rest,noise,right,0.955,uart data3 230400 turned,uart data3 230400 turned,whole,0,0
+pairs without rests,2020551660,rest,noise,right,2.19,uart data1 115200 turned,uart data1 115200 turned,whole,35,0
+pairs without rests,2020551700,rest,noise,right,1.892,uart data2 460800 turned,uart data2 460800 turned,whole,0,0
+pairs without rests,2020551740,rest,noise,right,6.065,uart data2 19200,uart data2 19200,whole,79,0
+text,2020551540,mid traffic,still,right,2.132,uart data3 115200 turned,uart data3 115200 turned,whole,57,0
+text,2020551580,mid traffic,still,right,9.889,uart data2 19200 turned,uart data2 19200 turned,whole,48,0
+text,2020551620,mid traffic,still,right,67.547,uart data1 19200 turned,uart data1 19200 turned,whole,173,0
+text,2020551660,mid traffic,still,right,2.296,uart data2 460800 turned,uart data2 460800 turned,whole,60,0
+text without rests,2020551700,mid traffic,still,right,2.84,uart data2 460800 turned,uart data2 460800 turned,whole,191,0
+text without rests,2020551740,mid traffic,still,right,869.707,uart data1 9600,uart data1 9600,whole,815,0
+pairs without rests,2020551540,mid traffic,still,undecided,,uart data3 1000000,,,,
+pairs,2020551580,mid traffic,still,right,51.339,uart data2 57600 turned,uart data2 57600 turned,whole,334,0
+pairs,2020551620,mid traffic,still,right,0.939,uart data3 230400 turned,uart data3 230400 turned,whole,68,0
+pairs without rests,2020551660,mid traffic,still,right,125.416,uart data1 115200 turned,uart data1 115200 turned,whole,0,0
+pairs without rests,2020551700,mid traffic,still,undecided,,uart data2 460800 turned,,,,
+pairs without rests,2020551740,mid traffic,still,right,12.504,uart data2 19200,uart data2 19200,whole,52,0
+text,2020551540,mid traffic,noise,right,2.177,uart data3 115200 turned,uart data3 115200 turned,whole,57,0
+text,2020551580,mid traffic,noise,right,23.864,uart data2 19200 turned,uart data2 19200 turned,whole,87,0
+text,2020551620,mid traffic,noise,right,67.547,uart data1 19200 turned,uart data1 19200 turned,whole,173,0
+text,2020551660,mid traffic,noise,right,3.39,uart data2 460800 turned,uart data2 460800 turned,whole,60,0
+text without rests,2020551700,mid traffic,noise,right,3.633,uart data2 460800 turned,uart data2 460800 turned,whole,233,0
+text without rests,2020551740,mid traffic,noise,right,407.387,uart data1 9600,uart data1 9600,whole,391,0
+pairs without rests,2020551540,mid traffic,noise,undecided,,uart data3 1000000,,,,
+pairs,2020551580,mid traffic,noise,right,51.313,uart data2 57600 turned,uart data2 57600 turned,whole,334,0
+pairs,2020551620,mid traffic,noise,right,0.977,uart data3 230400 turned,uart data3 230400 turned,whole,60,0
+pairs without rests,2020551660,mid traffic,noise,right,125.374,uart data1 115200 turned,uart data1 115200 turned,whole,0,0
+pairs without rests,2020551700,mid traffic,noise,undecided,,uart data2 460800 turned,,,,
+pairs without rests,2020551740,mid traffic,noise,right,48.529,uart data2 19200,uart data2 19200,whole,118,0
+text,2020551541,rest,still,right,0.939,uart data0 1000000 turned,uart data0 1000000 turned,whole,0,0
+text,2020551581,rest,still,right,1.643,uart data0 230400 turned,uart data0 230400 turned,whole,0,0
+text,2020551621,rest,still,right,24.43,uart data3 9600,uart data3 9600,whole,0,0
+text without rests,2020551661,rest,still,right,2.03,uart data1 460800,uart data1 460800,whole,0,0
+text,2020551701,rest,still,right,14.497,uart data3 19200,uart data3 19200,whole,0,0
+text without rests,2020551741,rest,still,right,1.355,uart data2 1000000 turned,uart data2 1000000 turned,whole,0,0
+pairs,2020551541,rest,still,right,3.883,uart data3 38400,uart data3 38400,whole,0,0
+pairs,2020551581,rest,still,right,2.177,uart data1 115200 turned,uart data1 115200 turned,whole,0,0
+pairs without rests,2020551621,rest,still,right,4.558,uart data2 57600 turned,uart data2 57600 turned,whole,0,0
+pairs,2020551661,rest,still,right,1.422,uart data0 230400 turned,uart data0 230400 turned,whole,0,0
+pairs,2020551701,rest,still,right,316.539,uart data0 38400,uart data0 38400,whole,1200,0
+pairs,2020551741,rest,still,right,1.387,uart data1 230400,uart data1 230400,whole,0,0
+text,2020551541,rest,noise,right,0.964,uart data0 1000000 turned,uart data0 1000000 turned,whole,0,0
+text,2020551581,rest,noise,right,1.652,uart data0 230400 turned,uart data0 230400 turned,whole,0,0
+text,2020551621,rest,noise,right,24.433,uart data3 9600,uart data3 9600,whole,0,0
+text without rests,2020551661,rest,noise,right,2.03,uart data1 460800,uart data1 460800,whole,0,0
+text,2020551701,rest,noise,right,14.513,uart data3 19200,uart data3 19200,whole,0,0
+text without rests,2020551741,rest,noise,right,8.763,uart data2 1000000 turned,uart data2 1000000 turned,whole,868,0
+pairs,2020551541,rest,noise,right,5.726,uart data3 38400,uart data3 38400,whole,36,0
+pairs,2020551581,rest,noise,right,2.196,uart data1 115200 turned,uart data1 115200 turned,whole,0,0
+pairs without rests,2020551621,rest,noise,right,4.587,uart data2 57600 turned,uart data2 57600 turned,whole,0,0
+pairs,2020551661,rest,noise,right,2.1,uart data0 230400 turned,uart data0 230400 turned,whole,0,0
+pairs,2020551701,rest,noise,right,6.721,uart data0 38400,uart data0 38400,whole,0,0
+pairs,2020551741,rest,noise,right,1.393,uart data1 230400,uart data1 230400,whole,0,0
+text,2020551541,mid traffic,still,right,1.643,uart data0 1000000 turned,uart data0 1000000 turned,whole,150,0
+text,2020551581,mid traffic,still,right,1.067,uart data0 230400 turned,uart data0 230400 turned,whole,160,0
+text,2020551621,mid traffic,still,right,25.7,uart data3 9600,uart data3 9600,whole,7,0
+text without rests,2020551661,mid traffic,still,right,2.84,uart data1 460800,uart data1 460800,whole,380,0
+text,2020551701,mid traffic,still,right,14.542,uart data3 19200,uart data3 19200,whole,6,0
+text without rests,2020551741,mid traffic,still,right,1.62,uart data2 1000000 turned,uart data2 1000000 turned,whole,545,0
+pairs,2020551541,mid traffic,still,right,6.59,uart data3 38400,uart data3 38400,whole,60,0
+pairs,2020551581,mid traffic,still,right,2.248,uart data1 115200 turned,uart data1 115200 turned,whole,130,0
+pairs without rests,2020551621,mid traffic,still,right,3.963,uart data2 57600 turned,uart data2 57600 turned,whole,45,0
+pairs,2020551661,mid traffic,still,right,30.881,uart data0 230400 turned,uart data0 230400 turned,whole,670,0
+pairs,2020551701,mid traffic,still,right,156.187,uart data0 38400,uart data0 38400,whole,600,0
+pairs,2020551741,mid traffic,still,right,0.926,uart data1 230400,uart data1 230400,whole,130,0
+text,2020551541,mid traffic,noise,right,1.678,uart data0 1000000 turned,uart data0 1000000 turned,whole,150,0
+text,2020551581,mid traffic,noise,right,1.076,uart data0 230400 turned,uart data0 230400 turned,whole,160,0
+text,2020551621,mid traffic,noise,right,25.7,uart data3 9600,uart data3 9600,whole,7,0
+text without rests,2020551661,mid traffic,noise,right,2.84,uart data1 460800,uart data1 460800,whole,380,0
+text,2020551701,mid traffic,noise,right,332.116,uart data3 19200,uart data3 19200,whole,242,0
+text without rests,2020551741,mid traffic,noise,right,2.174,uart data2 1000000 turned,uart data2 1000000 turned,whole,598,0
+pairs,2020551541,mid traffic,noise,right,6.696,uart data3 38400,uart data3 38400,whole,49,0
+pairs,2020551581,mid traffic,noise,right,2.267,uart data1 115200 turned,uart data1 115200 turned,whole,130,0
+pairs without rests,2020551621,mid traffic,noise,right,3.998,uart data2 57600 turned,uart data2 57600 turned,whole,45,0
+pairs,2020551661,mid traffic,noise,right,7.608,uart data0 230400 turned,uart data0 230400 turned,whole,197,0
+pairs,2020551701,mid traffic,noise,right,77.057,uart data0 38400,uart data0 38400,whole,300,0
+pairs,2020551741,mid traffic,noise,right,0.936,uart data1 230400,uart data1 230400,whole,130,0
+text without rests,2020551542,rest,still,right,8.084,uart data2 57600 turned,uart data2 57600 turned,whole,0,0
+text,2020551582,rest,still,right,2.664,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text without rests,2020551622,rest,still,right,1.384,uart data2 921600 turned,uart data2 921600 turned,whole,0,0
+text without rests,2020551662,rest,still,right,22.846,uart data0 57600 turned,uart data0 57600 turned,broken,,
+text without rests,2020551702,rest,still,right,1.153,uart data0 1000000 turned,uart data0 1000000 turned,whole,0,0
+text,2020551742,rest,still,right,7.707,uart data2 57600 turned,uart data2 57600 turned,whole,0,0
+pairs,2020551542,rest,still,right,3.848,uart data0 460800 turned,uart data0 460800 turned,whole,0,0
+pairs,2020551582,rest,still,right,6.6,uart data1 38400,uart data1 38400,whole,0,0
+pairs,2020551622,rest,still,right,1.08,uart data2 1000000,uart data2 1000000,whole,0,0
+pairs,2020551662,rest,still,right,313.214,uart data2 19200 turned,uart data2 19200 turned,whole,638,0
+pairs,2020551702,rest,still,right,1.185,uart data0 230400,uart data0 230400,whole,0,0
+pairs,2020551742,rest,still,right,4.152,uart data3 57600 turned,uart data3 57600 turned,whole,0,0
+text without rests,2020551542,rest,noise,right,7.809,uart data2 57600 turned,uart data2 57600 turned,whole,0,0
+text,2020551582,rest,noise,right,4.113,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text without rests,2020551622,rest,noise,right,29.512,uart data2 921600 turned,uart data2 921600 turned,whole,2452,0
+text without rests,2020551662,rest,noise,right,4.321,uart data0 57600 turned,uart data0 57600 turned,whole,38,3
+text without rests,2020551702,rest,noise,right,11.441,uart data0 1000000 turned,uart data0 1000000 turned,whole,1154,0
+text,2020551742,rest,noise,right,10.548,uart data2 57600 turned,uart data2 57600 turned,whole,0,0
+pairs,2020551542,rest,noise,right,30.721,uart data0 460800 turned,uart data0 460800 turned,whole,521,0
+pairs,2020551582,rest,noise,right,6.987,uart data1 38400,uart data1 38400,whole,3,0
+pairs,2020551622,rest,noise,right,31.841,uart data2 1000000,uart data2 1000000,whole,2890,0
+pairs,2020551662,rest,noise,right,313.211,uart data2 19200 turned,uart data2 19200 turned,whole,638,0
+pairs,2020551702,rest,noise,right,1.185,uart data0 230400,uart data0 230400,whole,0,0
+pairs,2020551742,rest,noise,right,4.622,uart data3 57600 turned,uart data3 57600 turned,whole,52,0
+text without rests,2020551542,mid traffic,still,right,7.307,uart data2 57600 turned,uart data2 57600 turned,whole,62,0
+text,2020551582,mid traffic,still,right,7.121,uart data3 115200 turned,uart data3 115200 turned,whole,25,0
+text without rests,2020551622,mid traffic,still,right,0.904,uart data2 921600 turned,uart data2 921600 turned,whole,299,0
+text without rests,2020551662,mid traffic,still,right,22.561,uart data0 57600 turned,uart data0 57600 turned,whole,189,0
+text without rests,2020551702,mid traffic,still,right,1.528,uart data0 1000000 turned,uart data0 1000000 turned,whole,723,0
+text,2020551742,mid traffic,still,right,7.339,uart data2 57600 turned,uart data2 57600 turned,whole,13,0
+pairs,2020551542,mid traffic,still,right,3.204,uart data0 460800 turned,uart data0 460800 turned,whole,6,0
+pairs,2020551582,mid traffic,still,right,12.798,uart data1 38400,uart data1 38400,whole,3,0
+pairs,2020551622,mid traffic,still,right,0.795,uart data2 1000000,uart data2 1000000,whole,278,0
+pairs,2020551662,mid traffic,still,right,154.02,uart data2 19200 turned,uart data2 19200 turned,whole,335,0
+pairs,2020551702,mid traffic,still,right,8.273,uart data0 230400,uart data0 230400,whole,342,0
+pairs,2020551742,mid traffic,still,right,3.883,uart data3 57600 turned,uart data3 57600 turned,whole,62,0
+text without rests,2020551542,mid traffic,noise,right,11.867,uart data2 57600 turned,uart data2 57600 turned,whole,84,0
+text,2020551582,mid traffic,noise,right,27.07,uart data3 115200 turned,uart data3 115200 turned,whole,131,0
+text without rests,2020551622,mid traffic,noise,right,0.926,uart data2 921600 turned,uart data2 921600 turned,whole,299,0
+text without rests,2020551662,mid traffic,noise,right,22.763,uart data0 57600 turned,uart data0 57600 turned,whole,190,0
+text without rests,2020551702,mid traffic,noise,right,2.142,uart data0 1000000 turned,uart data0 1000000 turned,whole,790,0
+text,2020551742,mid traffic,noise,right,17.835,uart data2 57600 turned,uart data2 57600 turned,whole,39,0
+pairs,2020551542,mid traffic,noise,right,3.358,uart data0 460800 turned,uart data0 460800 turned,whole,6,0
+pairs,2020551582,mid traffic,noise,right,26.353,uart data1 38400,uart data1 38400,whole,28,0
+pairs,2020551622,mid traffic,noise,right,0.827,uart data2 1000000,uart data2 1000000,whole,278,0
+pairs,2020551662,mid traffic,noise,right,153.662,uart data2 19200 turned,uart data2 19200 turned,whole,334,0
+pairs,2020551702,mid traffic,noise,right,8.273,uart data0 230400,uart data0 230400,whole,342,0
+pairs,2020551742,mid traffic,noise,right,3.915,uart data3 57600 turned,uart data3 57600 turned,whole,62,0
+text,2020551543,rest,still,right,8.088,uart data1 57600 turned,uart data1 57600 turned,whole,0,0
+text,2020551583,rest,still,right,7.8,uart data2 57600,uart data2 57600,whole,0,0
+text,2020551623,rest,still,right,25.918,uart data3 19200,uart data3 19200,whole,0,0
+text without rests,2020551663,rest,still,right,4.536,uart data2 57600,uart data2 57600,whole,0,0
+text,2020551703,rest,still,right,2.334,uart data3 115200,uart data3 115200,whole,0,0
+text,2020551743,rest,still,right,1.025,uart data0 115200 turned,uart data0 115200 turned,whole,0,0
+pairs,2020551543,rest,still,right,1.608,uart data0 230400,uart data0 230400,whole,0,0
+pairs without rests,2020551583,rest,still,right,11.224,uart data3 9600,uart data3 9600,whole,0,0
+pairs without rests,2020551623,rest,still,right,2.126,uart data2 115200,uart data2 115200,whole,0,0
+pairs,2020551663,rest,still,undecided,,uart data3 9600 turned,,,,
+pairs,2020551703,rest,still,right,7.726,uart data3 57600,uart data3 57600,whole,0,0
+pairs,2020551743,rest,still,right,7.281,uart data1 57600,uart data1 57600,whole,0,0
+text,2020551543,rest,noise,right,9.816,uart data1 57600 turned,uart data1 57600 turned,whole,0,0
+text,2020551583,rest,noise,right,10.92,uart data2 57600,uart data2 57600,whole,0,0
+text,2020551623,rest,noise,right,300.171,uart data3 19200,uart data3 19200,whole,226,0
+text without rests,2020551663,rest,noise,right,3.956,uart data2 57600,uart data2 57600,whole,0,0
+text,2020551703,rest,noise,right,2.059,uart data3 115200,uart data3 115200,whole,0,0
+text,2020551743,rest,noise,right,2.321,uart data0 115200 turned,uart data0 115200 turned,whole,34,0
+pairs,2020551543,rest,noise,right,2.036,uart data0 230400,uart data0 230400,whole,0,0
+pairs without rests,2020551583,rest,noise,right,11.384,uart data3 9600,uart data3 9600,whole,0,0
+pairs without rests,2020551623,rest,noise,right,2.059,uart data2 115200,uart data2 115200,whole,0,0
+pairs,2020551663,rest,noise,undecided,,uart data3 9600 turned,,,,
+pairs,2020551703,rest,noise,right,7.729,uart data3 57600,uart data3 57600,whole,0,0
+pairs,2020551743,rest,noise,right,10.376,uart data1 57600,uart data1 57600,whole,10,0
+text,2020551543,mid traffic,still,right,3.816,uart data1 57600 turned,uart data1 57600 turned,whole,10,0
+text,2020551583,mid traffic,still,right,7.355,uart data2 57600,uart data2 57600,whole,9,0
+text,2020551623,mid traffic,still,right,23.534,uart data3 19200,uart data3 19200,whole,5,0
+text without rests,2020551663,mid traffic,still,right,7.342,uart data2 57600,uart data2 57600,whole,83,0
+text,2020551703,mid traffic,still,right,11.259,uart data3 115200,uart data3 115200,whole,188,0
+text,2020551743,mid traffic,still,right,11.345,uart data0 115200 turned,uart data0 115200 turned,whole,208,0
+pairs,2020551543,mid traffic,still,right,8.065,uart data0 230400,uart data0 230400,whole,300,0
+pairs without rests,2020551583,mid traffic,still,right,10.529,uart data3 9600,uart data3 9600,whole,2,0
+pairs without rests,2020551623,mid traffic,still,right,2.03,uart data2 115200,uart data2 115200,whole,53,0
+pairs,2020551663,mid traffic,still,undecided,,uart data3 9600 turned,,,,
+pairs,2020551703,mid traffic,still,right,7.128,uart data3 57600,uart data3 57600,whole,12,0
+pairs,2020551743,mid traffic,still,right,7.464,uart data1 57600,uart data1 57600,whole,5,0
+text,2020551543,mid traffic,noise,right,3.944,uart data1 57600 turned,uart data1 57600 turned,whole,10,0
+text,2020551583,mid traffic,noise,right,11.595,uart data2 57600,uart data2 57600,whole,9,0
+text,2020551623,mid traffic,noise,right,23.547,uart data3 19200,uart data3 19200,whole,5,0
+text without rests,2020551663,mid traffic,noise,right,9.736,uart data2 57600,uart data2 57600,whole,83,0
+text,2020551703,mid traffic,noise,right,15.748,uart data3 115200,uart data3 115200,whole,243,0
+text,2020551743,mid traffic,noise,right,11.345,uart data0 115200 turned,uart data0 115200 turned,whole,208,0
+pairs,2020551543,mid traffic,noise,right,8.065,uart data0 230400,uart data0 230400,whole,300,0
+pairs without rests,2020551583,mid traffic,noise,right,10.532,uart data3 9600,uart data3 9600,whole,2,0
+pairs without rests,2020551623,mid traffic,noise,right,2.084,uart data2 115200,uart data2 115200,whole,53,0
+pairs,2020551663,mid traffic,noise,undecided,,uart data3 9600 turned,,,,
+pairs,2020551703,mid traffic,noise,right,7.131,uart data3 57600,uart data3 57600,whole,12,0
+pairs,2020551743,mid traffic,noise,right,9.86,uart data1 57600,uart data1 57600,whole,5,0
+text,2020551544,rest,still,right,4.171,uart data1 115200,uart data1 115200,whole,0,0
+text without rests,2020551584,rest,still,right,34.52,uart data2 38400 turned,uart data2 38400 turned,whole,131,0
+text without rests,2020551624,rest,still,right,1.307,uart data3 1000000,uart data3 1000000,whole,0,0
+text,2020551664,rest,still,right,3.988,uart data3 57600,uart data3 57600,whole,0,0
+text,2020551704,rest,still,right,784.008,uart data0 19200,uart data0 19200,broken,,
+text,2020551744,rest,still,right,4.734,uart data1 57600 turned,uart data1 57600 turned,whole,0,0
+pairs without rests,2020551544,rest,still,right,2.078,uart data2 460800 turned,uart data2 460800 turned,whole,0,0
+pairs without rests,2020551584,rest,still,right,747.201,uart data1 19200 turned,uart data1 19200 turned,whole,1292,1
+pairs without rests,2020551624,rest,still,right,782.609,uart data2 19200 turned,uart data2 19200 turned,whole,0,0
+pairs,2020551664,rest,still,right,52.68,uart data0 57600,uart data0 57600,whole,300,0
+pairs without rests,2020551704,rest,still,right,10.046,uart data3 9600 turned,uart data3 9600 turned,whole,0,0
+pairs,2020551744,rest,still,right,2.244,uart data3 1000000 turned,uart data3 1000000 turned,whole,0,0
+text,2020551544,rest,noise,right,4.241,uart data1 115200,uart data1 115200,whole,0,0
+text without rests,2020551584,rest,noise,right,34.52,uart data2 38400 turned,uart data2 38400 turned,whole,131,0
+text without rests,2020551624,rest,noise,right,2.408,uart data3 1000000,uart data3 1000000,whole,168,0
+text,2020551664,rest,noise,right,4.177,uart data3 57600,uart data3 57600,whole,58,0
+text,2020551704,rest,noise,undecided,,uart data0 19200,,,,
+text,2020551744,rest,noise,right,4.046,uart data1 57600 turned,uart data1 57600 turned,whole,0,0
+pairs without rests,2020551544,rest,noise,right,2.078,uart data2 460800 turned,uart data2 460800 turned,whole,0,0
+pairs without rests,2020551584,rest,noise,undecided,,uart data1 19200 turned,,,,
+pairs without rests,2020551624,rest,noise,undecided,,uart data2 19200 turned,,,,
+pairs,2020551664,rest,noise,right,52.68,uart data0 57600,uart data0 57600,whole,300,0
+pairs without rests,2020551704,rest,noise,right,10.052,uart data3 9600 turned,uart data3 9600 turned,whole,41,0
+pairs,2020551744,rest,noise,right,3.332,uart data3 1000000 turned,uart data3 1000000 turned,whole,0,0
+text,2020551544,mid traffic,still,right,4.222,uart data1 115200,uart data1 115200,whole,71,0
+text without rests,2020551584,mid traffic,still,right,33.796,uart data2 38400 turned,uart data2 38400 turned,whole,181,0
+text without rests,2020551624,mid traffic,still,right,6.065,uart data3 1000000,uart data3 1000000,whole,996,0
+text,2020551664,mid traffic,still,right,3.87,uart data3 57600,uart data3 57600,whole,59,0
+text,2020551704,mid traffic,still,right,778.75,uart data0 19200,uart data0 19200,stopped,0,0
+text,2020551744,mid traffic,still,right,4.017,uart data1 57600 turned,uart data1 57600 turned,whole,60,0
+pairs without rests,2020551544,mid traffic,still,right,1.755,uart data2 460800 turned,uart data2 460800 turned,whole,145,0
+pairs without rests,2020551584,mid traffic,still,right,6.824,uart data1 19200 turned,uart data1 19200 turned,whole,81,0
+pairs without rests,2020551624,mid traffic,still,right,778.507,uart data2 19200 turned,uart data2 19200 turned,whole,0,0
+pairs,2020551664,mid traffic,still,right,51.992,uart data0 57600,uart data0 57600,whole,300,0
+pairs without rests,2020551704,mid traffic,still,right,13.496,uart data3 9600 turned,uart data3 9600 turned,whole,79,0
+pairs,2020551744,mid traffic,still,right,1.94,uart data3 1000000 turned,uart data3 1000000 turned,whole,90,0
+text,2020551544,mid traffic,noise,right,4.283,uart data1 115200,uart data1 115200,whole,71,0
+text without rests,2020551584,mid traffic,noise,right,33.8,uart data2 38400 turned,uart data2 38400 turned,whole,181,0
+text without rests,2020551624,mid traffic,noise,right,7.0,uart data3 1000000,uart data3 1000000,whole,1097,0
+text,2020551664,mid traffic,noise,right,4.289,uart data3 57600,uart data3 57600,whole,59,0
+text,2020551704,mid traffic,noise,undecided,,uart data0 19200,,,,
+text,2020551744,mid traffic,noise,right,3.857,uart data1 57600 turned,uart data1 57600 turned,whole,30,0
+pairs without rests,2020551544,mid traffic,noise,right,1.755,uart data2 460800 turned,uart data2 460800 turned,whole,145,0
+pairs without rests,2020551584,mid traffic,noise,right,7.099,uart data1 19200 turned,uart data1 19200 turned,whole,45,0
+pairs without rests,2020551624,mid traffic,noise,undecided,,uart data2 19200 turned,,,,
+pairs,2020551664,mid traffic,noise,right,208.692,uart data0 57600,uart data0 57600,whole,1200,0
+pairs without rests,2020551704,mid traffic,noise,right,13.496,uart data3 9600 turned,uart data3 9600 turned,whole,43,0
+pairs,2020551744,mid traffic,noise,right,1.716,uart data3 1000000 turned,uart data3 1000000 turned,whole,90,0
+text,2020551545,rest,still,right,1.985,uart data2 460800,uart data2 460800,whole,0,0
+text,2020551585,rest,still,right,2.686,uart data0 115200 turned,uart data0 115200 turned,whole,0,0
+text,2020551625,rest,still,right,2.536,uart data1 115200,uart data1 115200,whole,0,0
+text without rests,2020551665,rest,still,right,68.523,uart data3 19200,uart data3 19200,whole,130,0
+text,2020551705,rest,still,right,13.083,uart data1 19200,uart data1 19200,whole,0,0
+text,2020551745,rest,still,right,1.368,uart data0 921600 turned,uart data0 921600 turned,whole,0,0
+pairs,2020551545,rest,still,right,1.208,uart data3 921600,uart data3 921600,whole,0,0
+pairs,2020551585,rest,still,right,1.31,uart data2 921600,uart data2 921600,whole,0,0
+pairs without rests,2020551625,rest,still,right,10.884,uart data2 9600 turned,uart data2 9600 turned,whole,0,0
+pairs without rests,2020551665,rest,still,right,10.059,uart data1 9600 turned,uart data1 9600 turned,whole,0,0
+pairs,2020551705,rest,still,right,1.736,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+pairs,2020551745,rest,still,right,1.649,uart data1 1000000 turned,uart data1 1000000 turned,whole,0,0
+text,2020551545,rest,noise,right,4.548,uart data2 460800,uart data2 460800,whole,60,0
+text,2020551585,rest,noise,right,2.708,uart data0 115200 turned,uart data0 115200 turned,whole,0,0
+text,2020551625,rest,noise,right,2.558,uart data1 115200,uart data1 115200,whole,0,0
+text without rests,2020551665,rest,noise,right,78.568,uart data3 19200,uart data3 19200,whole,182,0
+text,2020551705,rest,noise,right,13.099,uart data1 19200,uart data1 19200,whole,0,0
+text,2020551745,rest,noise,right,3.752,uart data0 921600 turned,uart data0 921600 turned,whole,180,0
+pairs,2020551545,rest,noise,right,1.24,uart data3 921600,uart data3 921600,whole,0,0
+pairs,2020551585,rest,noise,right,2.664,uart data2 921600,uart data2 921600,whole,149,0
+pairs without rests,2020551625,rest,noise,right,10.884,uart data2 9600 turned,uart data2 9600 turned,whole,0,0
+pairs without rests,2020551665,rest,noise,right,10.059,uart data1 9600 turned,uart data1 9600 turned,whole,0,0
+pairs,2020551705,rest,noise,right,1.979,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+pairs,2020551745,rest,noise,right,1.668,uart data1 1000000 turned,uart data1 1000000 turned,whole,0,0
+text,2020551545,mid traffic,still,right,2.171,uart data2 460800,uart data2 460800,whole,30,0
+text,2020551585,mid traffic,still,right,3.876,uart data0 115200 turned,uart data0 115200 turned,whole,30,0
+text,2020551625,mid traffic,still,right,2.187,uart data1 115200,uart data1 115200,whole,91,0
+text without rests,2020551665,mid traffic,still,right,68.177,uart data3 19200,uart data3 19200,whole,177,0
+text,2020551705,mid traffic,still,right,6.868,uart data1 19200,uart data1 19200,whole,2,0
+text,2020551745,mid traffic,still,right,0.884,uart data0 921600 turned,uart data0 921600 turned,whole,390,0
+pairs,2020551545,mid traffic,still,right,5.284,uart data3 921600,uart data3 921600,whole,510,0
+pairs,2020551585,mid traffic,still,right,0.808,uart data2 921600,uart data2 921600,whole,239,0
+pairs without rests,2020551625,mid traffic,still,right,10.939,uart data2 9600 turned,uart data2 9600 turned,whole,76,0
+pairs without rests,2020551665,mid traffic,still,right,9.915,uart data1 9600 turned,uart data1 9600 turned,whole,70,0
+pairs,2020551705,mid traffic,still,right,0.98,uart data2 230400 turned,uart data2 230400 turned,whole,67,0
+pairs,2020551745,mid traffic,still,right,0.827,uart data1 1000000 turned,uart data1 1000000 turned,whole,30,0
+text,2020551545,mid traffic,noise,undecided,,uart data2 460800,,,,
+text,2020551585,mid traffic,noise,right,4.251,uart data0 115200 turned,uart data0 115200 turned,whole,30,0
+text,2020551625,mid traffic,noise,right,2.187,uart data1 115200,uart data1 115200,whole,91,0
+text without rests,2020551665,mid traffic,noise,right,68.177,uart data3 19200,uart data3 19200,whole,177,0
+text,2020551705,mid traffic,noise,right,6.868,uart data1 19200,uart data1 19200,whole,120,0
+text,2020551745,mid traffic,noise,right,0.904,uart data0 921600 turned,uart data0 921600 turned,whole,390,0
+pairs,2020551545,mid traffic,noise,right,7.048,uart data3 921600,uart data3 921600,whole,736,0
+pairs,2020551585,mid traffic,noise,right,0.824,uart data2 921600,uart data2 921600,whole,239,0
+pairs without rests,2020551625,mid traffic,noise,right,16.398,uart data2 9600 turned,uart data2 9600 turned,whole,58,0
+pairs without rests,2020551665,mid traffic,noise,right,9.924,uart data1 9600 turned,uart data1 9600 turned,whole,70,0
+pairs,2020551705,mid traffic,noise,right,1.028,uart data2 230400 turned,uart data2 230400 turned,whole,67,0
+pairs,2020551745,mid traffic,noise,right,0.868,uart data1 1000000 turned,uart data1 1000000 turned,whole,30,0
+text without rests,2020551546,rest,still,right,1.688,uart data2 460800,uart data2 460800,whole,0,0
+text,2020551586,rest,still,right,2.206,uart data1 460800 turned,uart data1 460800 turned,whole,0,0
+text,2020551626,rest,still,right,12.632,uart data3 38400 turned,uart data3 38400 turned,whole,0,0
+text without rests,2020551666,rest,still,right,1.7,uart data2 460800,uart data2 460800,whole,0,0
+text without rests,2020551706,rest,still,right,0.891,uart data2 1000000,uart data2 1000000,whole,0,0
+text without rests,2020551746,rest,still,right,1.368,uart data2 1000000 turned,uart data2 1000000 turned,whole,19,0
+pairs,2020551546,rest,still,undecided,,uart data2 9600 turned,,,,
+pairs,2020551586,rest,still,right,1.7,uart data0 460800,uart data0 460800,whole,0,0
+pairs without rests,2020551626,rest,still,right,1.764,uart data1 460800,uart data1 460800,whole,0,0
+pairs,2020551666,rest,still,right,1.502,uart data0 1000000,uart data0 1000000,whole,0,0
+pairs,2020551706,rest,still,right,8.872,uart data3 38400,uart data3 38400,whole,0,0
+pairs without rests,2020551746,rest,still,right,4.36,uart data0 57600,uart data0 57600,whole,0,0
+text without rests,2020551546,rest,noise,right,1.678,uart data2 460800,uart data2 460800,whole,0,0
+text,2020551586,rest,noise,right,2.28,uart data1 460800 turned,uart data1 460800 turned,whole,0,0
+text,2020551626,rest,noise,right,15.428,uart data3 38400 turned,uart data3 38400 turned,whole,1,0
+text without rests,2020551666,rest,noise,right,2.475,uart data2 460800,uart data2 460800,whole,118,0
+text without rests,2020551706,rest,noise,right,0.907,uart data2 1000000,uart data2 1000000,whole,0,0
+text without rests,2020551746,rest,noise,right,6.046,uart data2 1000000 turned,uart data2 1000000 turned,whole,595,0
+pairs,2020551546,rest,noise,undecided,,uart data2 9600 turned,,,,
+pairs,2020551586,rest,noise,right,1.7,uart data0 460800,uart data0 460800,whole,0,0
+pairs without rests,2020551626,rest,noise,right,1.72,uart data1 460800,uart data1 460800,whole,0,0
+pairs,2020551666,rest,noise,right,11.761,uart data0 1000000,uart data0 1000000,whole,600,0
+pairs,2020551706,rest,noise,right,8.872,uart data3 38400,uart data3 38400,whole,0,0
+pairs without rests,2020551746,rest,noise,right,4.398,uart data0 57600,uart data0 57600,whole,0,0
+text without rests,2020551546,mid traffic,still,right,2.84,uart data2 460800,uart data2 460800,whole,312,0
+text,2020551586,mid traffic,still,right,1.777,uart data1 460800 turned,uart data1 460800 turned,whole,120,0
+text,2020551626,mid traffic,still,right,11.892,uart data3 38400 turned,uart data3 38400 turned,whole,7,0
+text without rests,2020551666,mid traffic,still,right,14.257,uart data2 460800,uart data2 460800,whole,713,0
+text without rests,2020551706,mid traffic,still,right,1.313,uart data2 1000000,uart data2 1000000,whole,314,0
+text without rests,2020551746,mid traffic,still,right,2.123,uart data2 1000000 turned,uart data2 1000000 turned,whole,499,0
+pairs,2020551546,mid traffic,still,undecided,,uart data2 9600 turned,,,,
+pairs,2020551586,mid traffic,still,undecided,,uart data0 460800,,,,
+pairs without rests,2020551626,mid traffic,still,right,1.662,uart data1 460800,uart data1 460800,whole,185,0
+pairs,2020551666,mid traffic,still,right,1.688,uart data0 1000000,uart data0 1000000,whole,150,0
+pairs,2020551706,mid traffic,still,right,7.217,uart data3 38400,uart data3 38400,whole,73,0
+pairs without rests,2020551746,mid traffic,still,right,3.828,uart data0 57600,uart data0 57600,whole,100,0
+text without rests,2020551546,mid traffic,noise,right,2.84,uart data2 460800,uart data2 460800,whole,312,0
+text,2020551586,mid traffic,noise,right,1.848,uart data1 460800 turned,uart data1 460800 turned,whole,120,0
+text,2020551626,mid traffic,noise,right,25.019,uart data3 38400 turned,uart data3 38400 turned,whole,38,0
+text without rests,2020551666,mid traffic,noise,undecided,,uart data2 460800,,,,
+text without rests,2020551706,mid traffic,noise,right,1.313,uart data2 1000000,uart data2 1000000,whole,314,0
+text without rests,2020551746,mid traffic,noise,right,2.072,uart data2 1000000 turned,uart data2 1000000 turned,whole,487,0
+pairs,2020551546,mid traffic,noise,undecided,,uart data2 9600 turned,,,,
+pairs,2020551586,mid traffic,noise,right,24.952,uart data0 460800,uart data0 460800,whole,1248,0
+pairs without rests,2020551626,mid traffic,noise,right,1.745,uart data1 460800,uart data1 460800,whole,185,0
+pairs,2020551666,mid traffic,noise,right,2.296,uart data0 1000000,uart data0 1000000,whole,210,0
+pairs,2020551706,mid traffic,noise,right,7.214,uart data3 38400,uart data3 38400,whole,73,0
+pairs without rests,2020551746,mid traffic,noise,right,4.158,uart data0 57600,uart data0 57600,whole,63,0
+text,2020551511,rest,still,right,1.79,uart data1 460800 turned,uart data1 460800 turned,whole,0,0
+text,2020551551,rest,still,right,4.158,uart data2 57600,uart data2 57600,whole,0,0
+text,2020551591,rest,still,right,1.057,uart data0 1000000 turned,uart data0 1000000 turned,whole,0,0
+text,2020551631,rest,still,right,5.652,uart data1 57600 turned,uart data1 57600 turned,whole,0,0
+text without rests,2020551671,rest,still,right,1.489,uart data2 1000000,uart data2 1000000,whole,0,0
+text without rests,2020551711,rest,still,right,7.704,uart data1 19200 turned,uart data1 19200 turned,whole,0,0
+pairs,2020551511,rest,still,right,1.15,uart data1 1000000 turned,uart data1 1000000 turned,whole,0,0
+pairs,2020551551,rest,still,right,0.872,uart data3 1000000,uart data3 1000000,whole,0,0
+pairs,2020551591,rest,still,right,2.161,uart data2 115200 turned,uart data2 115200 turned,whole,0,0
+pairs,2020551631,rest,still,right,1.403,uart data1 1000000,uart data1 1000000,whole,0,0
+pairs,2020551671,rest,still,right,7.006,uart data3 38400 turned,uart data3 38400 turned,whole,0,0
+pairs without rests,2020551711,rest,still,right,2.42,uart data3 460800 turned,uart data3 460800 turned,whole,0,0
+text,2020551511,rest,noise,right,1.88,uart data1 460800 turned,uart data1 460800 turned,whole,0,0
+text,2020551551,rest,noise,right,4.193,uart data2 57600,uart data2 57600,whole,0,0
+text,2020551591,rest,noise,right,18.366,uart data0 1000000 turned,uart data0 1000000 turned,whole,1200,0
+text,2020551631,rest,noise,right,5.652,uart data1 57600 turned,uart data1 57600 turned,whole,0,0
+text without rests,2020551671,rest,noise,right,1.518,uart data2 1000000,uart data2 1000000,whole,0,0
+text without rests,2020551711,rest,noise,right,7.438,uart data1 19200 turned,uart data1 19200 turned,whole,0,0
+pairs,2020551511,rest,noise,right,1.169,uart data1 1000000 turned,uart data1 1000000 turned,whole,0,0
+pairs,2020551551,rest,noise,right,0.804,uart data3 1000000,uart data3 1000000,whole,0,0
+pairs,2020551591,rest,noise,right,2.097,uart data2 115200 turned,uart data2 115200 turned,whole,0,0
+pairs,2020551631,rest,noise,right,1.435,uart data1 1000000,uart data1 1000000,whole,0,0
+pairs,2020551671,rest,noise,right,6.958,uart data3 38400 turned,uart data3 38400 turned,whole,42,0
+pairs without rests,2020551711,rest,noise,undecided,,uart data3 460800 turned,,,,
+text,2020551511,mid traffic,still,right,1.787,uart data1 460800 turned,uart data1 460800 turned,whole,150,0
+text,2020551551,mid traffic,still,right,3.838,uart data2 57600,uart data2 57600,whole,84,0
+text,2020551591,mid traffic,still,right,0.894,uart data0 1000000 turned,uart data0 1000000 turned,whole,429,0
+text,2020551631,mid traffic,still,right,2.254,uart data1 57600 turned,uart data1 57600 turned,whole,69,0
+text without rests,2020551671,mid traffic,still,right,0.808,uart data2 1000000,uart data2 1000000,whole,143,0
+text without rests,2020551711,mid traffic,still,undecided,,uart data1 19200 turned,,,,
+pairs,2020551511,mid traffic,still,right,0.891,uart data1 1000000 turned,uart data1 1000000 turned,whole,150,0
+pairs,2020551551,mid traffic,still,right,1.662,uart data3 1000000,uart data3 1000000,whole,360,0
+pairs,2020551591,mid traffic,still,right,4.091,uart data2 115200 turned,uart data2 115200 turned,whole,102,0
+pairs,2020551631,mid traffic,still,right,6.526,uart data1 1000000,uart data1 1000000,whole,900,0
+pairs,2020551671,mid traffic,still,right,6.488,uart data3 38400 turned,uart data3 38400 turned,whole,53,0
+pairs without rests,2020551711,mid traffic,still,undecided,,uart data3 460800 turned,,,,
+text,2020551511,mid traffic,noise,right,1.873,uart data1 460800 turned,uart data1 460800 turned,whole,150,0
+text,2020551551,mid traffic,noise,right,4.228,uart data2 57600,uart data2 57600,whole,84,0
+text,2020551591,mid traffic,noise,right,0.926,uart data0 1000000 turned,uart data0 1000000 turned,whole,446,0
+text,2020551631,mid traffic,noise,right,2.353,uart data1 57600 turned,uart data1 57600 turned,whole,69,0
+text without rests,2020551671,mid traffic,noise,right,0.824,uart data2 1000000,uart data2 1000000,whole,143,0
+text without rests,2020551711,mid traffic,noise,right,60.808,uart data1 19200 turned,uart data1 19200 turned,whole,136,0
+pairs,2020551511,mid traffic,noise,right,0.9,uart data1 1000000 turned,uart data1 1000000 turned,whole,150,0
+pairs,2020551551,mid traffic,noise,right,1.982,uart data3 1000000,uart data3 1000000,whole,450,0
+pairs,2020551591,mid traffic,noise,right,4.468,uart data2 115200 turned,uart data2 115200 turned,whole,97,0
+pairs,2020551631,mid traffic,noise,right,6.532,uart data1 1000000,uart data1 1000000,whole,900,0
+pairs,2020551671,mid traffic,noise,right,6.744,uart data3 38400 turned,uart data3 38400 turned,whole,53,0
+pairs without rests,2020551711,mid traffic,noise,undecided,,uart data3 460800 turned,,,,
+text,2020551547,rest,still,right,3.46,uart data1 460800,uart data1 460800,whole,0,0
+text without rests,2020551587,rest,still,right,4.283,uart data1 921600,uart data1 921600,whole,278,0
+text,2020551627,rest,still,right,2.097,uart data3 460800 turned,uart data3 460800 turned,whole,0,0
+text without rests,2020551667,rest,still,right,7.188,uart data1 19200 turned,uart data1 19200 turned,whole,0,0
+text,2020551707,rest,still,right,34.193,uart data2 38400,uart data2 38400,whole,131,0
+text,2020551747,rest,still,right,3.742,uart data1 115200,uart data1 115200,whole,0,0
+pairs,2020551547,rest,still,right,2.737,uart data3 115200,uart data3 115200,whole,0,0
+pairs,2020551587,rest,still,right,2.424,uart data0 460800,uart data0 460800,whole,0,0
+pairs without rests,2020551627,rest,still,right,1.019,uart data0 230400 turned,uart data0 230400 turned,whole,0,0
+pairs,2020551667,rest,still,right,23.304,uart data1 9600,uart data1 9600,whole,0,0
+pairs,2020551707,rest,still,right,0.961,uart data2 921600 turned,uart data2 921600 turned,whole,0,0
+pairs without rests,2020551747,rest,still,undecided,,uart data1 19200,,,,
+text,2020551547,rest,noise,right,3.153,uart data1 460800,uart data1 460800,whole,0,0
+text without rests,2020551587,rest,noise,right,29.294,uart data1 921600,uart data1 921600,whole,2408,0
+text,2020551627,rest,noise,undecided,,uart data3 460800 turned,,,,
+text without rests,2020551667,rest,noise,right,7.348,uart data1 19200 turned,uart data1 19200 turned,whole,64,0
+text,2020551707,rest,noise,right,34.19,uart data2 38400,uart data2 38400,whole,138,6
+text,2020551747,rest,noise,right,3.854,uart data1 115200,uart data1 115200,whole,0,0
+pairs,2020551547,rest,noise,right,2.76,uart data3 115200,uart data3 115200,whole,0,0
+pairs,2020551587,rest,noise,right,7.422,uart data0 460800,uart data0 460800,whole,300,0
+pairs without rests,2020551627,rest,noise,right,1.032,uart data0 230400 turned,uart data0 230400 turned,whole,0,0
+pairs,2020551667,rest,noise,right,198.926,uart data1 9600,uart data1 9600,whole,85,0
+pairs,2020551707,rest,noise,right,0.907,uart data2 921600 turned,uart data2 921600 turned,whole,0,0
+pairs without rests,2020551747,rest,noise,right,6.804,uart data1 19200,uart data1 19200,whole,43,0
+text,2020551547,mid traffic,still,right,2.993,uart data1 460800,uart data1 460800,whole,10,0
+text without rests,2020551587,mid traffic,still,right,0.82,uart data1 921600,uart data1 921600,whole,297,0
+text,2020551627,mid traffic,still,right,1.761,uart data3 460800 turned,uart data3 460800 turned,whole,198,0
+text without rests,2020551667,mid traffic,still,undecided,,uart data1 19200 turned,,,,
+text,2020551707,mid traffic,still,right,33.806,uart data2 38400,uart data2 38400,whole,175,3
+text,2020551747,mid traffic,still,right,3.748,uart data1 115200,uart data1 115200,whole,24,0
+pairs,2020551547,mid traffic,still,right,22.817,uart data3 115200,uart data3 115200,whole,300,0
+pairs,2020551587,mid traffic,still,right,2.292,uart data0 460800,uart data0 460800,whole,300,0
+pairs without rests,2020551627,mid traffic,still,right,5.54,uart data0 230400 turned,uart data0 230400 turned,whole,199,0
+pairs,2020551667,mid traffic,still,right,16.481,uart data1 9600,uart data1 9600,whole,3,0
+pairs,2020551707,mid traffic,still,right,6.625,uart data2 921600 turned,uart data2 921600 turned,whole,600,0
+pairs without rests,2020551747,mid traffic,still,undecided,,uart data1 19200,,,,
+text,2020551547,mid traffic,noise,right,3.307,uart data1 460800,uart data1 460800,whole,10,0
+text without rests,2020551587,mid traffic,noise,right,0.846,uart data1 921600,uart data1 921600,whole,297,0
+text,2020551627,mid traffic,noise,right,1.825,uart data3 460800 turned,uart data3 460800 turned,whole,198,0
+text without rests,2020551667,mid traffic,noise,right,26.635,uart data1 19200 turned,uart data1 19200 turned,whole,97,0
+text,2020551707,mid traffic,noise,right,33.8,uart data2 38400,uart data2 38400,whole,175,3
+text,2020551747,mid traffic,noise,right,3.857,uart data1 115200,uart data1 115200,whole,24,0
+pairs,2020551547,mid traffic,noise,right,22.817,uart data3 115200,uart data3 115200,whole,300,0
+pairs,2020551587,mid traffic,noise,right,2.292,uart data0 460800,uart data0 460800,whole,300,0
+pairs without rests,2020551627,mid traffic,noise,undecided,,uart data0 230400 turned,,,,
+pairs,2020551667,mid traffic,noise,right,16.481,uart data1 9600,uart data1 9600,whole,3,0
+pairs,2020551707,mid traffic,noise,right,6.628,uart data2 921600 turned,uart data2 921600 turned,whole,600,0
+pairs without rests,2020551747,mid traffic,noise,right,776.584,uart data1 19200,uart data1 19200,whole,0,0
+text,2020551512,rest,still,right,1.268,uart data1 921600 turned,uart data1 921600 turned,whole,0,0
+text without rests,2020551552,rest,still,right,1.192,uart data2 921600,uart data2 921600,whole,0,0
+text,2020551592,rest,still,right,12.19,uart data0 19200 turned,uart data0 19200 turned,whole,0,0
+text without rests,2020551632,rest,still,right,34.484,uart data2 38400 turned,uart data2 38400 turned,whole,134,2
+text,2020551672,rest,still,right,7.579,uart data0 57600 turned,uart data0 57600 turned,whole,0,0
+text,2020551712,rest,still,right,1.886,uart data1 921600 turned,uart data1 921600 turned,whole,0,0
+pairs,2020551512,rest,still,right,7.185,uart data2 19200,uart data2 19200,whole,0,0
+pairs without rests,2020551552,rest,still,right,1.595,uart data2 230400,uart data2 230400,whole,0,0
+pairs without rests,2020551592,rest,still,undecided,,uart data2 38400,,,,
+pairs,2020551632,rest,still,right,1.08,uart data1 1000000,uart data1 1000000,whole,0,0
+pairs,2020551672,rest,still,right,1.598,uart data3 230400,uart data3 230400,whole,0,0
+pairs without rests,2020551712,rest,still,right,2.689,uart data0 115200 turned,uart data0 115200 turned,whole,0,0
+text,2020551512,rest,noise,right,1.809,uart data1 921600 turned,uart data1 921600 turned,whole,0,0
+text without rests,2020551552,rest,noise,right,1.793,uart data2 921600,uart data2 921600,whole,164,0
+text,2020551592,rest,noise,right,12.577,uart data0 19200 turned,uart data0 19200 turned,whole,10,0
+text without rests,2020551632,rest,noise,right,43.451,uart data2 38400 turned,uart data2 38400 turned,whole,195,0
+text,2020551672,rest,noise,right,11.262,uart data0 57600 turned,uart data0 57600 turned,whole,0,0
+text,2020551712,rest,noise,right,1.966,uart data1 921600 turned,uart data1 921600 turned,whole,0,0
+pairs,2020551512,rest,noise,right,7.204,uart data2 19200,uart data2 19200,whole,0,0
+pairs without rests,2020551552,rest,noise,undecided,,uart data2 230400,,,,
+pairs without rests,2020551592,rest,noise,undecided,,uart data2 38400,,,,
+pairs,2020551632,rest,noise,right,4.238,uart data1 1000000,uart data1 1000000,whole,300,0
+pairs,2020551672,rest,noise,right,2.062,uart data3 230400,uart data3 230400,whole,0,0
+pairs without rests,2020551712,rest,noise,right,2.084,uart data0 115200 turned,uart data0 115200 turned,whole,0,0
+text,2020551512,mid traffic,still,right,1.262,uart data1 921600 turned,uart data1 921600 turned,whole,120,0
+text without rests,2020551552,mid traffic,still,right,0.811,uart data2 921600,uart data2 921600,whole,309,0
+text,2020551592,mid traffic,still,right,14.827,uart data0 19200 turned,uart data0 19200 turned,whole,6,0
+text without rests,2020551632,mid traffic,still,right,34.107,uart data2 38400 turned,uart data2 38400 turned,whole,181,0
+text,2020551672,mid traffic,still,right,7.537,uart data0 57600 turned,uart data0 57600 turned,whole,12,0
+text,2020551712,mid traffic,still,right,1.736,uart data1 921600 turned,uart data1 921600 turned,whole,85,0
+pairs,2020551512,mid traffic,still,right,12.497,uart data2 19200,uart data2 19200,whole,7,0
+pairs without rests,2020551552,mid traffic,still,undecided,,uart data2 230400,,,,
+pairs without rests,2020551592,mid traffic,still,undecided,,uart data2 38400,,,,
+pairs,2020551632,mid traffic,still,undecided,,uart data1 1000000,,,,
+pairs,2020551672,mid traffic,still,right,11.496,uart data3 230400,uart data3 230400,whole,300,0
+pairs without rests,2020551712,mid traffic,still,right,2.113,uart data0 115200 turned,uart data0 115200 turned,whole,74,0
+text,2020551512,mid traffic,noise,right,1.816,uart data1 921600 turned,uart data1 921600 turned,whole,120,0
+text without rests,2020551552,mid traffic,noise,right,0.824,uart data2 921600,uart data2 921600,whole,309,0
+text,2020551592,mid traffic,noise,right,14.75,uart data0 19200 turned,uart data0 19200 turned,whole,6,0
+text without rests,2020551632,mid traffic,noise,right,34.1,uart data2 38400 turned,uart data2 38400 turned,whole,181,0
+text,2020551672,mid traffic,noise,right,9.755,uart data0 57600 turned,uart data0 57600 turned,whole,14,0
+text,2020551712,mid traffic,noise,right,1.876,uart data1 921600 turned,uart data1 921600 turned,whole,85,0
+pairs,2020551512,mid traffic,noise,right,12.513,uart data2 19200,uart data2 19200,whole,7,0
+pairs without rests,2020551552,mid traffic,noise,undecided,,uart data2 230400,,,,
+pairs without rests,2020551592,mid traffic,noise,undecided,,uart data2 38400,,,,
+pairs,2020551632,mid traffic,noise,right,32.776,uart data1 1000000,uart data1 1000000,whole,3000,0
+pairs,2020551672,mid traffic,noise,undecided,,uart data3 230400,,,,
+pairs without rests,2020551712,mid traffic,noise,right,2.164,uart data0 115200 turned,uart data0 115200 turned,whole,74,0
+text,2020551513,rest,still,right,0.98,uart data0 230400,uart data0 230400,whole,0,0
+text without rests,2020551553,rest,still,right,34.6,uart data0 38400 turned,uart data0 38400 turned,whole,134,1
+text without rests,2020551593,rest,still,right,23.051,uart data1 57600,uart data1 57600,whole,131,0
+text without rests,2020551633,rest,still,right,2.788,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text,2020551673,rest,still,right,2.078,uart data1 115200 turned,uart data1 115200 turned,whole,0,0
+text,2020551713,rest,still,right,2.187,uart data3 921600 turned,uart data3 921600 turned,whole,0,0
+pairs without rests,2020551513,rest,still,right,1563.928,uart data0 9600,uart data0 9600,whole,0,0
+pairs,2020551553,rest,still,right,79.137,uart data0 38400 turned,uart data0 38400 turned,whole,300,0
+pairs without rests,2020551593,rest,still,right,2.174,uart data0 460800 turned,uart data0 460800 turned,whole,0,0
+pairs without rests,2020551633,rest,still,right,391.451,uart data0 38400,uart data0 38400,whole,0,0
+pairs,2020551673,rest,still,right,2.292,uart data1 460800,uart data1 460800,whole,0,0
+pairs,2020551713,rest,still,right,1.092,uart data0 921600,uart data0 921600,whole,0,0
+text,2020551513,rest,noise,right,0.92,uart data0 230400,uart data0 230400,whole,0,0
+text without rests,2020551553,rest,noise,right,6.984,uart data0 38400 turned,uart data0 38400 turned,whole,45,0
+text without rests,2020551593,rest,noise,right,4.017,uart data1 57600,uart data1 57600,whole,33,0
+text without rests,2020551633,rest,noise,right,3.937,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+text,2020551673,rest,noise,right,2.238,uart data1 115200 turned,uart data1 115200 turned,whole,40,0
+text,2020551713,rest,noise,right,6.974,uart data3 921600 turned,uart data3 921600 turned,whole,164,0
+pairs without rests,2020551513,rest,noise,right,1563.928,uart data0 9600,uart data0 9600,whole,0,0
+pairs,2020551553,rest,noise,right,317.099,uart data0 38400 turned,uart data0 38400 turned,whole,1200,0
+pairs without rests,2020551593,rest,noise,right,2.235,uart data0 460800 turned,uart data0 460800 turned,whole,0,0
+pairs without rests,2020551633,rest,noise,undecided,,uart data0 38400,,,,
+pairs,2020551673,rest,noise,right,8.312,uart data1 460800,uart data1 460800,whole,300,0
+pairs,2020551713,rest,noise,right,1.121,uart data0 921600,uart data0 921600,whole,0,0
+text,2020551513,mid traffic,still,right,0.936,uart data0 230400,uart data0 230400,whole,145,0
+text without rests,2020551553,mid traffic,still,right,33.8,uart data0 38400 turned,uart data0 38400 turned,whole,181,0
+text without rests,2020551593,mid traffic,still,right,22.555,uart data1 57600,uart data1 57600,whole,183,0
+text without rests,2020551633,mid traffic,still,right,2.1,uart data3 115200 turned,uart data3 115200 turned,whole,96,0
+text,2020551673,mid traffic,still,right,2.228,uart data1 115200 turned,uart data1 115200 turned,whole,60,0
+text,2020551713,mid traffic,still,right,1.742,uart data3 921600 turned,uart data3 921600 turned,whole,89,0
+pairs without rests,2020551513,mid traffic,still,right,1562.097,uart data0 9600,uart data0 9600,whole,0,0
+pairs,2020551553,mid traffic,still,right,233.908,uart data0 38400 turned,uart data0 38400 turned,whole,900,0
+pairs without rests,2020551593,mid traffic,still,right,1.838,uart data0 460800 turned,uart data0 460800 turned,whole,282,0
+pairs without rests,2020551633,mid traffic,still,right,388.683,uart data0 38400,uart data0 38400,whole,0,0
+pairs,2020551673,mid traffic,still,right,6.139,uart data1 460800,uart data1 460800,whole,300,0
+pairs,2020551713,mid traffic,still,right,0.814,uart data0 921600,uart data0 921600,whole,240,0
+text,2020551513,mid traffic,noise,right,0.952,uart data0 230400,uart data0 230400,whole,145,0
+text without rests,2020551553,mid traffic,noise,right,33.78,uart data0 38400 turned,uart data0 38400 turned,whole,182,0
+text without rests,2020551593,mid traffic,noise,right,22.545,uart data1 57600,uart data1 57600,whole,178,0
+text without rests,2020551633,mid traffic,noise,right,2.148,uart data3 115200 turned,uart data3 115200 turned,whole,53,0
+text,2020551673,mid traffic,noise,right,2.366,uart data1 115200 turned,uart data1 115200 turned,whole,60,0
+text,2020551713,mid traffic,noise,right,2.635,uart data3 921600 turned,uart data3 921600 turned,whole,155,0
+pairs without rests,2020551513,mid traffic,noise,right,1562.097,uart data0 9600,uart data0 9600,whole,0,0
+pairs,2020551553,mid traffic,noise,right,233.908,uart data0 38400 turned,uart data0 38400 turned,whole,900,0
+pairs without rests,2020551593,mid traffic,noise,right,1.918,uart data0 460800 turned,uart data0 460800 turned,whole,282,0
+pairs without rests,2020551633,mid traffic,noise,right,388.686,uart data0 38400,uart data0 38400,whole,0,0
+pairs,2020551673,mid traffic,noise,undecided,,uart data1 460800,,,,
+pairs,2020551713,mid traffic,noise,right,0.82,uart data0 921600,uart data0 921600,whole,240,0
+text without rests,2020551514,rest,still,right,2.74,uart data2 115200,uart data2 115200,whole,0,0
+text,2020551554,rest,still,right,2.366,uart data1 1000000,uart data1 1000000,whole,0,0
+text,2020551594,rest,still,right,2.113,uart data1 230400,uart data1 230400,whole,0,0
+text,2020551634,rest,still,right,136.907,uart data0 9600 turned,uart data0 9600 turned,whole,131,0
+text,2020551674,rest,still,right,1.588,uart data2 230400,uart data2 230400,whole,0,0
+text,2020551714,rest,still,right,2.049,uart data1 460800 turned,uart data1 460800 turned,whole,0,0
+pairs,2020551514,rest,still,right,2.555,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+pairs,2020551554,rest,still,undecided,,uart data2 57600,,,,
+pairs without rests,2020551594,rest,still,right,782.19,uart data3 19200 turned,uart data3 19200 turned,whole,0,0
+pairs,2020551634,rest,still,right,1.371,uart data3 921600 turned,uart data3 921600 turned,whole,0,0
+pairs,2020551674,rest,still,right,1.387,uart data0 230400,uart data0 230400,whole,0,0
+pairs,2020551714,rest,still,right,0.872,uart data2 1000000,uart data2 1000000,whole,0,0
+text without rests,2020551514,rest,noise,right,4.148,uart data2 115200,uart data2 115200,whole,0,0
+text,2020551554,rest,noise,right,8.936,uart data1 1000000,uart data1 1000000,whole,305,0
+text,2020551594,rest,noise,right,2.161,uart data1 230400,uart data1 230400,whole,0,0
+text,2020551634,rest,noise,right,136.424,uart data0 9600 turned,uart data0 9600 turned,whole,138,5
+text,2020551674,rest,noise,right,2.036,uart data2 230400,uart data2 230400,whole,0,0
+text,2020551714,rest,noise,right,1.966,uart data1 460800 turned,uart data1 460800 turned,whole,0,0
+pairs,2020551514,rest,noise,right,2.555,uart data2 230400 turned,uart data2 230400 turned,whole,0,0
+pairs,2020551554,rest,noise,undecided,,uart data2 57600,,,,
+pairs without rests,2020551594,rest,noise,right,782.011,uart data3 19200 turned,uart data3 19200 turned,whole,0,0
+pairs,2020551634,rest,noise,right,1.4,uart data3 921600 turned,uart data3 921600 turned,whole,0,0
+pairs,2020551674,rest,noise,right,1.985,uart data0 230400,uart data0 230400,whole,0,0
+pairs,2020551714,rest,noise,right,0.811,uart data2 1000000,uart data2 1000000,whole,0,0
+text without rests,2020551514,mid traffic,still,right,11.24,uart data2 115200,uart data2 115200,whole,219,0
+text,2020551554,mid traffic,still,right,1.592,uart data1 1000000,uart data1 1000000,whole,92,0
+text,2020551594,mid traffic,still,right,1.985,uart data1 230400,uart data1 230400,whole,33,0
+text,2020551634,mid traffic,still,right,136.289,uart data0 9600 turned,uart data0 9600 turned,whole,176,8
+text,2020551674,mid traffic,still,right,0.926,uart data2 230400,uart data2 230400,whole,161,0
+text,2020551714,mid traffic,still,right,1.988,uart data1 460800 turned,uart data1 460800 turned,whole,134,0
+pairs,2020551514,mid traffic,still,right,0.974,uart data2 230400 turned,uart data2 230400 turned,whole,11,0
+pairs,2020551554,mid traffic,still,undecided,,uart data2 57600,,,,
+pairs without rests,2020551594,mid traffic,still,right,776.728,uart data3 19200 turned,uart data3 19200 turned,whole,0,0
+pairs,2020551634,mid traffic,still,right,1.153,uart data3 921600 turned,uart data3 921600 turned,whole,300,0
+pairs,2020551674,mid traffic,still,right,1.179,uart data0 230400,uart data0 230400,whole,30,0
+pairs,2020551714,mid traffic,still,right,0.795,uart data2 1000000,uart data2 1000000,whole,353,0
+text without rests,2020551514,mid traffic,noise,right,11.236,uart data2 115200,uart data2 115200,whole,219,0
+text,2020551554,mid traffic,noise,right,1.678,uart data1 1000000,uart data1 1000000,whole,92,0
+text,2020551594,mid traffic,noise,right,2.036,uart data1 230400,uart data1 230400,whole,33,0
+text,2020551634,mid traffic,noise,right,136.305,uart data0 9600 turned,uart data0 9600 turned,whole,176,8
+text,2020551674,mid traffic,noise,right,0.942,uart data2 230400,uart data2 230400,whole,161,0
+text,2020551714,mid traffic,noise,right,3.633,uart data1 460800 turned,uart data1 460800 turned,whole,223,0
+pairs,2020551514,mid traffic,noise,right,0.974,uart data2 230400 turned,uart data2 230400 turned,whole,11,0
+pairs,2020551554,mid traffic,noise,undecided,,uart data2 57600,,,,
+pairs without rests,2020551594,mid traffic,noise,right,776.51,uart data3 19200 turned,uart data3 19200 turned,whole,0,0
+pairs,2020551634,mid traffic,noise,right,1.198,uart data3 921600 turned,uart data3 921600 turned,whole,300,0
+pairs,2020551674,mid traffic,noise,right,1.185,uart data0 230400,uart data0 230400,whole,30,0
+pairs,2020551714,mid traffic,noise,right,0.84,uart data2 1000000,uart data2 1000000,whole,353,0
+text,2020551515,rest,still,right,6.843,uart data0 38400,uart data0 38400,whole,0,0
+text,2020551555,rest,still,right,1.553,uart data3 1000000 turned,uart data3 1000000 turned,whole,0,0
+text,2020551595,rest,still,right,0.945,uart data1 1000000 turned,uart data1 1000000 turned,whole,0,0
+text without rests,2020551635,rest,still,right,1.912,uart data3 460800 turned,uart data3 460800 turned,whole,0,0
+text without rests,2020551675,rest,still,right,135.457,uart data1 9600 turned,uart data1 9600 turned,whole,132,1
+text without rests,2020551715,rest,still,right,2.244,uart data2 460800 turned,uart data2 460800 turned,whole,0,0
+pairs without rests,2020551515,rest,still,right,4.244,uart data3 38400 turned,uart data3 38400 turned,whole,0,0
+pairs,2020551555,rest,still,right,1.419,uart data3 921600,uart data3 921600,whole,0,0
+pairs,2020551595,rest,still,right,12.667,uart data2 38400,uart data2 38400,whole,0,0
+pairs,2020551635,rest,still,right,2.331,uart data1 115200,uart data1 115200,whole,0,0
+pairs,2020551675,rest,still,right,4.097,uart data3 38400 turned,uart data3 38400 turned,whole,0,0
+pairs without rests,2020551715,rest,still,right,2.337,uart data3 115200,uart data3 115200,whole,0,0
+text,2020551515,rest,noise,right,6.872,uart data0 38400,uart data0 38400,whole,72,0
+text,2020551555,rest,noise,right,29.086,uart data3 1000000 turned,uart data3 1000000 turned,whole,2550,0
+text,2020551595,rest,noise,right,0.875,uart data1 1000000 turned,uart data1 1000000 turned,whole,0,0
+text without rests,2020551635,rest,noise,right,17.15,uart data3 460800 turned,uart data3 460800 turned,whole,718,0
+text without rests,2020551675,rest,noise,right,135.083,uart data1 9600 turned,uart data1 9600 turned,whole,164,1
+text without rests,2020551715,rest,noise,right,26.974,uart data2 460800 turned,uart data2 460800 turned,whole,1257,0
+pairs without rests,2020551515,rest,noise,right,6.798,uart data3 38400 turned,uart data3 38400 turned,whole,0,0
+pairs,2020551555,rest,noise,right,21.515,uart data3 921600,uart data3 921600,whole,1500,0
+pairs,2020551595,rest,noise,right,48.024,uart data2 38400,uart data2 38400,whole,74,0
+pairs,2020551635,rest,noise,right,2.04,uart data1 115200,uart data1 115200,whole,0,0
+pairs,2020551675,rest,noise,right,6.625,uart data3 38400 turned,uart data3 38400 turned,whole,0,0
+pairs without rests,2020551715,rest,noise,right,2.356,uart data3 115200,uart data3 115200,whole,0,0
+text,2020551515,mid traffic,still,right,6.587,uart data0 38400,uart data0 38400,whole,75,0
+text,2020551555,mid traffic,still,right,0.878,uart data3 1000000 turned,uart data3 1000000 turned,whole,390,0
+text,2020551595,mid traffic,still,right,3.422,uart data1 1000000 turned,uart data1 1000000 turned,whole,317,0
+text without rests,2020551635,mid traffic,still,right,8.062,uart data3 460800 turned,uart data3 460800 turned,whole,622,0
+text without rests,2020551675,mid traffic,still,right,136.292,uart data1 9600 turned,uart data1 9600 turned,whole,174,0
+text without rests,2020551715,mid traffic,still,right,3.368,uart data2 460800 turned,uart data2 460800 turned,whole,382,0
+pairs without rests,2020551515,mid traffic,still,right,6.705,uart data3 38400 turned,uart data3 38400 turned,whole,48,0
+pairs,2020551555,mid traffic,still,right,1.201,uart data3 921600,uart data3 921600,whole,300,0
+pairs,2020551595,mid traffic,still,right,12.081,uart data2 38400,uart data2 38400,whole,16,0
+pairs,2020551635,mid traffic,still,right,2.014,uart data1 115200,uart data1 115200,whole,30,0
+pairs,2020551675,mid traffic,still,right,6.58,uart data3 38400 turned,uart data3 38400 turned,whole,30,0
+pairs without rests,2020551715,mid traffic,still,right,2.059,uart data3 115200,uart data3 115200,whole,50,0
+text,2020551515,mid traffic,noise,right,6.744,uart data0 38400,uart data0 38400,whole,75,0
+text,2020551555,mid traffic,noise,right,0.91,uart data3 1000000 turned,uart data3 1000000 turned,whole,390,0
+text,2020551595,mid traffic,noise,right,3.451,uart data1 1000000 turned,uart data1 1000000 turned,whole,310,0
+text without rests,2020551635,mid traffic,noise,right,62.273,uart data3 460800 turned,uart data3 460800 turned,whole,2822,0
+text without rests,2020551675,mid traffic,noise,right,136.318,uart data1 9600 turned,uart data1 9600 turned,whole,174,0
+text without rests,2020551715,mid traffic,noise,right,4.702,uart data2 460800 turned,uart data2 460800 turned,whole,450,0
+pairs without rests,2020551515,mid traffic,noise,right,12.958,uart data3 38400 turned,uart data3 38400 turned,whole,116,0
+pairs,2020551555,mid traffic,noise,right,21.832,uart data3 921600,uart data3 921600,whole,1800,0
+pairs,2020551595,mid traffic,noise,right,15.384,uart data2 38400,uart data2 38400,whole,16,0
+pairs,2020551635,mid traffic,noise,right,2.132,uart data1 115200,uart data1 115200,whole,30,0
+pairs,2020551675,mid traffic,noise,right,12.344,uart data3 38400 turned,uart data3 38400 turned,whole,30,0
+pairs without rests,2020551715,mid traffic,noise,right,2.088,uart data3 115200,uart data3 115200,whole,50,0
+text,2020551516,rest,still,right,1.988,uart data2 921600,uart data2 921600,whole,0,0
+text,2020551556,rest,still,right,2.244,uart data0 1000000,uart data0 1000000,whole,0,0
+text,2020551596,rest,still,right,2.382,uart data2 115200 turned,uart data2 115200 turned,whole,0,0
+text,2020551636,rest,still,right,9.841,uart data2 19200 turned,uart data2 19200 turned,whole,0,0
+text,2020551676,rest,still,right,34.58,uart data2 38400,uart data2 38400,whole,138,6
+text,2020551716,rest,still,right,4.513,uart data2 57600,uart data2 57600,whole,0,0
+pairs without rests,2020551516,rest,still,right,2.276,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+pairs,2020551556,rest,still,right,1.598,uart data1 921600,uart data1 921600,whole,0,0
+pairs,2020551596,rest,still,right,314.782,uart data0 19200 turned,uart data0 19200 turned,whole,641,0
+pairs,2020551636,rest,still,undecided,,uart data1 9600,,,,
+pairs,2020551676,rest,still,right,2.216,uart data3 460800,uart data3 460800,whole,0,0
+pairs,2020551716,rest,still,right,1.403,uart data1 921600,uart data1 921600,whole,0,0
+text,2020551516,rest,noise,right,29.374,uart data2 921600,uart data2 921600,whole,900,0
+text,2020551556,rest,noise,right,2.318,uart data0 1000000,uart data0 1000000,whole,0,0
+text,2020551596,rest,noise,right,2.408,uart data2 115200 turned,uart data2 115200 turned,whole,0,0
+text,2020551636,rest,noise,right,34.478,uart data2 19200 turned,uart data2 19200 turned,whole,27,0
+text,2020551676,rest,noise,right,6.76,uart data2 38400,uart data2 38400,whole,0,0
+text,2020551716,rest,noise,right,4.545,uart data2 57600,uart data2 57600,whole,0,0
+pairs without rests,2020551516,rest,noise,right,2.12,uart data3 115200 turned,uart data3 115200 turned,whole,0,0
+pairs,2020551556,rest,noise,right,3.124,uart data1 921600,uart data1 921600,whole,0,0
+pairs,2020551596,rest,noise,right,314.782,uart data0 19200 turned,uart data0 19200 turned,whole,641,0
+pairs,2020551636,rest,noise,undecided,,uart data1 9600,,,,
+pairs,2020551676,rest,noise,right,10.75,uart data3 460800,uart data3 460800,whole,360,0
+pairs,2020551716,rest,noise,right,21.227,uart data1 921600,uart data1 921600,whole,1800,0
+text,2020551516,mid traffic,still,right,1.595,uart data2 921600,uart data2 921600,whole,129,0
+text,2020551556,mid traffic,still,right,1.556,uart data0 1000000,uart data0 1000000,whole,25,0
+text,2020551596,mid traffic,still,right,2.084,uart data2 115200 turned,uart data2 115200 turned,whole,113,0
+text,2020551636,mid traffic,still,right,11.451,uart data2 19200 turned,uart data2 19200 turned,whole,4,0
+text,2020551676,mid traffic,still,right,34.1,uart data2 38400,uart data2 38400,whole,179,0
+text,2020551716,mid traffic,still,right,3.806,uart data2 57600,uart data2 57600,whole,30,0
+pairs without rests,2020551516,mid traffic,still,right,2.046,uart data3 115200 turned,uart data3 115200 turned,whole,140,0
+pairs,2020551556,mid traffic,still,right,1.099,uart data1 921600,uart data1 921600,whole,90,0
+pairs,2020551596,mid traffic,still,right,155.457,uart data0 19200 turned,uart data0 19200 turned,whole,338,0
+pairs,2020551636,mid traffic,still,undecided,,uart data1 9600,,,,
+pairs,2020551676,mid traffic,still,right,0.808,uart data3 460800,uart data3 460800,whole,120,0
+pairs,2020551716,mid traffic,still,right,1.464,uart data1 921600,uart data1 921600,whole,300,0
+text,2020551516,mid traffic,noise,right,1.745,uart data2 921600,uart data2 921600,whole,129,0
+text,2020551556,mid traffic,noise,right,1.633,uart data0 1000000,uart data0 1000000,whole,25,0
+text,2020551596,mid traffic,noise,right,2.11,uart data2 115200 turned,uart data2 115200 turned,whole,113,0
+text,2020551636,mid traffic,noise,right,11.451,uart data2 19200 turned,uart data2 19200 turned,whole,4,0
+text,2020551676,mid traffic,noise,right,34.078,uart data2 38400,uart data2 38400,whole,179,0
+text,2020551716,mid traffic,noise,right,3.822,uart data2 57600,uart data2 57600,whole,30,0
+pairs without rests,2020551516,mid traffic,noise,right,2.18,uart data3 115200 turned,uart data3 115200 turned,whole,140,0
+pairs,2020551556,mid traffic,noise,right,1.659,uart data1 921600,uart data1 921600,whole,90,0
+pairs,2020551596,mid traffic,noise,right,313.23,uart data0 19200 turned,uart data0 19200 turned,whole,641,0
+pairs,2020551636,mid traffic,noise,right,227.361,uart data1 9600,uart data1 9600,whole,249,0
+pairs,2020551676,mid traffic,noise,right,0.817,uart data3 460800,uart data3 460800,whole,120,0
+pairs,2020551716,mid traffic,noise,right,1.464,uart data1 921600,uart data1 921600,whole,300,0

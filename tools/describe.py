@@ -19,6 +19,8 @@ MEMORY = range(288, 512)        # words free for a program, pages of slots nobod
 TAPE = 480                      # changes our tape holds, less a few
 HOST = 260                      # clocks a host takes for a word once a queue is full
 ACTS = {"+": "add", "-": "sub", "^": "xor"}
+EARLY, LAND = 2, 3              # a device with a clock leaves its tape one edge before its answer, or before a last bit of a request
+TRIES = 0, 1, EARLY, LAND       # a simplest program comes first, then one which counts each clock
 
 
 class Run:
@@ -33,8 +35,11 @@ class Run:
 class Maker:
     """collects lines of a program, and `path`, its steps in time"""
 
-    def __init__(self, sheet, role, turn=0.5, boost=False, ahead=12, helped=False):
+    def __init__(self, sheet, role, turn=0.5, boost=False, ahead=12, helped=False, tight=0):
         self.s, self.role, self.turn, self.boost, self.ahead = sheet, role, turn, boost, ahead
+        self.tight = tight              # above 0 for a protocol which a simpler program cannot play, see TRIES
+        self.remain = ""                # loads an answer but for its first bit, which goes out while a device lands
+        self.landed = False             # a device is back on pads before its request has ended
         self.helped = helped            # a second thread makes words of an answer
         self.made, self.extra, self.side = set(), [], []
         self.lines, self.path, self.have, self.labels = [], [], {}, 0
@@ -59,14 +64,14 @@ class Maker:
     def op(self, *texts, note=""):
         for text in texts:
             self.line(text, note)
-            self.path.append(("op",))
+            self.path.append(("op", text.split()[0] in ("ld", "st", "push", "pull")))
 
     def wait(self, ops, first):
         """so many instructions, then an event due so many clocks after one before"""
-        self.path += [("op",)] * ops + ([("drive", first, first)] if first is not None else [])
+        self.path += [("op", False)] * ops + ([("drive", first, first)] if first is not None else [])
 
     def hear(self, text, clocks, quiet=False, note=""):
-        """a burst in tape time, which lasts so many clocks of a line"""
+        """a burst in tape time, which lasts so many clocks of a line, `quiet` is True if its levels stay, or how many changes come in a clock"""
         self.line(text, note)
         self.path.append(("hear", clocks, quiet))
 
@@ -128,9 +133,10 @@ class Maker:
             first()
             self.op(f"dec z, word{self.labels + 1}", f"jmp {done}")
         lines, labels, keep, outer, soon = len(self.lines), self.labels, dict(self.have), self.path, self.code.soon
+        off = dict(self.code.off)
         while True:
             del self.lines[lines:]
-            self.labels, self.have, self.path, self.code.soon = labels, dict(keep), [], soon
+            self.labels, self.have, self.path, self.code.soon, self.code.off = labels, dict(keep), [], soon, dict(off)
             top = self.name("word")
             self.lines.append(f"{top}:")
             body()
@@ -379,8 +385,12 @@ class Maker:
             elif not f.name:                # all that can be done before a check comes is done by then
                 self.total(run)
                 self.count_ahead()
-                self.word(f)
-                self.op("xor x, y", "claim x == 0")
+                whole = not (self.code.mixed_in or self.code.uneven or self.code.slow())     # a word comes in as one burst
+                if self.tight and whole and (self.s.select or self.code.still()[0]):
+                    self.match(f)       # what goes on after a wrong bit should not look like a rest
+                else:
+                    self.word(f)
+                    self.op("xor x, y", "claim x == 0")
                 self.lose("x")
             else:
                 self.word(f)
@@ -398,6 +408,25 @@ class Maker:
                 begun = True
             known.add(f.name)
             self.answer(known)
+
+    def match(self, f):
+        """a check in x is compared bit by bit as it comes in, so nothing is left to do after its last bit"""
+        cuts, low = self.pieces(f), self.s.low_first
+        self.op("mov y, x")
+        for at, n, par in cuts:
+            if self.tight == LAND and cuts[1:] == [(0, 0, True)] and lands(self):       # a last bit is a parity bit alone
+                self.op("mov io, y")
+                self.piece(f, None, *cuts[1])
+                land(self, n, 0)
+                return
+            self.piece(f, None, at, n, par)
+            if self.tight == LAND and (at, n, par) == cuts[-1] and lands(self):
+                self.op("mov io, q" if low else "shr io, q, 1")
+                land(self, n + par - 1, n + par - 1 if low else 0)
+                return
+            self.op(f"mov {self.code.held}, q")
+            self.lose("p", "q")
+            self.code.same(n + par)
 
     def count_ahead(self):
         """z for an answer, once nothing else needs z"""
@@ -457,11 +486,24 @@ class Maker:
         if self.code.turned:
             self.op(f"xor q, {(1 << n + par) - 1}")
 
-    def give(self, fields, due=0):
-        """fields of a frame go out, `due` is a time for its first number if it has one of its own"""
+    def give(self, fields, due=0, rest=None):
+        """fields of a frame go out, `due` is a time for its first number if it has one of its own
+
+        `rest` loads all but a first bit of this number, if that bit is out"""
+        if self.tight and self.code.chains:
+            self.chain(fields)
+            return
+
         def say(n, load, due):
+            nonlocal rest
+            if rest:
+                n, load, rest = n - 1, rest, None
+                if not n:
+                    return
             self.code.say(n, load, *([due] if due != 0 else []))
-        for f in fields:
+        fields, held = list(fields), None
+        while fields:
+            f = fields.pop(0)
             cuts = self.pieces(f)
             if f.value is not None and not f.times:
                 for c in cuts:
@@ -473,13 +515,92 @@ class Maker:
             def body(due=0):
                 self.path.append(("need", f))
                 for c, place in zip(cuts, self.sent[f]):
-                    say(c[1] + c[2], lambda reg, place=place: self.op(f"ld {reg}, {place}"), due)
+                    take = "mov {}, y" if f is held else f"ld {{}}, {place}"
+                    say(c[1] + c[2], lambda reg, take=take: self.op(take.format(reg)), due)
                     due = 0
-            if f.times:
-                self.loop(f, body, (lambda: body(due)) if due != 0 else None)
+            sizes = {n + par for _, n, par in cuts}
+            if f.times and self.tight and self.code.flows and not rest and self.s.words(f)[0] and len(sizes) == 1:
+                more = []               # fields right behind may belong to this stream too
+                while fields and not fields[0].times and {n + par for _, n, par in self.pieces(fields[0])} == sizes:
+                    more.append(fields.pop(0))
+                if fields and not fields[0].times and fields[0].value is None and len(self.pieces(fields[0])) == 1:
+                    held = fields[0]    # y holds this number before a stream ends
+                self.flow(f, cuts, more, held, due)
+            elif f.times:
+                self.loop(f, body, (lambda: body(due)) if due != 0 or rest else None)
             else:
                 body(due)
             due = 0
+
+    def chain(self, fields):
+        """fields of a code whose bits differ in length, where a next number is loaded while a last mark before it stands"""
+        rows = []                       # for each number of a field its bits and what loads it
+        for f in fields:
+            cuts = self.pieces(f)
+            texts = [f"ld y, {place}" for place in self.sent[f]] if f in self.sent else [f"mov y, {self.constant(f, c)}" for c in cuts]
+            rows.append([(n + par, text) for (_, n, par), text in zip(cuts, texts)])
+
+        def load(f, n, text):
+            if f:                       # a first number of this field
+                self.path.append(("need", f))
+            self.op(text, *([f"mov x, {n - 1}"] if n > 1 else []))
+        self.path.append(("left", self.code.space))
+        ready = False                   # y holds a next number
+        for i, (f, row) in enumerate(zip(fields, rows)):
+            if not ready:
+                load(f, *row[0])
+            after = [(None, *number) for number in row[1:]]
+            if f.times:                 # z counts down behind this
+                n, text = row[0]
+                base, _, at = text[:-1].rpartition("+")
+                after.append((f, n, f"{base}+{int(at) - 1}]"))
+                top, done, path = self.name("word"), self.name("done"), self.path
+                if self.s.words(f)[0] == 0:
+                    self.code.marks()           # a jump past all words skips this too
+                    self.op(f"beq z, 0, {done}")
+                self.path = []
+                self.lines.append(f"{top}:")
+            elif i + 1 < len(rows):
+                after.append((fields[i + 1], *rows[i + 1][0]))
+            else:
+                after.append(None)
+            for (n, _), then in zip(row, after):
+                self.code.bits(n, lambda then=then: then and load(*then))
+            ready = not f.times
+            if f.times:
+                self.op(f"dec z, {top}")
+                self.path = path + [("loop", f, self.path, False)]
+                self.lines.append(f"{done}:")
+        self.lose("p", "q", "x", "y")
+
+    def flow(self, f, cuts, more, held, due):
+        """words of a field go out as one stream, so there is no time between two of these in which a next one has to be loaded"""
+        n, code = cuts[0][1] + cuts[0][2], self.code
+        words = [f"ld io, {place}" for place in self.sent[f]]
+        top, on, last = self.name("word"), self.name("on"), ("drive", None, code.lasts(len(cuts) * n))
+        self.path.append(("need", f))
+        self.op(words[0])
+        self.drive(f"do {n} stream {{ {code.out} }}", code.starts(due))
+        for word in words[1:] + [f"jmp {on}"]:
+            self.line(word)
+        self.lines.append(f"{top}:")
+        for word in words:
+            self.line(word)
+        self.lines.append(f"{on}:")
+        self.line(f"dec z, {top}")
+        self.path.append(("loop", f, [("need", f), last], True))        # a next word is loaded as soon as one before has begun
+        for g in more:
+            cuts = self.pieces(g)
+            for c, place in zip(cuts, self.sent.get(g, cuts)):
+                self.line(f"ld io, {place}" if g.value is None else f"mov io, {self.constant(g, c)}")
+            self.path += [("need", g), last]
+            last = "drive", None, code.lasts(len(cuts) * n)
+        if held:
+            self.line(f"ld y, {self.sent[held][0]}")
+            self.lose("y")
+            self.path.append(("need", held))
+        self.path.append(last)
+        self.op("sync")                 # takes a turn more once a stream has ended
 
     def ready(self, fields):
         """z counts words of a frame before it starts, so nothing but its bits takes time"""
@@ -489,7 +610,7 @@ class Maker:
 
     # ---- what a device answers ----
     def needs(self, f):
-        if not f.name:
+        if not f.name or self.tight and f.value is not None and not f.times:    # a constant waits for nothing
             return set()
         return names_in(f.expr) | ({f.times[0]} - {None} if f.times else set())
 
@@ -694,6 +815,8 @@ def device(m):
     else:
         inside = c.still()[0] * (1 + s.error)       # a rest longer than any within a frame
         least = (inside + s.gap) / 2 if 0 < inside < s.gap else 0.7 * s.gap
+        if m.tight == LAND:         # a clock may have stopped within an answer
+            m.op(f"pin {c.talk_on}, off")
         c.quiet(least)
         left = gap - least * c.t
     c.settle()
@@ -709,7 +832,8 @@ def device(m):
     c.body()
     m.take(s.send, m.run)
     m.path.append(("asked",))
-    c.finish()
+    if not m.landed:
+        c.finish()
     if s.reply:
         reply(m)
         m.op("mode tape")           # nothing is missed while values go to a host
@@ -720,6 +844,60 @@ def device(m):
     m.lines += m.extra
 
 
+def lands(m):
+    """whether a device can be back on pads before a last bit of a request, and an answer right behind it needs its first word"""
+    f = m.s.reply[0] if m.role == "device" and m.s.code == "clock" and m.s.reply else None
+    return f and m.counted and (m.s.after[0] > 0 or f not in m.made and (not f.times or m.s.words(f)[0] > 0))
+
+
+def land(m, n, place):
+    """n bits of a request have to be as in io, and a last one as in q at this place, before which a device goes back to pads
+
+    so nothing is left to do after that bit but to load an answer, and if this starts at once its first bit goes out
+    within that same burst, so each level of both bits has lines of its own"""
+    s, c, low = m.s, m.code, m.s.low_first
+    f, now, on = s.reply[0], not s.after[0], m.name("on")
+    cut = m.pieces(f)[0]
+    top, known = 0 if low else cut[1] + cut[2] - 1, f.value is not None and not f.times
+
+    def each(reg, bit, then):
+        one, path, have = m.name("one"), m.path, m.have
+        m.op(f"bset {reg}, {bit}, {one}")
+        path = list(m.path)
+        for level in (0, 1):
+            m.path, m.have = list(path), dict(have)
+            if level:
+                m.lines.append(f"{one}:")
+            then(level)
+
+    def last(act):
+        def bits(level):
+            m.set("p", c.hold)
+            c.same(n)
+            m.wire(**{"in": m.wired("uio", "data"), "ck": m.wired("uio", "clock"), "out": c.talk_on})
+            m.mode(*c.tx(), "" if s.select else "limit")
+            m.drive(f"do 1 {{ {c.take}: is{level} ; {c.shift}: {act} }}", c.soonest(2))
+            m.op(f"jmp {on}")
+        each("q", place, bits)
+
+    m.lose("p", "q")
+    if not now:
+        last("")
+    elif known:
+        v = m.constant(f, cut)
+        m.remain = f"mov io, {v >> 1 if low else v}"
+        last(f"d{v >> top & 1}")
+    else:
+        m.remain = f"ld io, {m.sent[f][0]}"
+        m.op(f"ld p, {m.sent[f][0]}")
+        if low:
+            m.remain = f"ld io, [{m.cell('rest')}]"
+            m.op("shr y, p, 1", f"st y, [{m.cell('rest')}]")
+        each("p", top, lambda level: last(f"d{level}"))
+    m.lines.append(f"{on}:")
+    m.landed = True
+
+
 def reply(m):
     """a device answers"""
     s, c = m.s, m.code
@@ -727,23 +905,39 @@ def reply(m):
         m.ready(s.reply)
     a, b = s.after
     if s.code == "clock":
-        if a:
-            m.set("p", max(2, c.T // 4))
-        late = 1                    # a first of these edges comes after half a clock
-        for k in chunks(a):
-            m.hear(f"do {k} {{ {c.shift}: }}", c.soonest(2 * k - late))
-            late = 0
-        m.wire(ck=m.wired("uio", "clock"), out=c.talk_on)
-        m.mode(*c.tx())
-        m.give(s.reply, due=c.soonest(2 if a else 1))
-        m.set("p", max(2, c.T // 4))
-        m.drive(f"do 1 {{ {c.take}: ; p: dz }}", c.soonest(1))
+        hold = c.hold if m.tight else max(2, c.T // 4)
+        if m.landed:                # one edge has passed
+            for k in chunks(max(a - 1, 0)):
+                m.drive(f"do {k} {{ {c.shift}: }}", c.soonest(2), clocks=c.soonest(2 * k))
+        else:
+            if a:
+                m.set("p", hold)
+            late = 1                # a first of these edges comes after half a clock
+            early = m.tight == EARLY    # a last one comes on a pad, and wires change before
+            for k in chunks(a - early):
+                m.hear(f"do {k} {{ {c.shift}: }}", c.soonest(2 * k - late),
+                       quiet=m.tight and (2 * k + 1) / (k * c.t))       # only a clock runs on, and data may go back to rest
+                late = 0
+            m.wire(ck=m.wired("uio", "clock"), out=c.talk_on)
+            m.mode(*c.tx())
+            if early:
+                m.drive(f"do 1 {{ {c.shift}: }}", c.soonest(2))
+        m.give(s.reply, due=c.soonest(2 if a else 1) if not m.remain else 0, rest=m.remain and (lambda reg: m.op(m.remain)))
+        m.set("p", hold)
+        if m.tight:                 # a master takes this bit half a clock later, and a wire is free before a next one
+            m.drive("do 1 { p: dz }", hold)
+        else:
+            m.drive(f"do 1 {{ {c.take}: ; p: dz }}", c.soonest(1))
         return
     if m.boost:
         m.play(8)
     # a level takes 3 clocks to reach us on tape, ours takes 1 to reach a pad, and time stands
     # still for 8 more while our program leaves its tape
-    total = c.tail + (a + m.turn * (b - a)) * c.t - 12
+    loose = 0.1 + s.error * (c.still()[1] + 1) + 2 / c.t    # bits by which an end of a request looks late to us
+    aim = a + m.turn * (b - a)
+    if a < b:
+        aim = max(a, min(aim, b + 0.25 - loose))
+    total = c.tail + aim * c.t - 12
     ahead = c.lead_in() + m.ahead
     left = total - ahead
     if left < 2:
@@ -789,7 +983,7 @@ def controller(m):
         m.drive("do 1 { now: }", None)
         c.begin(c.lead_in() + 40)
     m.frame(s.send)
-    off = c.end(m.shared)
+    off = c.end(m.shared, bool(m.tight))
     if s.reply:
         hear_reply(m, off)
     else:
@@ -885,9 +1079,11 @@ def hear_reply(m, off):
     """a controller gets an answer, `off` tells how far its last event stands behind a last bit"""
     s, c = m.s, m.code
     a, b = s.after
-    m.op("mark uio0")               # play starts anew from here
+    if not c.marked:
+        m.op("mark uio0")           # play starts anew from here
     m.path.append(("turn", c.T if s.code == "clock" else (a * (1 - s.error) - 0.25) * c.t - off))
-    m.op(f"rewind {m.speed}", "mode tape")
+    play = [f"rewind {m.speed}", "mode tape"]
+    m.op(*(play[::-1] if c.marked else play))       # no time goes by on tape before we listen
     m.have["mode"] = "tape"
     if s.code == "clock":
         m.broken("broken")
@@ -959,22 +1155,40 @@ def making(m, count):
     return made, clocks
 
 
+def delays(m, count):
+    """delays of each bit of a frame, heard and said"""
+    ways = {"in": [], "out": []}
+
+    def walk(steps):
+        for step in steps:
+            if step[0] == "bits":
+                ways[step[1]] += step[2]
+            elif step[0] == "loop":
+                for _ in range(m.s.words(step[1], count) - step[3]):
+                    walk(step[2])
+    walk(m.path)
+    return ways["in"], ways["out"]
+
+
 def timing(m, counts):
     """walks steps of frames with these counts in a row, raises Limit where our program comes late"""
     s, dense = m.s, m.code.density
-    now = {"behind": 0.0, "ops": 0, "queue": 0, "worst": 0.0, "speed": m.speed, "line": 0.0, "start": 0.0}
-    made, took, count = {}, 0, 0
+    now = {"behind": 0.0, "ops": 0, "host": False, "queue": 0, "worst": 0.0, "speed": m.speed, "line": 0.0, "start": 0.0}
+    made, took, count, left = {}, 0, 0, None
+    hurry = not m.code.patient()        # a host may take one turn at our memory, which costs a clock
 
     def spent():
-        clocks = now["behind"] + 5 + 3 * now["ops"]
-        now["ops"] = 0
+        clocks = now["behind"] + 5 + 3 * now["ops"] + (now["host"] and hurry)
+        now["ops"], now["host"] = 0, False
         return clocks
 
     def walk(steps):
+        nonlocal left
         for step in steps:
             kind = step[0]
             if kind == "op":
                 now["ops"] += 1
+                now["host"] |= step[1]
             elif kind == "loop":
                 for _ in range(s.words(step[1], count) - step[3]):
                     if walk(step[2]):
@@ -1001,23 +1215,25 @@ def timing(m, counts):
                 clocks = spent() if kind == "hear" else now["behind"]
                 now["worst"] = max(now["worst"], clocks)
                 share = 1 / now["speed"]
-                if kind == "hear" and not step[2]:      # each change takes time of its own
-                    share += (3 if now["speed"] > 1 else 2) * dense
+                if kind == "hear" and step[2] is not True:      # each change takes time of its own
+                    share += (3 if now["speed"] > 1 else 2) * (step[2] or dense)
                 now["behind"] = max(0.0, clocks - step[1] * (1 - s.error) * (1 - share))
+            elif kind == "left":            # a next event is due so many clocks after one before
+                left = step[1]
             elif kind == "drive" or kind == "turn":
-                clocks = spent()
-                if step[1] is not None and clocks > step[1]:
+                clocks, due = spent(), left if step[1] == "left" else step[1]
+                if due is not None and clocks > due:
                     what = "an answer may come" if kind == "turn" else "a next bit is due"
-                    raise Limit(f"too fast, {what} {step[1]:.0f} clocks after one before and our program needs {clocks:.0f}")
+                    raise Limit(f"too fast, {what} {due:.0f} clocks after one before and our program needs {clocks:.0f}")
                 now["behind"] = 0.0
                 if kind == "drive":
                     now["line"] += step[2]
             elif kind == "leave":           # what our program is behind would shift all that follows
                 if now["behind"] > 1:
                     raise Limit(f"too fast, our program is {now['behind']:.0f} clocks behind when an answer is due")
-                now["ops"] = 0
+                now["ops"], now["host"] = 0, False
             elif kind == "free":
-                now["behind"], now["ops"] = 0.0, 0
+                now["behind"], now["ops"], now["host"] = 0.0, 0, False
             elif kind == "end":
                 return True
         return False
@@ -1036,8 +1252,8 @@ def timing(m, counts):
     return now["worst"]
 
 
-def write(text, role):
-    """returns a program for one role and polynomials for a host to load"""
+def write(text, role, tries=TRIES):
+    """returns a program for one role and polynomials for a host to load, a tight one only if no simpler one will do"""
     s = Sheet(text)
     if role not in ("controller", "device"):
         raise Mistake(f"role {role} is unknown, use controller or device")
@@ -1046,16 +1262,20 @@ def write(text, role):
     room = s.after[1] - s.after[0] if device_only else 0
     turns = (0.5, 0.8, 1 - 0.25 / room, 1 - 0.1 / room, 1.0) if room else (0.5,)        # an edge strays by 0.1 bits
     helps = (False, True) if device_only and any(f.times for f in s.reply) else (False,)
-    for helped, boost, turn, ahead in product(helps, (False, True), turns, (12, 20, 30) if device_only else (12,)):
-        m = Maker(s, role, turn, boost, ahead, helped)
-        if boost and m.speed == 8:
-            continue
+    early = device_only and s.code == "clock" and s.after[0] > 1
+    for tight, helped, boost, turn, ahead in product([k for k in tries if k != EARLY or early], helps, (False, True), turns,
+                                                     (12, 20, 30) if device_only else (12,)):
         try:
+            m = Maker(s, role, turn, boost, ahead, helped, tight)
+            if boost and m.speed == 8:
+                continue
             (controller if role == "controller" else device)(m)
-            if helped and not m.side:
-                break
+            if helped and not m.side or tight == LAND and not m.landed:
+                continue
             most = max(s.counts())
             for count in s.counts():
+                if m.code.mixed_in or m.code.mixed_out:
+                    m.code.check(*delays(m, count))
                 timing(m, [count] * 4)
                 if count < most:            # a short frame leaves less time to catch up after long ones
                     timing(m, [most] * 3 + [count])
@@ -1065,7 +1285,9 @@ def write(text, role):
         except asm.AsmError as e:
             if "512" not in str(e):
                 raise
-            raise Limit(f"too long, {e}") from None
+            why = why or Limit(f"too long, {e}")
+            if not tight:
+                raise why from None
         else:
             poly = flip(s.check.poly, s.check.bits) if s.check and s.check.kind == "crc" else 0
             return "\n".join(m.lines) + "\n", prog, poly

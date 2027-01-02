@@ -16,3 +16,121 @@ more83 697
 # a real board found both
 practice 558
 pause.txt
+# a host took a turn at memory while a simple program had a next bit due
+whole2 2127
+# tight programs, and faults.py plants mistakes in these
+hard 784
+hard 1769
+hard 2638
+hard 2636
+hard 3438
+hard 167
+hard 1282
+hard 5561
+hard 5688
+hard 5628
+hard 3426
+hard 5757
+hard 3246
+hard 3591
+hard 1593
+hard 2228
+hard 1223
+hard 5547
+hard 5190
+hard 846
+hard 3942
+hard 1964
+hard 5771
+hard 3919
+hard 1438
+hard 1552
+hard 2626
+hard 10290
+hard 8008
+hard 2768
+hard 5111
+hard 1035
+hard 747
+hard 1555
+hard 7959
+hard 1586
+hard 4283
+hard 5256
+hard 3354
+hard 2137
+# a host took a turn while a next bit was due, in all but 5994 and 8065
+tight7 11325
+tight7 11421
+tight7 15796
+tight7 18164
+tight8 371
+tight8 8538
+tight8 12939
+tight8 15744
+tight8 18603
+tight8 19920
+host1 2395
+# a lead was read too close to a next level
+tight7 5994
+# a slow edge looked like a missing one
+tight7 8065
+# tight programs for pulses
+pulse1 1386
+pulse1 2514
+pulse1 7794
+pulse1 3583
+pulse1 5422
+pulse1 6310
+pulse1 1313
+pulse1 3314
+pulse1 6770
+pulse1 8981
+pulse1 4501
+pulse1 7252
+# levels which last long where a bit is no whole number of clocks
+long1 1475
+pulse1 2732
+pulse1 7767
+pulse1 1895
+# an answer which came too late after a fast sender, a tape which ran on before we listened
+tight9 15353
+tight9 7960
+# a middle of a first bit which our tape ran over
+tight9 18985
+tight9 10935
+tight10 11815
+# a short last level of a lead, and a jump in a short space
+pulse2 6278
+pulse2 15108
+pulse2 9812
+pulse2 1798
+pulse3 8373
+pulse3 4897
+# clocked devices whose words go out as one stream
+clock1 133
+clock1 505
+clock1 2500
+clock1 5243
+clock1 1387
+clock1 5174
+clock1 3313
+clock1 1408
+clock1 540
+clock1 4188
+clock1 3359
+clock1 3278
+clock1 1568
+clock1 3075
+# a clock runs on while we listen, which costs time
+clock2 945
+clock2 2090
+clock2 3038
+clock2 3862
+clock2 3693
+clock2 5887
+clock2 5013
+clock2 5283
+clock2 8097
+clock2 10371
+clock2 2696

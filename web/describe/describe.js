@@ -10,6 +10,8 @@ const FREE = [288, 512]; // words of memory for a program, pages of slots nobody
 const TAPE = 480; // changes our tape holds, less a few
 const HOST = 260; // clocks a host takes for a word once a queue is full
 const ACTS = { "+": "add", "-": "sub", "^": "xor" };
+// a device with a clock leaves its tape one edge before its answer, or before a last bit of a request
+const EARLY = 2, LAND = 3, TRIES = [0, 1, EARLY, LAND];
 
 const { ceil, floor, max, min } = Math;
 const stop = (text) => {
@@ -30,8 +32,11 @@ class Run {
 
 // collects lines of a program, and path, its steps in time
 class Maker {
-  constructor(sheet, role, { turn, boost, ahead, helped }) {
+  constructor(sheet, role, { turn, boost, ahead, helped, tight }) {
     Object.assign(this, { s: sheet, role, turn, boost, ahead, helped }); // helped by a second thread which makes words of an answer
+    this.tight = tight; // above 0 for a protocol which a simpler program cannot play
+    this.remain = ""; // loads an answer but for its first bit, which goes out while a device lands
+    this.landed = false; // a device is back on pads before its request has ended
     this.made = new Set();
     [this.extra, this.side, this.lines, this.path, this.todo] = [[], [], [], [], []];
     this.have = {};
@@ -65,16 +70,17 @@ class Maker {
 
   noted(text, note = "") {
     this.line(text, note);
-    this.path.push({ kind: "op" });
+    this.path.push({ kind: "op", shared: ["ld", "st", "push", "pull"].includes(text.split(" ")[0]) });
   }
 
   // so many instructions, then an event due so many clocks after one before
   wait(ops, first) {
-    for (let i = 0; i < ops; i++) this.path.push({ kind: "op" });
+    for (let i = 0; i < ops; i++) this.path.push({ kind: "op", shared: false });
     if (first !== null) this.path.push({ kind: "drive", first, clocks: first });
   }
 
   // a burst in tape time, which lasts so many clocks of a line
+  // quiet is true if its levels stay, or how many changes come in a clock
   hear(text, clocks, quiet = false, note = "") {
     this.line(text, note);
     this.path.push({ kind: "hear", clocks, quiet });
@@ -147,11 +153,11 @@ class Maker {
       first();
       this.op(`dec z, word${this.labels + 1}`, `jmp ${done}`);
     }
-    const { labels, path: outer } = this, lines = this.lines.length, keep = { ...this.have }, { soon } = this.code;
+    const { labels, path: outer } = this, lines = this.lines.length, keep = { ...this.have }, { soon, off } = this.code;
     for (;;) {
       this.lines.length = lines;
       Object.assign(this, { labels, have: { ...keep }, path: [] });
-      this.code.soon = soon;
+      Object.assign(this.code, { soon, off: { ...off } });
       const top = this.name("word");
       this.lines.push(`${top}:`);
       body();
@@ -406,8 +412,12 @@ class Maker {
       } else if (!f.name) { // all that can be done before a check comes is done by then
         this.total(run);
         this.countAhead();
-        this.word(f);
-        this.op("xor x, y", "claim x == 0");
+        const { code } = this, tight = this.tight && !code.mixedIn && !code.uneven && !code.slow();
+        if (tight && (this.s.select || code.still()[0])) this.match(f); // what goes on after a wrong bit should not look like a rest
+        else {
+          this.word(f);
+          this.op("xor x, y", "claim x == 0");
+        }
         this.lose("x");
       } else {
         this.word(f);
@@ -426,6 +436,29 @@ class Maker {
       }
       known.add(f.name);
       this.answer(known);
+    }
+  }
+
+  // a check in x is compared bit by bit as it comes in, so nothing is left to do after its last bit
+  match(f) {
+    const cuts = this.pieces(f), low = this.s.lowFirst, alone = cuts.length === 2 && !cuts[1][1];
+    this.op("mov y, x");
+    for (const [i, [at, n, par]] of cuts.entries()) {
+      if (this.tight === LAND && alone && lands(this)) { // a last bit is a parity bit alone
+        this.op("mov io, y");
+        this.piece(f, null, ...cuts[1]);
+        land(this, n, 0);
+        return;
+      }
+      this.piece(f, null, ...cuts[i]);
+      if (this.tight === LAND && i === cuts.length - 1 && lands(this)) {
+        this.op(low ? "mov io, q" : "shr io, q, 1");
+        land(this, n + par - 1, low ? n + par - 1 : 0);
+        return;
+      }
+      this.op(`mov ${this.code.held}, q`);
+      this.lose("p", "q");
+      this.code.same(n + par);
     }
   }
 
@@ -484,13 +517,29 @@ class Maker {
   }
 
   // fields of a frame go out, due is a time for its first number if it has one of its own
-  give(fields, due = 0) {
-    for (const f of fields) {
-      const cuts = this.pieces(f);
+  give(fields, due = 0, rest = null) {
+    if (this.tight && this.code.chains) {
+      this.chain(fields);
+      return;
+    }
+    const say = (n, load, at) => {
+      const left = rest;
+      rest = null;
+      if (!left) this.code.say(n, load, at);
+      else if (n > 1) this.code.say(n - 1, left, at);
+    };
+    const size = (f) => {
+      const all = new Set(this.pieces(f).map((c) => c[1] + c[2]));
+      return all.size === 1 ? [...all][0] : 0;
+    };
+    const todo = [...fields];
+    let held = null;
+    while (todo.length) {
+      const f = todo.shift(), cuts = this.pieces(f);
       if (f.value !== null && !f.times) {
         for (const c of cuts) {
           const v = this.constant(f, c);
-          this.code.say(c[1] + c[2], (reg) => this.op(`mov ${reg}, ${v}`), due);
+          say(c[1] + c[2], (reg) => this.op(`mov ${reg}, ${v}`), due);
           due = 0;
         }
         continue;
@@ -498,13 +547,86 @@ class Maker {
       const body = (at = 0) => {
         this.path.push({ kind: "need", field: f });
         cuts.forEach((c, k) => {
-          this.code.say(c[1] + c[2], (reg) => this.op(`ld ${reg}, ${this.sent.get(f)[k]}`), k ? 0 : at);
+          say(c[1] + c[2], (reg) => this.op(f === held ? `mov ${reg}, y` : `ld ${reg}, ${this.sent.get(f)[k]}`), k ? 0 : at);
         });
       };
-      if (f.times) this.loop(f, () => body(), due !== 0 ? () => body(due) : null);
+      if (f.times && this.tight && this.code.flows && !rest && this.s.words(f)[0] && size(f)) {
+        const more = []; // fields right behind may belong to this stream too
+        while (todo.length && !todo[0].times && size(todo[0]) === size(f)) more.push(todo.shift());
+        const [next] = todo;
+        if (next && !next.times && next.value === null && this.pieces(next).length === 1) held = next; // y holds this number before a stream ends
+        this.flow(f, cuts, more, held, due);
+      } else if (f.times) this.loop(f, () => body(), due !== 0 || rest ? () => body(due) : null);
       else body(due);
       due = 0;
     }
+  }
+
+  // fields of a code whose bits differ in length, where a next number is loaded while a last mark before it stands
+  chain(fields) {
+    const rows = fields.map((f) => this.pieces(f).map((c, k) => (
+      [c[1] + c[2], this.sent.has(f) ? `ld y, ${this.sent.get(f)[k]}` : `mov y, ${this.constant(f, c)}`]))); // bits of a number and what loads it
+    const load = (f, n, text) => {
+      if (f) this.path.push({ kind: "need", field: f }); // a first number of this field
+      this.op(text);
+      if (n > 1) this.op(`mov x, ${n - 1}`);
+    };
+    this.path.push({ kind: "left", clocks: this.code.space });
+    let ready = false; // y holds a next number
+    fields.forEach((f, i) => {
+      const row = rows[i], after = row.slice(1).map((number) => [null, ...number]);
+      if (!ready) load(f, ...row[0]);
+      let top, done, path;
+      if (f.times) { // z counts down behind this
+        const [n, text] = row[0], at = text.lastIndexOf("+") + 1;
+        after.push([f, n, `${text.slice(0, at)}${parseInt(text.slice(at), 10) - 1}]`]);
+        top = this.name("word");
+        done = this.name("done");
+        if (this.s.words(f)[0] === 0) {
+          this.code.marks(); // a jump past all words skips this too
+          this.op(`beq z, 0, ${done}`);
+        }
+        ({ path } = this);
+        this.path = [];
+        this.lines.push(`${top}:`);
+      } else after.push(i + 1 < rows.length ? [fields[i + 1], ...rows[i + 1][0]] : null);
+      row.forEach(([n], k) => this.code.bits(n, () => after[k] && load(...after[k])));
+      ready = !f.times;
+      if (!f.times) return;
+      this.op(`dec z, ${top}`);
+      this.path = [...path, { kind: "loop", field: f, steps: this.path, first: 0 }];
+      this.lines.push(`${done}:`);
+    });
+    this.lose("p", "q", "x", "y");
+  }
+
+  // words of a field go out as one stream, so there is no time between two of these in which a next one has to be loaded
+  flow(f, cuts, more, held, due) {
+    const n = cuts[0][1] + cuts[0][2], { code } = this, words = this.sent.get(f).map((place) => `ld io, ${place}`);
+    const top = this.name("word"), on = this.name("on"), need = { kind: "need", field: f };
+    let last = { kind: "drive", first: null, clocks: code.lasts(cuts.length * n) };
+    this.path.push(need);
+    this.op(words[0]);
+    this.drive(`do ${n} stream { ${code.out} }`, code.starts(due));
+    for (const word of [...words.slice(1), `jmp ${on}`]) this.line(word);
+    this.lines.push(`${top}:`);
+    for (const word of words) this.line(word);
+    this.lines.push(`${on}:`);
+    this.line(`dec z, ${top}`);
+    this.path.push({ kind: "loop", field: f, steps: [need, last], first: 1 }); // a next word is loaded as soon as one before has begun
+    for (const g of more) {
+      const numbers = this.pieces(g);
+      numbers.forEach((c, k) => this.line(g.value === null ? `ld io, ${this.sent.get(g)[k]}` : `mov io, ${this.constant(g, c)}`));
+      this.path.push({ kind: "need", field: g }, last);
+      last = { kind: "drive", first: null, clocks: code.lasts(numbers.length * n) };
+    }
+    if (held) {
+      this.line(`ld y, ${this.sent.get(held)[0]}`);
+      this.lose("y");
+      this.path.push({ kind: "need", field: held });
+    }
+    this.path.push(last);
+    this.op("sync"); // takes a turn more once a stream has ended
   }
 
   // z counts words of a frame before it starts, so nothing but its bits takes time
@@ -514,7 +636,7 @@ class Maker {
 
   // ---- what a device answers ----
   needs(f) {
-    if (!f.name) return new Set();
+    if (!f.name || this.tight && f.value !== null && !f.times) return new Set(); // a constant waits for nothing
     const names = namesIn(f.expr);
     if (f.times?.[0]) names.add(f.times[0]);
     return names;
@@ -729,6 +851,7 @@ function device(m) {
   } else {
     const inside = c.still()[0] * (1 + s.error); // a rest longer than any within a frame
     const least = inside > 0 && inside < s.gap ? (inside + s.gap) / 2 : 0.7 * s.gap;
+    if (m.tight === LAND) m.op(`pin ${c.talkOn}, off`); // a clock may have stopped within an answer
     c.quiet(least);
     left = gap - least * c.t;
   }
@@ -741,7 +864,7 @@ function device(m) {
   c.body();
   m.take(s.send, m.run);
   m.path.push({ kind: "asked" });
-  c.finish();
+  if (!m.landed) c.finish();
   if (s.reply.length) {
     reply(m);
     m.op("mode tape"); // nothing is missed while values go to a host
@@ -752,28 +875,90 @@ function device(m) {
   m.lines.push(...m.extra);
 }
 
+// whether a device can be back on pads before a last bit of a request, and an answer right behind it needs its first word
+function lands(m) {
+  const { s } = m, [f] = s.reply;
+  if (m.role !== "device" || s.code !== "clock" || !f || !m.counted) return false;
+  return s.after[0] > 0 || (!m.made.has(f) && (!f.times || s.words(f)[0] > 0));
+}
+
+// n bits of a request have to be as in io, and a last one as in q at this place, before which a device goes back to pads
+// so nothing is left to do after that bit but to load an answer, and if this starts at once its first bit goes out
+// within that same burst, so each level of both bits has lines of its own
+function land(m, n, place) {
+  const { s, code: c } = m, low = s.lowFirst, [f] = s.reply, now = !s.after[0], on = m.name("on"), [cut] = m.pieces(f);
+  const top = low ? 0 : cut[1] + cut[2] - 1;
+  const each = (reg, bit, then) => {
+    const one = m.name("one"), { path: before, have } = m;
+    m.op(`bset ${reg}, ${bit}, ${one}`);
+    const path = [...before];
+    for (const level of [0, 1]) {
+      Object.assign(m, { path: [...path], have: { ...have } });
+      if (level) m.lines.push(`${one}:`);
+      then(level);
+    }
+  };
+  const last = (act) => each("q", place, (level) => {
+    m.set("p", c.hold);
+    c.same(n);
+    m.wire({ in: m.wired("uio", "data"), ck: m.wired("uio", "clock"), out: c.talkOn });
+    m.mode(...c.tx(), s.select ? "" : "limit");
+    m.drive(`do 1 { ${c.take}: is${level} ; ${c.shift}: ${act} }`, c.soonest(2));
+    m.op(`jmp ${on}`);
+  });
+  m.lose("p", "q");
+  if (!now) last("");
+  else if (f.value !== null && !f.times) {
+    const v = m.constant(f, cut);
+    m.remain = `mov io, ${low ? v >> 1 : v}`;
+    last(`d${(v >> top) & 1}`);
+  } else {
+    const [word] = m.sent.get(f);
+    m.remain = `ld io, ${word}`;
+    m.op(`ld p, ${word}`);
+    if (low) {
+      m.remain = `ld io, [${m.cell("rest")}]`;
+      m.op("shr y, p, 1", `st y, [${m.cell("rest")}]`);
+    }
+    each("p", top, (level) => last(`d${level}`));
+  }
+  m.lines.push(`${on}:`);
+  m.landed = true;
+}
+
 // a device answers
 function reply(m) {
   const { s, code: c } = m, [a, b] = s.after;
   if (!m.counted) m.ready(s.reply);
   if (s.code === "clock") {
-    if (a) m.set("p", max(2, floor(c.T / 4)));
-    let late = 1; // a first of these edges comes after half a clock
-    for (const k of chunks(a)) {
-      m.hear(`do ${k} { ${c.shift}: }`, c.soonest(2 * k - late));
-      late = 0;
+    const hold = m.tight ? c.hold : max(2, floor(c.T / 4));
+    if (m.landed) { // one edge has passed
+      for (const k of chunks(max(a - 1, 0))) m.drive(`do ${k} { ${c.shift}: }`, c.soonest(2), { clocks: c.soonest(2 * k) });
+    } else {
+      if (a) m.set("p", hold);
+      let late = 1; // a first of these edges comes after half a clock
+      const early = m.tight === EARLY; // a last one comes on a pad, and wires change before
+      for (const k of chunks(a - Number(early))) {
+        m.hear(`do ${k} { ${c.shift}: }`, c.soonest(2 * k - late), m.tight && (2 * k + 1) / (k * c.t)); // only a clock runs on, and data may go back to rest
+        late = 0;
+      }
+      m.wire({ ck: m.wired("uio", "clock"), out: c.talkOn });
+      m.mode(...c.tx());
+      if (early) m.drive(`do 1 { ${c.shift}: }`, c.soonest(2));
     }
-    m.wire({ ck: m.wired("uio", "clock"), out: c.talkOn });
-    m.mode(...c.tx());
-    m.give(s.reply, c.soonest(a ? 2 : 1));
-    m.set("p", max(2, floor(c.T / 4)));
-    m.drive(`do 1 { ${c.take}: ; p: dz }`, c.soonest(1));
+    m.give(s.reply, m.remain ? 0 : c.soonest(a ? 2 : 1), m.remain ? () => m.op(m.remain) : null);
+    m.set("p", hold);
+    if (m.tight) m.drive("do 1 { p: dz }", hold); // a master takes this bit half a clock later, and a wire is free before a next one
+    else m.drive(`do 1 { ${c.take}: ; p: dz }`, c.soonest(1));
     return;
   }
   if (m.boost) m.play(8);
   // a level takes 3 clocks to reach us on tape, ours takes 1 to reach a pad, and time stands
   // still for 8 more while our program leaves its tape
-  const total = c.tail + (a + m.turn * (b - a)) * c.t - 12, ahead = c.leadIn() + m.ahead, left = total - ahead;
+  const loose = 0.1 + s.error * (c.still()[1] + 1) + 2 / c.t; // bits by which an end of a request looks late to us
+  let aim = a + m.turn * (b - a);
+  if (a < b) aim = max(a, min(aim, b + 0.25 - loose));
+  const total = c.tail + aim * c.t - 12, ahead = c.leadIn() + m.ahead, left = total - ahead;
   if (left < 2) stop(`too fast, an answer is due ${fixed(total)} clocks after a last sample and our program needs ${ahead + 2}`);
   const n = ceil(left / WINDOW);
   m.set("p", round(left / n));
@@ -819,7 +1004,7 @@ function controller(m) {
     c.begin(c.leadIn() + 40);
   }
   m.frame(s.send);
-  const off = c.end(m.shared);
+  const off = c.end(m.shared, m.tight > 0);
   if (s.reply.length) hearReply(m, off);
   else {
     if (off < 0) m.pause(-off);
@@ -912,9 +1097,10 @@ function clock(m) {
 function hearReply(m, off) {
   const { s, code: c } = m, [a, b] = s.after, clocks = s.code === "clock";
   let n = 1;
-  m.op("mark uio0"); // play starts anew from here
+  if (!c.marked) m.op("mark uio0"); // play starts anew from here
   m.path.push({ kind: "turn", first: clocks ? c.T : (a * (1 - s.error) - 0.25) * c.t - off });
-  m.op(`rewind ${m.speed}`, "mode tape");
+  const play = [`rewind ${m.speed}`, "mode tape"];
+  m.op(...(c.marked ? play.reverse() : play)); // no time goes by on tape before we listen
   m.have.mode = "tape";
   if (clocks) {
     m.broken("broken");
@@ -985,19 +1171,35 @@ function making(m, count) {
   return { made, took };
 }
 
+// delays of each bit of a frame, heard and said
+function delays(m, count) {
+  const ways = { in: [], out: [] };
+  const walk = (steps) => {
+    for (const step of steps) {
+      if (step.kind === "bits") ways[step.way].push(...step.steps);
+      else if (step.kind === "loop") for (let i = m.s.words(step.field, count) - step.first; i > 0; i--) walk(step.steps);
+    }
+  };
+  walk(m.path);
+  return [ways.in, ways.out];
+}
+
 // walks steps of frames with these counts in a row, stops where our program comes late
 function timing(m, counts) {
   const { s, code: { density } } = m, used = new Map();
   let count, made, took;
-  let behind = 0, ops = 0, queue = 0, worst = 0, { speed } = m, line = 0, start = 0, spawned = 0;
+  let behind = 0, ops = 0, host = false, queue = 0, worst = 0, { speed } = m, line = 0, start = 0, spawned = 0, left = null;
+  const hurry = !m.code.patient(); // a host may take one turn at our memory, which costs a clock
   const spent = () => {
-    const clocks = behind + 5 + 3 * ops;
+    const clocks = behind + 5 + 3 * ops + Number(host && hurry);
     ops = 0;
+    host = false;
     return clocks;
   };
   const acts = {
-    op() {
+    op({ shared }) {
       ops += 1;
+      host ||= shared;
     },
     loop({ field, steps, first }) {
       for (let i = s.words(field, count) - first; i > 0; i--) if (walk(steps)) return true;
@@ -1034,26 +1236,31 @@ function timing(m, counts) {
       const late = spent();
       worst = max(worst, late);
       let share = 1 / speed;
-      if (!quiet) share += (speed > 1 ? 3 : 2) * density; // each change takes time of its own
+      if (quiet !== true) share += (speed > 1 ? 3 : 2) * (quiet || density); // each change takes time of its own
       behind = max(0, late - clocks * (1 - s.error) * (1 - share));
     },
     drive({ first, clocks }) {
       acts.turn({ first }, "a next bit is due");
       line += clocks;
     },
+    left({ clocks }) { // a next event is due so many clocks after one before
+      left = clocks;
+    },
     turn({ first }, what = "an answer may come") {
-      const clocks = spent();
-      if (first !== null && clocks > first) {
-        stop(`too fast, ${what} ${fixed(first)} clocks after one before and our program needs ${fixed(clocks)}`);
+      const clocks = spent(), due = first === "left" ? left : first;
+      if (due !== null && clocks > due) {
+        stop(`too fast, ${what} ${fixed(due)} clocks after one before and our program needs ${fixed(clocks)}`);
       }
       behind = 0;
     },
     leave() { // what our program is behind would shift all that follows
       if (behind > 1) stop(`too fast, our program is ${fixed(behind)} clocks behind when an answer is due`);
       ops = 0;
+      host = false;
     },
     free() {
       behind = ops = 0;
+      host = false;
     },
     end: () => true,
   };
@@ -1075,34 +1282,37 @@ function timing(m, counts) {
   }
 }
 
-// a program for one role, and a polynomial for a host to load
-export function write(text, role) {
+// a program for one role, and a polynomial for a host to load, a tight one only if no simpler one will do
+export function write(text, role, tries = TRIES) {
   const s = new Sheet(text);
   if (role !== "controller" && role !== "device") throw new Mistake(`role ${role} is unknown, use controller or device`);
   const answers = role === "device" && s.reply.length > 0;
   const room = answers ? s.after[1] - s.after[0] : 0;
   const turns = room ? [0.5, 0.8, 1 - 0.25 / room, 1 - 0.1 / room, 1] : [0.5]; // an edge strays by 0.1 bits
   const helps = answers && s.reply.some((f) => f.times) ? [false, true] : [false];
-  const ways = helps.flatMap((helped) => [false, true].flatMap((boost) => turns.flatMap((turn) => (
-    (answers ? [12, 20, 30] : [12]).map((ahead) => ({ helped, boost, turn, ahead }))))));
+  const early = answers && s.code === "clock" && s.after[0] > 1;
+  const ways = tries.filter((tight) => tight !== EARLY || early).flatMap((tight) => helps.flatMap((helped) => [false, true].flatMap((boost) => turns.flatMap((turn) => (
+    (answers ? [12, 20, 30] : [12]).map((ahead) => ({ tight, helped, boost, turn, ahead })))))));
   let why = null;
   for (const way of ways) {
-    const m = new Maker(s, role, way);
-    if (way.boost && m.speed === 8) continue;
     try {
+      const m = new Maker(s, role, way);
+      if (way.boost && m.speed === 8) continue;
       (role === "controller" ? controller : device)(m);
-      if (way.helped && !m.side.length) break;
+      if ((way.helped && !m.side.length) || (way.tight === LAND && !m.landed)) continue;
       const counts = s.counts(), most = max(...counts);
       for (const count of counts) {
+        if (m.code.mixedIn || m.code.mixedOut) m.code.check(...delays(m, count));
         timing(m, [count, count, count, count]);
         if (count < most) timing(m, [most, most, most, count]); // a short frame leaves less time to catch up after long ones
       }
       const all = m.lines.join("\n"), poly = s.check?.kind === "crc" ? flip(s.check.poly, s.check.bits) : 0;
-      return { text: `${all}\n`, prog: assemble(all), poly };
+      return { text: `${all}\n`, prog: assemble(all), poly, spans: (count) => m.code.spans(delays(m, count)[1]) };
     } catch (e) {
-      if (e instanceof AsmError && e.message.includes("512")) stop(`too long, ${e.message}`);
-      if (!(e instanceof Limit)) throw e;
-      why ??= e;
+      const long = e instanceof AsmError && e.message.includes("512");
+      if (!long && !(e instanceof Limit)) throw e;
+      why ??= long ? new Limit(`too long, ${e.message}`) : e;
+      if (long && !way.tight) throw why;
     }
   }
   throw why;
