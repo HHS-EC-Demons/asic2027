@@ -411,6 +411,8 @@ vector<Task> read(const char *path) {
   return all;
 }
 
+long met;      // turns of a rival host which cost our chip a clock
+
 string play(const Task &t, const string &text, int role, long &clocks) {
   auto top = std::make_unique<Vchip>();
   Sheet s(text);
@@ -439,7 +441,7 @@ string play(const Task &t, const string &text, int role, long &clocks) {
     for (auto x : p.w.host.got) printf("got %04x\n", x);
     for (auto x : p.expect) printf("expect %04x\n", x);
   }
-  clocks = p.w.now;
+  clocks = p.w.now, met += p.w.met;
   top->final();
   return why;
 }
@@ -519,6 +521,7 @@ int main(int n, char **a) {
       const char *name = role ? "device" : "controller";
       printf(", \"%s\": \"%s\", \"%s control\": \"%s\"", name, why.c_str(), name, control.c_str());
     }
+    if (apart()) printf(", \"turns\": %ld", std::exchange(met, 0));
     printf(", \"clocks\": %ld}\n", total);
     fflush(stdout);
   }
