@@ -256,7 +256,8 @@ module thread #(
   wire [7:0] step = m_tape ? t_step : 8'd1;
   wire inc = fill & fill_lag & ~far;
   wire [8:0] fresh = {1'b0, step} + {8'd0, inc};
-  wire [16:0] more = ago + {8'd0, fresh};
+  wire [8:0] more_l = {1'b0, ago[7:0]} + {1'b0, step} + {8'd0, inc}, more_h = ago[16:8] + 9'd1;
+  wire [16:0] more = {more_l[8] ? more_h : ago[16:8], more_l[7:0]};
   // ago or 0, less p or q, plus a step, in three parts that get their carry last
   // a step of play ends at a change, so its last clock is where `high` begins to count
   wire [16:0] base = ago & {17{~(far | from_now)}};
