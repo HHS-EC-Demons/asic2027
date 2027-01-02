@@ -70,12 +70,12 @@ class Maker {
 
   noted(text, note = "") {
     this.line(text, note);
-    this.path.push({ kind: "op" });
+    this.path.push({ kind: "op", shared: ["ld", "st", "push", "pull"].includes(text.split(" ")[0]) });
   }
 
   // so many instructions, then an event due so many clocks after one before
   wait(ops, first) {
-    for (let i = 0; i < ops; i++) this.path.push({ kind: "op" });
+    for (let i = 0; i < ops; i++) this.path.push({ kind: "op", shared: false });
     if (first !== null) this.path.push({ kind: "drive", first, clocks: first });
   }
 
@@ -528,6 +528,7 @@ class Maker {
       return all.size === 1 ? [...all][0] : 0;
     };
     const todo = [...fields];
+    let held = null;
     while (todo.length) {
       const f = todo.shift(), cuts = this.pieces(f);
       if (f.value !== null && !f.times) {
@@ -541,13 +542,15 @@ class Maker {
       const body = (at = 0) => {
         this.path.push({ kind: "need", field: f });
         cuts.forEach((c, k) => {
-          say(c[1] + c[2], (reg) => this.op(`ld ${reg}, ${this.sent.get(f)[k]}`), k ? 0 : at);
+          say(c[1] + c[2], (reg) => this.op(f === held ? `mov ${reg}, y` : `ld ${reg}, ${this.sent.get(f)[k]}`), k ? 0 : at);
         });
       };
       if (f.times && this.tight && this.code.flows && this.s.words(f)[0] && size(f)) {
         const more = []; // fields right behind may belong to this stream too
         while (todo.length && !todo[0].times && size(todo[0]) === size(f)) more.push(todo.shift());
-        this.flow(f, cuts, more);
+        const [next] = todo;
+        if (next && !next.times && next.value === null && this.pieces(next).length === 1) held = next; // y holds this number before a stream ends
+        this.flow(f, cuts, more, held);
       } else if (f.times) this.loop(f, () => body(), due !== 0 || rest ? () => body(due) : null);
       else body(due);
       due = 0;
@@ -555,10 +558,10 @@ class Maker {
   }
 
   // words of a field go out as one stream, so there is no time between two of these in which a next one has to be loaded
-  flow(f, cuts, more) {
+  flow(f, cuts, more, held) {
     const n = cuts[0][1] + cuts[0][2], { code } = this, words = this.sent.get(f).map((place) => `ld io, ${place}`);
     const top = this.name("word"), on = this.name("on"), need = { kind: "need", field: f };
-    const last = { kind: "drive", first: null, clocks: cuts.length * n * code.t };
+    let last = { kind: "drive", first: null, clocks: cuts.length * n * code.t };
     this.path.push(need);
     this.op(words[0]);
     this.drive(`do ${n} stream { ${code.out} }`, code.ahead);
@@ -567,12 +570,19 @@ class Maker {
     for (const word of words) this.line(word);
     this.lines.push(`${on}:`);
     this.line(`dec z, ${top}`);
-    this.path.push({ kind: "loop", field: f, steps: [need, last], first: 1 }, last); // a next word is loaded as soon as one before has begun
+    this.path.push({ kind: "loop", field: f, steps: [need, last], first: 1 }); // a next word is loaded as soon as one before has begun
     for (const g of more) {
       const numbers = this.pieces(g);
       numbers.forEach((c, k) => this.line(g.value === null ? `ld io, ${this.sent.get(g)[k]}` : `mov io, ${this.constant(g, c)}`));
-      this.path.push({ kind: "need", field: g }, { kind: "drive", first: null, clocks: numbers.length * n * code.t });
+      this.path.push({ kind: "need", field: g }, last);
+      last = { kind: "drive", first: null, clocks: numbers.length * n * code.t };
     }
+    if (held) {
+      this.line(`ld y, ${this.sent.get(held)[0]}`);
+      this.lose("y");
+      this.path.push({ kind: "need", field: held });
+    }
+    this.path.push(last);
     this.op("sync"); // takes a turn more once a stream has ended
   }
 
@@ -1131,15 +1141,18 @@ function delays(m, count) {
 function timing(m, counts) {
   const { s, code: { density } } = m, used = new Map();
   let count, made, took;
-  let behind = 0, ops = 0, queue = 0, worst = 0, { speed } = m, line = 0, start = 0, spawned = 0;
+  let behind = 0, ops = 0, host = false, queue = 0, worst = 0, { speed } = m, line = 0, start = 0, spawned = 0;
+  const hurry = !m.code.patient(); // a host may take one turn at our memory, which costs a clock
   const spent = () => {
-    const clocks = behind + 5 + 3 * ops;
+    const clocks = behind + 5 + 3 * ops + Number(host && hurry);
     ops = 0;
+    host = false;
     return clocks;
   };
   const acts = {
-    op() {
+    op({ shared }) {
       ops += 1;
+      host ||= shared;
     },
     loop({ field, steps, first }) {
       for (let i = s.words(field, count) - first; i > 0; i--) if (walk(steps)) return true;
@@ -1193,9 +1206,11 @@ function timing(m, counts) {
     leave() { // what our program is behind would shift all that follows
       if (behind > 1) stop(`too fast, our program is ${fixed(behind)} clocks behind when an answer is due`);
       ops = 0;
+      host = false;
     },
     free() {
       behind = ops = 0;
+      host = false;
     },
     end: () => true,
   };

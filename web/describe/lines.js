@@ -86,6 +86,7 @@ class Line {
       stop(`too fast, a level of ${fixed(wanted, 2)} clocks lasts ${ours} on our chip, `
         + `which counts whole ones, and may be off by ${fixed(most, 2)}`);
     }
+    this.spare = min(this.spare, most - off);
   }
 
   // clocks by which any level of up to so many bits is further off than a receiver stands, if bits last so long on our chip
@@ -123,6 +124,11 @@ class Line {
       if (!best || pace > best.pace || (pace === best.pace && room > best.room)) best = { pace, room, p, q };
     }
     Object.assign(this, { pace: best.pace, p: best.p, q: best.q });
+  }
+
+  // whether a level may begin a clock late
+  patient() {
+    return !this.b.tight && this.spare >= 1;
   }
 
   // bits a frame may stay at rest, within and at its end, 0 if nobody knows
@@ -382,6 +388,7 @@ Object.assign(Line.prototype, {
   marked: false, // our tape starts at an end of a frame, before a wire is free
   mixedIn: false, // bits alternate between two delays
   mixedOut: false,
+  spare: 9, // clocks a level may still be off
   pace: null, // highest speed of our tape, if a program counts each clock, or 0 if no sample fits
 });
 
@@ -397,6 +404,7 @@ class Plain extends Line {
     this.off = { in: 0, out: 0 }; // clocks bits of a frame have taken too many so far
     const run = this.longest();
     if (!this.b.tight) {
+      this.whole(this.T, this.t, this.t);
       this.whole(run * this.T, run * this.t, this.t);
       return;
     }
@@ -579,6 +587,7 @@ class Halves extends Line {
     if (!this.b.tight) return;
     const { t, s: { error: e } } = this; // a sample stands between two edges half a bit apart
     [this.pace, this.p] = between(ceil(t / 2 * (1 + e) + 0.1 * t), floor(t * (1 - e) - 0.1 * t));
+    this.q = round(1.25 * t) - this.p; // an edge is missing if it is so late, wherever a sample stands
   }
 
   room() {
@@ -664,8 +673,12 @@ class Uart extends Line {
     this.out = this.low ? "p: putn" : "p: put";
     this.pause = (s.stop + 1) * t;
     const run = this.still()[1];
-    if (this.b.tight) this.ways();
-    else this.whole(run * this.T, run * t, t);
+    if (this.b.tight) {
+      this.ways();
+      return;
+    }
+    this.whole(this.T, t, t);
+    this.whole(run * this.T, run * t, t);
   }
 
   // delays for a start bit, for parts of a character and for stop bits, so that no level is too long or too short
@@ -794,7 +807,8 @@ class Pulse extends Line {
   }
 
   room() {
-    return (this.near - 0.2) * this.t - this.sample * this.s.error - 0.5;
+    const { t, s: { error: e, lead } } = this;
+    return min((this.near - 0.2) * t - this.sample * e - 0.5, ...lead.map((n) => (n * (0.25 - e) - 0.2) * t - 0.5)); // see hold
   }
 
   due() {
@@ -1004,6 +1018,7 @@ class Clocked extends Line {
     this.out = `${this.shift}: put`;
     this.ahead = this.T;
     this.whole(this.T - half(this.T), this.t / 2, this.t / 2);
+    this.spare = 9; // a bit changes with an edge of this clock
     this.density = 3 / this.t;
     this.tail = 0;
     this.hold = max(2, round(0.92 * this.T) - 3); // a last bit lasts so long, and 3 clocks go by on both ways
