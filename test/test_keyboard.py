@@ -2,7 +2,7 @@
 """programs/keyboard.txt turns an old ps/2 keyboard into a usb keyboard, and no host takes part once all has started
 
 A seed picks clocks, keys and faults on both cables. A second word in a seed plants a fault, so a test has to fail with "1 entry",
-where one usage in a table is wrong, and with "1 rush", where our usb side gets less time than it needs.
+where one usage in a table is wrong, and with "1 rush", where our usb side gets less time than it needs. "1 log" prints each byte.
 """
 
 import os
@@ -39,6 +39,7 @@ class Desk:
         self.c, self.b = c, Board(c)
         self.b.pull[0] = 0
         self.k = Keyboard(self.b, self.half, r)
+        self.k.log = "log" in PLANT
         cocotb.start_soon(self.b.run())
         if plugged:
             cocotb.start_soon(self.k.run())
@@ -66,11 +67,13 @@ class Desk:
         while True:
             await Timer(round(self.every * 1e6), "ps")
             if self.wish:
+                self.k.note(f"a host sets lights {self.wish[0]}")
                 assert await self.h.control(self.addr, 0x21, 9, 0x0200, out=[self.wish.pop(0)]) == []
             missed |= self.away
             p, got = (NAK, None) if self.away else await self.h.fetch(self.addr, 1)
             if p != NAK:
                 n = len(self.got)
+                self.k.note(f"a host gets report {n}, {got}")
                 assert p == want and (missed or got == self.said.want[n]), f"report {n} is {got}, pid {p}, {self.said.want[n:n + 1]}"
                 self.got.append(got)
                 want ^= DATA0 ^ DATA1

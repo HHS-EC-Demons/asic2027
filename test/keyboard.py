@@ -46,7 +46,11 @@ class Keyboard(Lines):
         self.last, self.fell = None, 0
         self.wrong, self.spoilt = 0.0, 0        # how likely a byte goes out with wrong parity, and how many did
         self.refuse = 0         # how many commands it asks for once more
-        self.heard = []
+        self.heard, self.log = [], False        # true prints each byte
+
+    def note(self, text):
+        if self.log:
+            print(f"{now() / 1e6:10.1f} us {text}")
 
     # ---- keys ----
     def around(self, key):
@@ -115,6 +119,7 @@ class Keyboard(Lines):
             await self.part(0.75)
             if not self.b.level[CLK]:
                 self.data(1)
+                self.note(f"stops {v:02x} at bit {i}")
                 return
             self.data(bits >> i & 1)
             await self.part(0.25)
@@ -123,6 +128,7 @@ class Keyboard(Lines):
             await self.part(1)
             self.clk(1)
         self.data(1)
+        self.note(f"sends {v:02x}{' with wrong parity' * spoil}")
         where.pop(0)
         self.last = v
         self.spoilt += spoil
@@ -150,6 +156,7 @@ class Keyboard(Lines):
         """what it does with ten bits, a byte with its parity and stop"""
         assert v >> 9 == 1 and v >> 8 & 1 == odd(v & 255), f"bad stop or parity in {v:x}"
         v &= 255
+        self.note(f"hears {v:02x}")
         self.heard.append(v)
         if v == 0xFE:
             self.answers.insert(0, self.last)
