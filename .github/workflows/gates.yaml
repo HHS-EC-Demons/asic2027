@@ -1,0 +1,42 @@
+name: gates
+
+# proves that gates of a trial compute what our source says
+on:
+  push:
+    branches: [lean]
+    paths:
+      - .github/workflows/gates.yaml
+
+env:
+  PDK: 597570eec556a473d1eedb22c055545d4522f442
+
+jobs:
+  prove:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 340
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        made:
+          - { run: 53246794318, name: lean-7788c8d5-60-16--some-flat, at: a0e89364 }
+          - { run: 53246794318, name: lean-e0d88180-60-16--all-flat, at: e0d88180 }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: get gates
+        run: |
+          gh run download ${{ matrix.made.run }} -n ${{ matrix.made.name }} -D trial
+          git checkout -q ${{ matrix.made.at }} -- src
+          curl -sSfL --retry 5 --retry-all-errors -O https://raw.githubusercontent.com/IHP-GmbH/ihp-sg13cmos5l/$PDK/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
+      - name: prove
+        run: python3 formal/equal.py src trial/made/gates.v *.lib
