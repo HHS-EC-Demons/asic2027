@@ -1,6 +1,6 @@
 name: heavy
 
-# pins of a finished layout past a limit on edges or loads
+# pins of a finished layout past a limit on edges or loads, and flops with little hold slack
 on:
   push:
     branches: [swift]
@@ -14,9 +14,13 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [53318578054]
     env:
-      RUN: '53305637333'
+      RUN: ${{ matrix.run }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -36,3 +40,4 @@ jobs:
           pdk_root: /home/runner/pdk
       - run: mkdir -p solid/out && python3 -m venv v && v/bin/pip install -q klayout
       - run: v/bin/python solid/check.py limits
+      - run: v/bin/python solid/holds.py
