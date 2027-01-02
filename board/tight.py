@@ -115,6 +115,13 @@ class Play:
 
         return self.wires.safe(step)
 
+    def hurt(self, *side, **how):
+        """what goes wrong in a play which should not go well, or nothing"""
+        try:
+            return self.once(*side, **how)[1]["why"]
+        except ears.Broken as e:
+            return str(e)
+
     def judged(self, n, side, judge):
         """a row for one side, where each tenth side which went well also has to fail against a player with one wrong detail"""
         known, control, crowd, q = self.known[n], "", "", {}
@@ -124,11 +131,9 @@ class Play:
             verdict = "right" if not why else "stopped" if "sum" not in q else "missing" if end.get("missing") else "wrong"
             played, read = self.wires.played, self.wires.read
             if verdict == "right" and len(self.rows) % CONTROL == 0:
-                why = self.once(n, side, judge, wrong=True)[1]["why"]
-                control = "noticed" if why else "missed"
-                self.log(n, side, "against one wrong detail,", why or "NOT NOTICED")
-                late = self.once(n, side, judge, crowd=True)[1]["why"]
-                crowd, why = "late" if late else "quick", ""
+                seen, late = (self.hurt(n, side, judge, **how) for how in ({"wrong": True}, {"crowd": True}))
+                control, crowd = "noticed" if seen else "missed", "late" if late else "quick"
+                self.log(n, side, "against one wrong detail,", seen or "NOT NOTICED")
                 self.log(n, side, f"beside {CROWD} more threads,", late or "still quick enough")
         except ears.Broken as e:
             verdict, why, played, read = "broken", str(e), 0, 0
