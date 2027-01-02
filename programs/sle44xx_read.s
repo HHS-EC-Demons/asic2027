@@ -23,19 +23,29 @@ next:   pull x, 0
         do 1 { p: c0 }
         shr y, 8
         beq y, 0, change
-        jal q, read
+
+# puts y bytes in queue 1
+read:   mov io, 0x100
+bit:    jal q, cycle
+        and z, 1
+        shl z, 9
+        or z, io                # its lowest bit is 0 until eight bits are in
+        shr z, 1
+        mov io, z
+        bclr z, 0, bit
+        shr z, 1
+        push 1, z
+        dec y, read
         pin uo0, high           # ends an answer a card may still give
         do 1 { p: ; p: }
         pin uo0, low
         jmp next
 
-change: mov p, 2*STEP
-cycle:  do 1 { p: get c1 ; p: c0 }
-        bset io, 0, over
+change: jal q, cycle
+        bset z, 0, over
         add y, 1
-        jmp cycle
-over:   mov p, STEP
-        push 1, y
+        jmp change
+over:   push 1, y
         jmp next
 
 reset:  pin uo0, high
@@ -44,8 +54,7 @@ reset:  pin uo0, high
         do 1 { p: c0 ; p: }
         pin uo0, low
         mov y, 4
-        jal q, read
-        jmp next
+        jmp read
 
 # sends z bits of x
 send:   mov io, x
@@ -55,10 +64,13 @@ send:   mov io, x
         dec z, send
         jr q
 
-# puts y bytes in queue 1
-read:   mov p, 2*STEP
-byte:   do 8 { p: get c1 ; p: c0 }
-        push 1, io
-        dec y, byte
-        mov p, STEP
+# one cycle of clk, and bit 0 of z tells io, where one wrong look of three by a short pulse does no harm
+cycle:  do 1 { p: ; p: c1 }
+        mov x, pins
+        do 1 { p: }
+        mov z, pins
+        xor x, z
+        bclr x, 0, sure
+        mov z, pins
+sure:   do 1 { p: c0 }
         jr q
