@@ -86,3 +86,15 @@ pulse1 6770
 pulse1 8981
 pulse1 4501
 pulse1 7252
+# levels which last long where a bit is no whole number of clocks
+long1 1475
+pulse1 2732
+pulse1 7767
+pulse1 1895
+# an answer which came too late after a fast sender, a tape which ran on before we listened
+tight9 15353
+tight9 7960
+# a middle of a first bit which our tape ran over
+tight9 18985
+tight9 10935
+tight10 11815
