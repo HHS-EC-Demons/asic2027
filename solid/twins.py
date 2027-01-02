@@ -1,30 +1,50 @@
-"""our Hardcaml against gates of a finished layout, which has to pass, and with a fault in a rule, a gate or our Hardcaml, which has to fail
+"""our Hardcaml against gates of a finished layout, which has to pass, and with faults in a rule, a gate or our Hardcaml
 
-twins.py TWIN.v GATES.v CELLS.lib
+a changed line of our Hardcaml has to fail here exactly if our source notices it too, which twin_faults.py finds out
+
+twins.py TWIN.v GATES.v CELLS.lib COUNT LINE...
 """
 
+import json
+import multiprocessing.pool
 import pathlib
 import random
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
-twin, gates, lib = sys.argv[1:]
 sys.path.insert(0, "formal")
-from twin_faults import change  # noqa: E402
+import twin_faults  # noqa: E402
 
-RULES = pathlib.Path("formal/sooner.v")
-was = {p: p.read_text() for p in (RULES, pathlib.Path(twin), pathlib.Path(gates))}
+twin, gates, lib = (str(pathlib.Path(p).resolve()) for p in sys.argv[1:4])
+count, also = int(sys.argv[4]), [int(n) for n in sys.argv[5:]]
+JUDGE = "import json, sys; sys.path.insert(0, 'formal'); import twin_faults; print(json.dumps(twin_faults.judge(*json.loads(sys.stdin.read()))))"
 
 
-def proof(name, path, text):
-    path.write_text(text)
-    run = subprocess.run([sys.executable, "formal/twin.py", "src", twin, gates, lib], capture_output=True, text=True)
-    path.write_text(was[path])
-    lines = (run.stdout + run.stderr).strip().splitlines()
-    print(f"######## {name}, {'passes' if run.returncode == 0 else 'fails'}", flush=True)
-    print("\n".join(line[:260] for line in lines if re.match(r"PROVED|FAIL|\d+ (registers|flip-flops|results|slots)|one wrong|Traceback|\w*Error", line)), flush=True)
-    return run.returncode == 0
+def proof(changed):
+    """whether gates equal our Hardcaml with some files changed, and why not"""
+    with tempfile.TemporaryDirectory() as here:
+        for folder in "src", "formal":
+            shutil.copytree(folder, f"{here}/{folder}")
+        shutil.copy(twin, f"{here}/twin.v")
+        shutil.copy(gates, f"{here}/gates.v")
+        for path, text in changed.items():
+            pathlib.Path(here, path).write_text(text)
+        run = subprocess.run([sys.executable, "formal/twin.py", "src", "twin.v", "gates.v", lib], cwd=here, capture_output=True, text=True)
+    said = re.findall(r"^(?:PROVED|FAIL|one wrong|\w*Error).*", run.stdout + run.stderr, re.M)
+    return run.returncode == 0, " / ".join(line[:300] for line in said[-3:])
+
+
+def one(fault):
+    kind, name, changed, line = fault
+    source = ("", "")
+    if kind == "line":
+        words = json.dumps([str(pathlib.Path("src").resolve()), twin, *line])
+        source = json.loads(subprocess.run([sys.executable, "-c", JUDGE], input=words, check=True, stdout=subprocess.PIPE, text=True).stdout.splitlines()[-1])
+    good, why = proof(changed)
+    return kind, name, source, good, why
 
 
 def swap(text, old, new):
@@ -32,16 +52,27 @@ def swap(text, old, new):
     return text.replace(old, new)
 
 
-roll = random.Random(5)
-rules, hardcaml, cells = was.values()
-lines = hardcaml.split("\n")
-spot = roll.choice([n for n, line in enumerate(lines) if re.search(r"assign \S+ = \S+ & \S+;", line)])
-spots = [m.start() for m in re.finditer(r"sg13cmos5l_nand2_1\b", cells)]
-at = roll.choice(spots)
-bad = [proof("a spawn needs no more slots", RULES, swap(rules, "assign x_more = y_fork | y_spawn;", "assign x_more = y_fork;")),
-       proof("another count after reset", RULES, swap(rules, "x_insn[4:0] : 5'd2", "x_insn[4:0] : 5'd3")),
-       proof(f"a gate at {at} turns from nand to nor", pathlib.Path(gates), cells[:at] + "sg13cmos5l_nor2_1 " + cells[at + len("sg13cmos5l_nand2_1"):]),
-       proof(f"line {spot} of our Hardcaml, {change(lines[spot], roll)[0]}", pathlib.Path(twin), "\n".join([*lines[:spot], change(lines[spot], roll)[1], *lines[spot + 1:]]))]
-good = proof("as it is", RULES, rules)
-print(f"{len(bad) - sum(bad)} of {len(bad)} faults fail, and without one it {'passes' if good else 'fails'}")
-sys.exit(any(bad) or not good)
+def main():
+    rules, cells = pathlib.Path("formal/sooner.v").read_text(), pathlib.Path(gates).read_text()
+    lines = pathlib.Path(twin).read_text().split("\n")
+    at = random.Random(5).choice([m.start() for m in re.finditer(r"sg13cmos5l_nand2_1\b", cells)])
+    faults = [
+        ("none", "nothing changed", {}, None),
+        ("fault", "a rule, a spawn needs no more slots", {"formal/sooner.v": swap(rules, "assign x_more = y_fork | y_spawn;", "assign x_more = y_fork;")}, None),
+        ("fault", "a rule, another count after reset", {"formal/sooner.v": swap(rules, "x_insn[4:0] : 5'd2", "x_insn[4:0] : 5'd3")}, None),
+        ("fault", f"a gate at {at} turns from nand to nor", {"gates.v": cells[:at] + "sg13cmos5l_nor2_1 " + cells[at + len("sg13cmos5l_nand2_1"):]}, None)]
+    picked = [("", n, *twin_faults.change(lines[n], random.Random(5))) for n in also] + list(twin_faults.choose(lines, count, random.Random(5)))
+    for module, n, what, line in picked:
+        faults.append(("line", f"{module} line {n + 1}, {what}, {lines[n].strip()[:90]}", {"twin.v": "\n".join([*lines[:n], line, *lines[n + 1:]])}, (n, line)))
+    wrong = 0
+    with multiprocessing.pool.ThreadPool(3) as pool:
+        for kind, name, (source, why), good, said in pool.imap(one, faults):
+            right = good == (source != "caught") if kind == "line" else good == (kind == "none")
+            wrong += not right
+            print(f"{'ok   ' if right else 'WRONG'} {name}\n      gates {'pass' if good else 'fail'}, {said}", *([f"\n      our source {source}, {why[:300]}"] if kind == "line" else []), flush=True)
+    print(f"{len(faults) - wrong} of {len(faults)} end as they have to")
+    sys.exit(wrong > 0)
+
+
+if __name__ == "__main__":
+    main()
