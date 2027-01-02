@@ -165,6 +165,19 @@ Each row below compares two rough layouts with equal settings, and a dropped opt
 
 We tried these on December 26, 2026 with 16 threads where a row names no other number, so before our later repairs. Sources in row three also differ in how a thread wakes on a queue.
 
+A slot whose thread waits needs no clock, so on January 1 and 2, 2027 we tried one more clock gate for each of our 14 slots. Overflow counts as above, and a row names its best try.
+
+| Clock gates for slots | Tries | Overflow | Runs |
+|---|---|---|---|
+| none, which we kept | 1 | 43 | [53264280889](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53264280889) |
+| each slot is a module behind one gate | 1 | 4,376 | [53156721739](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53156721739) |
+| one gate for each slot in front of its registers and its other clock gates | 5 | 2,356 | [53159480931](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53159480931), [53163683259](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53163683259), [53238880653](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53238880653) |
+| one gate for each slot in front of registers which have no gate yet | 9 | 1,927 | [53246794318](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53246794318), [53250091273](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53250091273) |
+| either of both, and our placer does not pull registers of a slot together | 12 | 1,396 | [53251011665](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53251011665) |
+| gates of row four placed as in row five, and cells move once more for shorter wires | 6 | 294 | [53253976661](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53253976661) |
+
+One layout with an overflow of 2,458 still had 231 wiring violations after 64 rounds ([53162443496](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53162443496)), and ours with 43 had none after 8. Our last row may well fit. Its best try also changes our source, so it needs new proofs and a new copy in Hardcaml, and we have not measured how much power it saves.
+
 ## Checks
 
 | Claim | Where |
