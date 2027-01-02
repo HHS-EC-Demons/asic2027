@@ -23,9 +23,9 @@ from librelane.steps import OpenROAD, Step
 FANOUT = Variable("REPAIR_MAX_FANOUT", int, "Most loads on one net before it gets buffers.", default=32)
 
 
-def more_loads(step):
+def more_loads(step, most=FANOUT):
     """gives a step copies of its cell libraries with a higher limit of loads"""
-    limit = f"default_max_fanout : {step.config['REPAIR_MAX_FANOUT']};"
+    limit = f"default_max_fanout : {step.config[most.name]};"
     libs = {}
     for corner, paths in step.config["CELL_LIBS"].items():
         libs[corner] = []
@@ -59,6 +59,20 @@ class RepairRoutedDesign(OpenROAD.RepairDesignPostGRT):
 
     def run(self, state_in, **kwargs):
         more_loads(self)
+        return super().run(state_in, **kwargs)
+
+
+CLOCK_FANOUT = Variable("CLOCK_MAX_FANOUT", int, "Most registers on one clock buffer.", default=16)
+
+
+@Step.factory.register()
+class ClockTree(OpenROAD.CTS):
+    id = "Project.ClockTree"
+    name = "Clock Tree With More Registers per Buffer"
+    config_vars = OpenROAD.CTS.config_vars + [CLOCK_FANOUT]
+
+    def run(self, state_in, **kwargs):
+        more_loads(self, CLOCK_FANOUT)
         return super().run(state_in, **kwargs)
 
 
