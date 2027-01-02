@@ -63,7 +63,7 @@ jobs:
 
   before:                       # and what our compiler of an older commit did with these
     needs: play
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.play.result != 'skipped' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     env:
