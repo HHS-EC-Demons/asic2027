@@ -182,16 +182,18 @@ One layout with an overflow of 2,458 still had 231 wiring violations after 64 ro
 
 | Claim | Where |
 |---|---|
-| A copy with rivals never reaches a pin, a queue or shared memory | `formal/core_props.svh`, proved for any program and any length of run, with all 14 slots |
+| A copy with rivals never changes a pin, uses a queue or writes shared memory | `formal/core_props.svh`, proved for any program and any length of run, with all 14 slots |
 | A wrong copy goes on a clock where its claim fails | `formal/core_props.svh` |
 | An event fires on its clock or sets `late` | `formal/thread_props.svh` |
 | A ready thread waits for at most 13 others, is ready again 3 clocks after its turn unless its instruction has to wait, and a fork ends within 17 clocks | `formal/core_props.svh`, proved for any program, with all 14 slots |
 | A request of a host reaches our core right and once, and each answer bit is there before a next rise of sck | `formal/host_props.svh`, proved for frames of any length, cut at any bit, with a rise of sck on each fourth clock or on each third |
 | Our core takes a host's request for memory within 3 clocks and one for a register within 7, and answers 2 and 4 clocks after this, which our proof of `src/host.v` takes for granted | `formal/core_props.svh`, proved for any program and any host, with 4 slots |
-| Proofs notice bugs | `formal/plant.py` plants 101 bugs, one at a time, 10 of these only in slot 13 and 22 in our host port |
+| Proofs notice bugs | `formal/plant.py` plants 101 bugs, one at a time, 10 of these only in slot 13 and 22 in our host port, and [run 53283485300](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53283485300) catches each |
 | Tests notice bugs | `test/mutants.py` changes one symbol of our source at a time, 1,902 in all, and a test or a proof catches each one which matters |
 | Hardware matches docs/isa.md | `test/` |
 | Random programs match a separate model on every clock, also beside a busy host | `test/test_fuzz.py`, `test/test_loose.py` |
+| Results which hold at any pace hold on our chip | `test/compare.py` plays each random program on a model at five paces of our pipeline too, and wherever these five agree our Verilog has to agree |
+| A guess changes no answer | `test/test_oracle.py` plays a chip which guesses and one told its answer. No pin moves before one guess is left, and from two clocks later on both send equal levels |
 | A host's words arrive beside 14 busy threads, whatever its last frame was | `test/test_host_random.py` |
 | No burst starts later than our count for its program says, alone or beside any 13 others | `tools/pace.py` counts each path of a program, and `test/watch.v` notes each start in our tests for `test/paced.py` |
 | Finished gates equal this source for any input from any state | `formal/equal.py` |
