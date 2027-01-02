@@ -3,23 +3,52 @@ on:
   push:
     branches: [turns]
     paths: [.github/workflows/near.yaml]
+env:
+  KHZ: 60000
+  PLAIN: --board pair --model board/build/plain/plain quiet --seed 1
 jobs:
-  play:
+  board:
     runs-on: ubuntu-26.04
     timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: board/sim/fast.sh plain
+      - run: |
+          python3 -B board/bench.py $PLAIN --only tight --log first.log
+          cut -c 1-400 first.log
+      - if: ${{ !cancelled() }}
+        run: time python3 -B board/sim/choose.py play 1 1 1
+      - if: ${{ !cancelled() }}
+        run: python3 -B board/sim/choose.py table logs/tight*.log
+      - if: ${{ !cancelled() }}
+        run: python3 -B board/sim/slow.py slow.log $PLAIN
+      - if: ${{ !cancelled() }}
+        run: |
+          cut -c 1-400 slow.log
+          cut -c 1-300 logs/tight*.log
+  play:
+    needs: board
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 340
     strategy:
       fail-fast: false
       max-parallel: 4
       matrix:
-        what: [spot, trial 1 4, trial 2 4, trial 3 4, trial 4 4, helped 1 3, helped 2 3, helped 3 3]
+        what: [spot 1, spot 2, pins 1, exact 1, pins 2, exact 2, pins 3, exact 3]
     steps:
       - uses: actions/checkout@v7
-      - run: invented/build.sh
       - run: |
           git log -1 --format=%h
           set -- ${{ matrix.what }}
           if [ $1 = spot ]; then
-            time python3 -u invented/spot.py 1 1 60
+            invented/build.sh
+            time python3 -u invented/spot.py $2 2 300 2,5,6,7 $(sed 's/:=.*/:0:1000/; s/^whole1:.*/whole1:0:2000/; s/^whole2:.*/whole2:0:30000/' invented/spots.txt)
           else
-            time python3 -u invented/trial.py $2 $3 80 36 $(cat invented/$1.txt)
+            learn/build.sh
+            time python3 -u learn/run.py play pins1 12500 --least 400000 --tight $([ $1 = exact ] || echo --pins) --part $2/3 --out heard.json
+            python3 learn/run.py table heard.json
           fi
