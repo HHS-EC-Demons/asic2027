@@ -20,7 +20,7 @@ import describe                     # noqa: E402
 import draw                         # noqa: E402
 import run                          # noqa: E402
 
-PLAYS = 200
+PLAYS = 1000
 
 
 def play(k, text, role, prog, poly, trace=False):

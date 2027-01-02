@@ -1,11 +1,4 @@
-tight9 18985 device
-tight9 18985 device rewind_4 rewind_2
-tight9 18985 device rewind_4 rewind_8
-tight9 10935 device
-tight9 10935 device rewind_4 rewind_2
-tight9 10935 device rewind_4 rewind_8
-tight10 11815 device
-tight10 11815 device rewind_4 rewind_2
-tight10 11815 device rewind_4 rewind_8
-tight9 15353 device
-tight9 7960 controller
+tight15 1655 device
+tight15 721 device
+tight15 5247 device
+tight16 8105 device
