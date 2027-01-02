@@ -19,6 +19,7 @@ last() { ls "runs/$1"/*/state_out.json | sort -V | tail -1; }
 
 one() {
   flow "place$1" "$1" --with-initial-state "$(last wokwi)" --from Odb.RemovePDNObstructions --to OpenROAD.GlobalRouting > "made/$1.log" 2>&1
+  python3 .github/crowd.py "$(jq -r .odb "$(last "place$1")")" > "made/$1.crowd" 2>&1
   python3 .github/trial.py full "made/$1.log" "$most" && return
   flow "route$1" "$1" --with-initial-state "$(last "place$1")" --from OpenROAD.CheckAntennas --to Project.RepairTiming >> "made/$1.log" 2>&1
   at=$(last "route$1")
@@ -36,3 +37,4 @@ for density in "$@"; do
     "$(grep -hE "^(worst slack|CLOCK)" "made/$density.slack" 2> /dev/null | paste -sd ' ')" \
     "$(grep -hE "^(original|improved) HPWL" "made/$density.log" | tr -s ' ' | paste -sd ' ')"
 done
+tail -n 40 made/*.crowd
