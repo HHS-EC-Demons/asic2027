@@ -19,50 +19,9 @@ from librelane.config import Variable
 from librelane.state import DesignFormat
 from librelane.steps import Step
 
+from resting import group
+
 GATE = "sg13cmos5l_lgcp_1"
-CORE, SLOT = r"u_core\.", r"u_core\.slot\[(\d+)\]\.t\."
-# one share of each bus belongs to one slot, this wide
-BUSES = {"ctxs": 172, "roots": 4, "pcs": 9, "hs": 2, "dw_idx": 5, "cw_idx": 5} | dict.fromkeys(
-    ("alive", "run", "rf", "fill", "late", "seen", "taped"), 1)
-COUNT = range(30, 47)  # `ago` inside a context
-# these move in a slot without a thread, unless our source holds them, first two inside a context
-RESTLESS, LOOSE = (19, 20), {"seen", "ckd", "ind", "swap", "w", "woke", "str", "dd", "cd"}
-HOST = r"u_host\.(?!sck_s|cs_s|mosi_s).*|miso|h_(?!done|valid|rdata|took|ack).*"
-
-
-def group(name, restless):
-    """signal in front of a register, by name of its output"""
-    name = name.strip().lstrip("\\").replace(" ", "")
-    bit = int(found[1]) if (found := re.search(r"\[(\d+)\]$", name)) else 0
-    slot = None
-    if found := re.fullmatch(CORE + r"(\w+)\[\d+\]", name):
-        if found[1] in BUSES:
-            slot, spot = divmod(bit, BUSES[found[1]])
-            if found[1] == "ctxs" and spot in COUNT:
-                return f"u_core.slot[{slot}].t.counts"
-            if not restless and (found[1] in LOOSE or found[1] == "ctxs" and spot in RESTLESS):
-                return None
-    elif found := re.fullmatch(SLOT + r"(\w+)(\[\d+\])?", name):
-        if found[2] == "ago":
-            return f"u_core.slot[{found[1]}].t.counts"
-        if found[2] in ("t_was", "t_wide", "t_other") or not restless and found[2] in LOOSE:
-            return None
-        slot = found[1]
-    if slot is not None:
-        return f"u_core.slot[{slot}].t.awake"
-    if re.match(CORE + r"[wr]p\[", name):
-        return "u_core.ends_move"
-    if re.match(r"(out_val|out_oe|uo_out|uio_out|uio_oe)\b", name):
-        return "u_core.levels_move"
-    if re.match(CORE + r"u_tape\.dt\[", name):
-        return "u_core.u_tape.dt_moves"
-    if re.match(CORE + r"now\[", name) and bit > 3:
-        return "u_core.now_moves"
-    if re.match(CORE + r"tn\[", name) and bit > 3:
-        return "u_core.u_tape.tn_moves"
-    if re.fullmatch(HOST, name):
-        return "u_host.busy"
-    return None
 
 
 def nest(text, restless=False, least=4):
