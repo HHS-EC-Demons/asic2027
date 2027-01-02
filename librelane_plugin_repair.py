@@ -12,6 +12,8 @@ repair setup margins of its own. A register may have both a long and a short
 path, and with one margin for both repairs it gets no delay cell even where
 slow silicon has time left. Hold repair runs once for each margin, largest
 first, so a delay cell only goes on a long path if no other place is left.
+Setup repair runs several times as well, smallest margin first, since one run
+ends as soon as it gains little and may leave hundreds of paths behind.
 RepairAgain does all of this once more after cells have moved.
 """
 import os
@@ -66,14 +68,15 @@ class RepairRoutedDesign(OpenROAD.RepairDesignPostGRT):
 
 
 def own_margin(step, path, theirs):
-    """a copy of a LibreLane script where hold repair has its own setup margins"""
+    """a copy of a LibreLane script where each repair runs once for each of our margins"""
     text = open(path).read()
-    for old, new in ((f"lappend hold_args -setup_margin $::env({theirs})", ""),
-                     ("log_cmd repair_timing {*}$hold_args",
-                      "foreach margin $::env(REPAIR_HOLD_SETUP_MARGIN) { log_cmd repair_timing {*}$hold_args -setup_margin $margin }")):
-        if old not in text:
-            raise ValueError(f"no {old} in {path}")
-        text = text.replace(old, new)
+    for kind, ours in ("hold", "REPAIR_HOLD_SETUP_MARGIN"), ("setup", "REPAIR_SETUP_MARGIN"):
+        run = f"log_cmd repair_timing {{*}}${kind}_args"
+        for old, new in ((f"lappend {kind}_args -setup_margin $::env({theirs})", ""),
+                         (run, f"foreach margin $::env({ours}) {{ {run} -setup_margin $margin }}")):
+            if old not in text:
+                raise ValueError(f"no {old} in {path}")
+            text = text.replace(old, new)
     path = os.path.join(step.step_dir, "repair_timing.tcl")
     with open(path, "w") as f:
         f.write(text)
@@ -82,13 +85,15 @@ def own_margin(step, path, theirs):
 
 MARGIN = Variable("REPAIR_HOLD_SETUP_MARGIN", List[Decimal], "Setup slack that each pass of hold repair leaves.", units="ns",
                   default=[Decimal("0.5")])
+MARGINS = [MARGIN, Variable("REPAIR_SETUP_MARGIN", List[Decimal], "Setup slack that each pass of setup repair is after.", units="ns",
+                            default=[Decimal("1")])]
 
 
 @Step.factory.register()
 class RepairTiming(OpenROAD.ResizerTimingPostGRT):
     id = "Project.RepairTiming"
     name = "Repair Timing With a Setup Margin for Hold Repair"
-    config_vars = OpenROAD.ResizerTimingPostGRT.config_vars + [MARGIN]
+    config_vars = OpenROAD.ResizerTimingPostGRT.config_vars + MARGINS
 
     def get_script_path(self):
         return own_margin(self, super().get_script_path(), "GRT_RESIZER_SETUP_SLACK_MARGIN")
@@ -104,7 +109,7 @@ class RepairAgain(RepairTiming):
 class RepairPlacedTiming(OpenROAD.ResizerTimingPostCTS):
     id = "Project.RepairPlacedTiming"
     name = "Repair Timing Before Routing With a Setup Margin for Hold Repair"
-    config_vars = OpenROAD.ResizerTimingPostCTS.config_vars + [MARGIN]
+    config_vars = OpenROAD.ResizerTimingPostCTS.config_vars + MARGINS
 
     def get_script_path(self):
         return own_margin(self, super().get_script_path(), "PL_RESIZER_SETUP_SLACK_MARGIN")
