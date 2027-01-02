@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""plays protocols many times beside a rival host, trial.py part parts plays clocks seed:count[:fast][:tight] ...
+"""plays protocols many times beside a rival host, trial.py part parts plays clocks seed:count[:fast][:tight][:device] ...
 
 count is how many, or numbers as =12,45"""
 
@@ -22,12 +22,15 @@ PART, PARTS, PLAYS, TURNS = map(int, sys.argv[1:5])
 
 
 def job(what):
-    seed, i, fast, only_tight = what
+    seed, i, fast, only_tight, device = what
     p = draw.draw(seed, i)
     if fast and p["rate"] < 400000:
         return None
     text, out, kind = draw.text(p), [], {}
     for k, role in enumerate(run.ROLES):
+        if device and role != "device":
+            kind[role] = "stopped"
+            continue
         for tries in (0,), describe.TRIES:
             try:
                 _, prog, poly = describe.write(text, role, tries)
@@ -41,7 +44,7 @@ def job(what):
         return None
     wrong, met = collections.Counter(), 0
     for worst in False, True:
-        env = {**os.environ, "TURNS": str(TURNS)}
+        env = {**os.environ, "TURNS": str(TURNS), "PORT": str(TURNS // 9)}
         if worst:
             env["WORST"] = "1"
         with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
@@ -65,7 +68,7 @@ if __name__ == "__main__":
     for word in sys.argv[5:]:
         seed, count, *flags = word.split(":")
         ids = map(int, count[1:].split(",")) if count[0] == "=" else range(int(count))
-        todo += [(seed, i, "fast" in flags, "tight" in flags) for i in ids]
+        todo += [(seed, i, "fast" in flags, "tight" in flags, "device" in flags) for i in ids]
     count, turns = collections.Counter(), 0
     with ProcessPoolExecutor(os.cpu_count()) as pool:
         for got in pool.map(job, todo[PART - 1::PARTS], chunksize=4):

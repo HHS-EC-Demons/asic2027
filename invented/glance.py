@@ -32,7 +32,7 @@ def play(what):
 
 
 with ThreadPoolExecutor(os.cpu_count()) as pool:
-    for env in {}, {"WORST": "1"}, {"TURNS": "36"}, {"TURNS": "36", "WORST": "1"}:
+    for env in {}, {"WORST": "1"}, {"TURNS": "36", "PORT": "4"}, {"TURNS": "36", "PORT": "4", "WORST": "1"}:
         bad = [(n, json.loads(got)[role]) for n, got in enumerate(pool.map(play, [(n, env) for n in range(plays)])) if json.loads(got)[role]]
         print(env, len(bad), "of", plays, "wrong", bad[:5])
         if bad:

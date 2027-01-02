@@ -6,21 +6,33 @@ on:
 jobs:
   play:
     runs-on: ubuntu-26.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6]
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - run: git fetch -q --depth 1 origin link && git checkout -q FETCH_HEAD -- src && git log -1 --format=%h FETCH_HEAD
       - run: invented/build.sh
-      - run: time python3 -u invented/trial.py ${{ matrix.part }} 6 40 36 $(cat invented/trial.txt)
-  look:
+      - run: time python3 -u invented/trial.py ${{ matrix.part }} 4 80 36 $(cat invented/trial.txt)
+  help:
     runs-on: ubuntu-26.04
-    timeout-minutes: 40
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - run: git fetch -q --depth 1 origin link && git checkout -q FETCH_HEAD -- src && git log -1 --format=%h FETCH_HEAD
       - run: invented/build.sh
-      - run: time python3 -u invented/glance.py db86780581eaf96b28e1b967ddad882f26f1af0efc7fd0506983def40c628511 874 controller 600
+      - run: time python3 -u invented/trial.py ${{ matrix.part }} 3 80 36 $(cat invented/helped.txt)
+  spot:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - run: git fetch -q --depth 1 origin link && git checkout -q FETCH_HEAD -- src && git log -1 --format=%h FETCH_HEAD
+      - run: invented/build.sh
+      - run: time python3 -u invented/spot.py 1 1 60
