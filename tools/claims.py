@@ -13,6 +13,7 @@ name raw logs beside our docs with spaces between, and these have no tasks.
   count   log lines which match a pattern
   passed  tasks which ended well
 """
+import collections
 import concurrent.futures
 import csv
 import functools
@@ -21,16 +22,29 @@ import pathlib
 import re
 import subprocess
 import sys
+import threading
+import time
 
 REPO = "HHS-EC-Demons/asic2027"
+ONE = collections.defaultdict(threading.Lock)       # so many lines about one log load it once
+
+
+def ask(path):
+    with ONE[path]:
+        return load(path)
 
 
 @functools.lru_cache(None)
-def ask(path):
-    ran = subprocess.run(["gh", "api", f"repos/{REPO}/actions/{path}"], capture_output=True, text=True)
-    if ran.returncode:
-        raise RuntimeError(f"GitHub has no {path}, {ran.stderr.strip()[:120]}")
-    return ran.stdout
+def load(path, tries=4):
+    """a page or log of GitHub, and again after a moment if a network fails"""
+    for n in range(tries):
+        ran = subprocess.run(["gh", "api", f"repos/{REPO}/actions/{path}"], capture_output=True, text=True)
+        if not ran.returncode:
+            return ran.stdout
+        if "HTTP 4" in ran.stderr:          # GitHub answered, and a next try gives no other answer
+            break
+        time.sleep(2 * n + 1)
+    raise RuntimeError(f"GitHub has no {path}, {ran.stderr.strip()[:120]}")
 
 
 def tasks(run):
