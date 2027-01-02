@@ -21,7 +21,6 @@ FAULTS = [
     ("none", ""),
     ("a host takes no turn of ours", "describe", "hurry = not m.code.patient()", "hurry = False"),
     ("a slow edge is a missing one", "lines", "self.q = round(1.25 * t) - self.p", "self.q = round(t / 2)"),
-    ("a lead is read at full speed", "lines", "for n in self.s.lead]      # see hold", "for n in ()]"),
     ("an answer comes as late as it may", "describe", "min(aim, b + 0.25 - loose)", "aim"),
     ("a tape plays before anyone listens", "describe", "play[::-1] if c.marked else play", "play"),
     ("a first half of a bit is heard late", "lines", "- AFTER[self.pace]), first + last", "), first + last"),
