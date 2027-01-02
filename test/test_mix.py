@@ -2,8 +2,8 @@
 """can, usb and ethernet, each beside other contest protocols on one chip, as three plans of programs/ say
 
 Each partner outside is a model which keeps its own time. A seed picks all words, rates and rests. More words behind a seed plant a
-fault, so a test has to fail with "1 poly", where one bit of each polynomial is wrong, and with "1 can.BIT=60", "1 usb_kbd.TURN=110"
-or "1 ping.LEAD=40", which ask more of a program than it can do beside all others.
+fault, so a test has to fail with "1 poly", where one bit of each polynomial is wrong, and with "1 can.BIT=30", "1 usb_kbd.TURN=110"
+or "1 ping.LEAD=10", which ask more of a program than it can do.
 """
 
 import os
