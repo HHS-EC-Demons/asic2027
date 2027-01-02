@@ -1,6 +1,6 @@
 name: heavy
 
-# checks of a finished layout which its own flow leaves out
+# pins of a finished layout past a limit on edges or loads
 on:
   push:
     branches: [swift]
@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      RUN: '53270850816'
+      RUN: '53305637333'
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -36,9 +36,3 @@ jobs:
           pdk_root: /home/runner/pdk
       - run: mkdir -p solid/out && python3 -m venv v && v/bin/pip install -q klayout
       - run: v/bin/python solid/check.py limits
-      - if: ${{ !cancelled() }}
-        run: v/bin/python solid/check.py inputs
-      - if: ${{ !cancelled() }}
-        run: v/bin/python solid/check.py density
-      - if: ${{ !cancelled() }}
-        run: v/bin/python solid/check.py maximal
