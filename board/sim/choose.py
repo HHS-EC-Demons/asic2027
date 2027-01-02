@@ -98,7 +98,7 @@ def table(names):
                 if m:
                     rows[int(m[1]), m[2]] = m[5]
                     count[m[3], m[2], m[5]] += 1
-                    count.update(f"control {seen}" for seen in re.findall(r" control (\w+)", m[6]))
+                    count.update(" ".join(seen) for seen in re.findall(r" (control|crowd) (\w+)", m[6]))
                     count.update({k: int(re.search(f" {k} ([0-9]+)", m[6])[1]) for k in ("exchanges", "words", "runs", "reads")})
                     if m[5] != "right":
                         print(text.strip()[:400])

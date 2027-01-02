@@ -19,11 +19,11 @@ JUDGES = 3                      # processes which write programs and plan exams 
 WORD = 3 * ears.BYTE            # clocks between two words our host reads
 READS = 400                     # most of these in one run, since our bridge holds 2,048 bytes
 PLACES = 64                     # first words of memory, where no program writes
-CONTROL = 10                    # one side of so many plays once more while other threads take its clocks
+CONTROL = 10                    # one side of so many plays twice more, against a player with one wrong detail and while other threads take its clocks
 CROWD, LAST = 8, 511            # so many threads, each goes round in our last instruction
 LOOP = asm.assemble("halt\n" * LAST + "loop: jmp loop").code[LAST]
 Known = collections.namedtuple("Known", "number code rate controller device sums")              # a row of tight.csv
-Row = collections.namedtuple("Row", "number side code rate verdict control exchanges words runs reads sum why")
+Row = collections.namedtuple("Row", "number side code rate verdict control crowd exchanges words runs reads sum why")
 
 
 def rows(text):
@@ -103,33 +103,37 @@ class Play:
             self.keep(self.judged(n, side, judge))
             free.append(judge)
 
-    def once(self, n, side, judge, crowd=False):
+    def once(self, n, side, judge, wrong=False, crowd=False):
         """an exam, once more from its start if our serial line loses a byte, and a first one has its question out already"""
-        out = not crowd
+        out = not wrong and not crowd
 
         def step():
             nonlocal out
-            q, out = judge.take() if out else judge.ask("tight", seed=SEED, n=n, role=side, salt=self.salt), False
+            q, out = judge.take() if out else judge.ask("tight", seed=SEED, n=n, role=side, salt=self.salt, wrong=wrong), False
             self.wires.begin(crowd)
             return q, self.wires.runs(judge, q)
 
         return self.wires.safe(step)
 
     def judged(self, n, side, judge):
-        """a row for one side, where each tenth side which went well also has to fail on a crowded chip"""
-        known, control, q = self.known[n], "", {}
+        """a row for one side, where each tenth side which went well also has to fail against a player with one wrong detail"""
+        known, control, crowd, q = self.known[n], "", "", {}
         try:
             q, end = self.once(n, side, judge)
             why = end["why"] or self.wires.off
             verdict = "right" if not why else "stopped" if "sum" not in q else "missing" if end.get("missing") else "wrong"
             played, read = self.wires.played, self.wires.read
             if verdict == "right" and len(self.rows) % CONTROL == 0:
-                late = self.once(n, side, judge, True)[1]["why"]
-                control = "noticed" if late else "missed"
-                self.log(n, side, f"beside {CROWD} more threads,", late or "NOT NOTICED")
+                why = self.once(n, side, judge, wrong=True)[1]["why"]
+                control = "noticed" if why else "missed"
+                self.log(n, side, "against one wrong detail,", why or "NOT NOTICED")
+                late = self.once(n, side, judge, crowd=True)[1]["why"]
+                crowd, why = "late" if late else "quick", ""
+                self.log(n, side, f"beside {CROWD} more threads,", late or "still quick enough")
         except ears.Broken as e:
             verdict, why, played, read = "broken", str(e), 0, 0
-        return Row(n, side, known.code, known.rate, verdict, control, q.get("exchanges", 0), q.get("passed", 0), played, read, q.get("sum", ""), why)
+        return Row(n, side, known.code, known.rate, verdict, control, crowd, q.get("exchanges", 0), q.get("passed", 0), played, read,
+                   q.get("sum", ""), why)
 
     def keep(self, row):
         self.rows.append(row)
@@ -153,7 +157,8 @@ class Play:
         parts += [f"{self.count('wrong')} wrong, {self.count('missing')} missing, {none + self.count('stopped')} sides stopped by our compiler"]
         parts += [f"{n} {what}" for n, what in ((self.count("broken"), "broken"), (len(self.todo) - len(self.rows), "not reached"),
                                                 (len(self.others()), "other programs than foretold")) if n]
-        return ", ".join([*parts, f"{controls.count('noticed')} of {len(controls)} noticed beside {CROWD} more threads",
+        return ", ".join([*parts, f"{controls.count('noticed')} of {len(controls)} wrong details noticed",
+                          f"{sum(row.crowd == 'late' for row in self.rows)} of {len(controls)} too slow beside {CROWD} more threads",
                           f"{sum(row.exchanges for row in self.rows):,} exchanges with {sum(row.words for row in self.rows):,} words",
                           f"{sum(row.reads for row in self.rows):,} words read meanwhile"])
 

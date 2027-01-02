@@ -575,6 +575,14 @@ def summed(prog, poly):
     return hashlib.sha256(repr((prog.code, sorted(prog.data.items()), poly)).encode()).hexdigest()[:8]
 
 
+def reads(text):
+    """whether these lines follow all rules of docs/describe.md, which a copy with one wrong detail may not"""
+    try:
+        return Sheet(text)
+    except Mistake:
+        return None
+
+
 class Server:
     exam = None
 
@@ -602,11 +610,14 @@ class Server:
                 "mark": mark, "idle": Track(exam.t, exam.plays).start(), "sum": summed(prog, poly), "exchanges": len(exam.turns),
                 "passed": sum(len(t.gives) + len(t.expects) for t in exam.turns), **next(self.exam)}
 
-    def tight(self, seed, n, role, salt):
-        """an exam for a program of true lines, whose stranger has a clock as far off as this protocol allows"""
-        text, name = run.draw.text(run.draw.draw(seed, n)), f"{seed}/{n}/{salt}"
+    def tight(self, seed, n, role, salt, wrong=False):
+        """an exam for a program of true lines, whose stranger has a clock as far off as this protocol allows, and if asked one wrong detail"""
+        p, name = run.draw.draw(seed, n), f"{seed}/{n}/{salt}"
+        text = program = run.draw.text(p)
+        if wrong:
+            text = next(filter(reads, (run.draw.text(run.draw.spoil(p, role, run.draw.Dice(f"{name}/{role}/{k}"))[0]) for k in range(99))))
         scale = 1 + random.Random(f"{name}/{role}/scale").choice((-1, 1)) * Sheet(text).error
-        return self.examine(text, name, scale, text, role, some=describe.TRIES)
+        return self.examine(text, name, scale, text, role, program, describe.TRIES)
 
     def next(self, seen, words):
         try:

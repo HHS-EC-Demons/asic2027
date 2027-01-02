@@ -1985,7 +1985,7 @@ def learn(r):
 
 # ---------------------------------------------------------------- programs which need each clock
 
-@check("tight", "our chip takes each side of a protocol at 400,000 bits/s or more for which our compiler has no simpler program than a tight one, against our player over wires inside this FPGA, while our host reads memory, each level change comes in time, each word is right and none is missing, and one program of ten plays once more beside eight more threads, which has to fail", limit=60)
+@check("tight", "our chip takes each side of a protocol at 400,000 bits/s or more for which our compiler has no simpler program than a tight one, against our player over wires inside this FPGA, while our host reads memory, each level change comes in time, each word is right and none is missing, and one program of ten plays twice more, against a player with one wrong detail, which has to fail, and beside eight more threads, which tells whether it needs our chip for itself", limit=60)
 def quick(r):
     if r.board["name"] not in ("acorn", "pair") or r.b.khz != 60000:
         raise Skip("needs our chip at 60 MHz behind a serial line at 1 Mbaud, and pins which end inside its FPGA, as on an Acorn")
