@@ -2,6 +2,7 @@
 
 trial.py set density=58 tree=16 stop=some      changes src/config.json, tree and stop are off without a value
 trial.py full harden.log 5000                  ends well if wires want that many tracks too many already
+trial.py stuck harden.log 30                   ends well if that many rounds of routing in a row left violations
 trial.py show harden.log                       one line of results
 """
 
@@ -39,6 +40,11 @@ def over(log):
     return [int(n) for n in re.findall(r"^Total\s+\d+\s+\d+\s+[\d.]+%\s+\d+\s*/\s*\d+\s*/\s*(\d+)", open(log).read(), re.M)]
 
 
+def left(log):
+    """violations after each round of detailed routing"""
+    return [int(n) for n in re.findall(r"DRT-0199\]\s+Number of violations = (\d+)", open(log).read())]
+
+
 def show(log):
     text = open(log).read()
     last = {name: found[-1] for name, found in {
@@ -48,7 +54,7 @@ def show(log):
         "clock_buffers": re.findall(r"^  Clock buffer\s+(\d+)", text, re.M),
         "repair_buffers": re.findall(r"^  Timing Repair Buffer\s+(\d+)", text, re.M)}.items() if found}
     hold = [int(n) for n in re.findall(r"Inserted (\d+) hold buffers", text)]
-    print("RESULT over", over(log), *(f"{k} {v}" for k, v in last.items()), "hold_buffers", hold)
+    print("RESULT over", over(log), *(f"{k} {v}" for k, v in last.items()), "hold_buffers", hold, "violations", left(log))
 
 
 if __name__ == "__main__":
@@ -57,5 +63,8 @@ if __name__ == "__main__":
         put(rest)
     elif what == "full":
         sys.exit(max(over(rest[0]), default=0) < int(rest[1]))
+    elif what == "stuck":
+        late = left(rest[0])[-int(rest[1]):]
+        sys.exit(len(late) < int(rest[1]) or not all(late))
     else:
         show(*rest)
