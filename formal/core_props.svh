@@ -129,7 +129,7 @@
   // ---- a rewind which fails leaves play where it was ----
   always @(posedge clk)
     if (past & rst_n)
-      if ($past(x_tape & x_insn[0] & ~t_ok & t_live & ~(|hold))) failed_rewind_stays : assert (t_live);
+      if ($past(x_live & x_tape & x_insn[0] & ~t_ok & t_live & ~(|hold))) failed_rewind_stays : assert (t_live);
 
   // ---- a listener whose fork is held up by others keeps tape where it is ----
   reg held_up;
@@ -432,10 +432,10 @@
 
   // ---- short forms equal long ones, and a count one clock old is safe ----
   always @* if (rst_n) begin
-    short_forms : assert (x_ev == (x_ok & is_ev) & x_idle == (x_ok & y_idle) & x_halt == (x_ok & y_halt));
-    short_claim : assert (x_bad == (x_ok & ((is_claim & ~cond) | (y_tape & x_insn[0] & ~t_ok))));
-    short_cut : assert ((x_read & y_cut) == (x_ok & y_cut));
-    short_tape : assert (x_tape == (x_ok & y_tape));
+    if (x_live) short_forms : assert (x_ev == (x_ok & is_ev) & x_idle == (x_ok & y_idle) & x_halt == (x_ok & y_halt));
+    if (x_live) short_claim : assert (x_bad == (x_ok & ((is_claim & ~cond) | (y_tape & x_insn[0] & ~t_ok))));
+    short_cut : assert ((x_live & ~b_in & y_cut) == (x_ok & y_cut));
+    short_tape : assert ((x_live & x_tape) == (x_ok & y_tape));
     if (~took & ~busy) spare_is_safe : assert (spare <= f_free + 5'd1);
     if (do_fork | do_spawn | h_took) enough_slots : assert (f_free + 5'd1 >= f_n);
   end

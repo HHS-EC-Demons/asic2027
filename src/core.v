@@ -419,7 +419,8 @@ module core #(
   // a stop would miss new copies, and a start goes before any fork
   wire b_free = x_more & (~f_ok | busy | h_stop | h_start | f_after);
 
-  assign x_toh  = x_live & hurt;
+  // a slot adds on its own whether it is meant and alive, so most of these leave that out
+  assign x_toh  = hurt;
   assign x_wait = ~hurt & (b_port | b_in | b_out | b_solo | b_some | b_room | b_free | b_past);
   // a fork held up by others tries again at once, so a listener stays busy and misses nothing
   assign x_kind = b_port ? 3'd1 : b_in ? 3'd2 : b_out ? 3'd3 : (b_solo | b_past) ? 3'd4 :
@@ -427,8 +428,7 @@ module core #(
   assign x_ch   = (b_solo | b_past) ? {2'd0, b_past} : qn;
   assign x_ok   = x_live & ~hurt & ~x_wait;
   // some need no look at rivals, so these arrive sooner than x_ok
-  wire x_read = x_live & ~b_in;
-  wire x_tape = x_read & y_tape & t_solo;
+  wire x_tape = ~b_in & y_tape & t_solo;
 
   reg cond;
   always @* begin
@@ -443,11 +443,11 @@ module core #(
       default: cond = 1'b1;
     endcase
   end
-  assign x_bad  = (x_read & is_claim & ~cond) | (x_tape & x_insn[0] & ~t_ok);
-  assign x_back = x_tape & x_insn[0] & t_ok;
-  assign x_ev   = x_live & is_ev & ~t_rf & ~t_run;
-  assign x_idle = x_read & y_idle;
-  assign x_halt = x_read & y_halt;
+  assign x_bad  = (~b_in & is_claim & ~cond) | (x_tape & x_insn[0] & ~t_ok);
+  assign x_back = x_live & x_tape & x_insn[0] & t_ok;
+  assign x_ev   = is_ev & ~t_rf & ~t_run;
+  assign x_idle = ~b_in & y_idle;
+  assign x_halt = ~b_in & y_halt;
 
   wire [8:0] pc1 = x_pc + 9'd1;
   always @* begin
@@ -534,7 +534,7 @@ module core #(
       .alive   (alive | fill),
       .roots   (roots),
       .refute  (refute),
-      .cut     (x_read & y_cut),
+      .cut     (x_live & ~b_in & y_cut),
       .cut_id  (x_tid),
       .stop    (h_stop ? h_wdata[N-1:0] : {N{1'b0}}),
       .die     (die),
@@ -619,7 +619,7 @@ module core #(
       .clk    (clk),
       .rst_n  (rst_n),
       .pin    (pin[19:0]),
-      .mark   (x_tape & ~x_insn[0]),
+      .mark   (x_live & x_tape & ~x_insn[0]),
       .heard  (taped[x_tid]),
       .src    (x_insn[2:1]),
       .back   (x_back),
