@@ -26,8 +26,11 @@ JUDGE = "import json, sys; sys.path.insert(0, 'formal'); import twin_faults; pri
 def proof(changed):
     """whether gates equal our Hardcaml with some files changed, and why not"""
     with tempfile.TemporaryDirectory() as here:
-        for folder in "src", "formal":
-            shutil.copytree(folder, f"{here}/{folder}")
+        for path in pathlib.Path().iterdir():  # other folders hold modules a proof imports
+            if path.name == "formal":
+                shutil.copytree(path, f"{here}/{path}")
+            elif not path.name.startswith(".") and path.name not in ("made", "twin"):
+                pathlib.Path(here, path).symlink_to(path.resolve())
         shutil.copy(twin, f"{here}/twin.v")
         shutil.copy(gates, f"{here}/gates.v")
         for path, text in changed.items():

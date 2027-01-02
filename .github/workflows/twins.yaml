@@ -33,4 +33,4 @@ jobs:
           gh run download $RUN -n GDS_logs -D made
           curl -sSfL --retry 5 --retry-all-errors -O https://raw.githubusercontent.com/IHP-GmbH/ihp-sg13cmos5l/$PDK/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
           ls -l twin made/runs/wokwi/final/pnl
-      - run: python3 solid/twins.py twin/14.v made/runs/wokwi/final/pnl/*.v *.lib 11 16030
+      - run: python3 solid/twins.py twin/14.v made/runs/wokwi/final/pnl/*.v *.lib 11
