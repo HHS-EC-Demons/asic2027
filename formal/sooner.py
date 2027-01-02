@@ -8,20 +8,17 @@ one clock later wherever it holds now. last it plants faults in NEW, and each of
 """
 
 import collections
-import json
 import pathlib
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 
 import equal
 import twin
-from equal import PLAIN, stop
-from logic import Logic
+from equal import stop
+from rules import settle
 
-RULES = pathlib.Path(__file__).parent / "sooner.v"
 # one change each, where it is, what it was and what it becomes
 FAULTS = [
     ("core.v", "x_more <= d_fork | d_spawn;", "x_more <= d_fork;"),
@@ -38,73 +35,30 @@ FAULTS = [
 ]
 
 
-def rules():
-    """logic of sooner.v, by names of its ports"""
-    subprocess.run(["yosys", "-q", "-p", f"read_verilog -sv {RULES}; proc; opt; techmap; opt; write_json rules.json"], check=True)
-    net = Logic(json.load(open("rules.json"))["modules"]["sooner"])
-    for cell in net.cells.values():
-        ins, table = PLAIN[cell["type"]]
-        net.made[cell["connections"]["Y"][0]] = [cell["connections"][p][0] for p in ins], table
-    return net
-
-
-def graft(net, law, levels):
-    """puts logic of our rules into a netlist, with levels for its inputs, returns nets of its outputs"""
-    law.tie({})
-    spot = {"0": "0", "1": "1", "x": "x"} | {bit: levels[name] for bit, name in law.ins.items()}
-    for made in law.order():
-        pins, table = law.made[made]
-        spot[made] = net.add([spot[p] for p in pins], table)
-    return {name: spot[bit] for name, bit in law.outs.items()}
-
-
-def settle(gold, new, law):
-    """takes registers only NEW has out of it, and adds results that say each keeps its rule"""
+def pair(gold, fast):
+    """registers of both sides by name, and rules for all others"""
     home = {name: flop for flop, at in gold.flops.items() for name in gold.names[at.q]}
-    flops, more = {}, {}
-    for flop, at in new.flops.items():
-        homes = {home[name] for name in new.names[at.q] if name in home}
-        if len(homes) > 1:
+    found, taken = {}, set()
+    for flop, at in fast.flops.items():
+        homes = {home[name] for name in fast.names[at.q] if name in home}
+        if len(homes) > 1 or homes & taken:
             stop(f"{flop} fits {sorted(homes)}")
-        if homes:
-            if (name := homes.pop()) in flops:
-                stop(f"{name} has two registers")
+        taken |= homes
+        for name in homes:
             if gold.flops[name].first != at.first:
                 stop(f"{name} leaves reset with another level")
-            flops[name] = at
-        else:
-            names = {n.removeprefix("u_core.") for n in new.names[at.q]}
-            names |= {f"{n}[0]" for n in names}
-            if not (rule := names & law.outs.keys()):
-                stop(f"{flop} has no rule")
-            more[rule.pop()] = at
-    if alone := gold.flops.keys() - flops.keys():
+            found[flop] = name, gold.flops[name]
+    if alone := gold.flops.keys() - taken:
         stop(f"{len(alone)} registers only in older rtl, {equal.group(sorted(alone))}")
-    at = {name: home.get(f"u_core.{name}") or home[f"u_core.{name.removesuffix('[0]')}"] for name in law.ins.values()}
-    spots = {name: flops[flop] for name, flop in at.items()}
-    start = Logic({"cells": {}, "netnames": {"a": {"bits": [2], "hide_name": 1}}, "ports": {}})
-    start.outs = graft(start, law, {name: str(flop.first) for name, flop in spots.items()})
-    start.tie({})
-    levels = start.run({}, 1)
-    now = graft(new, law, {name: flop.q for name, flop in spots.items()})
-    later = graft(gold, law, {name: gold.flops[flop].next for name, flop in at.items()})
-    reset = gold.flops[next(iter(at.values()))].reset
-    for name, flop in more.items():
-        if levels[name] != flop.first:
-            stop(f"{name} leaves reset against its rule")
-        new.made[flop.q] = [now[name]], 0b10
-        new.outs[f"{name} later"], gold.outs[f"{name} later"] = flop.next, later[name]
-        new.outs[f"{name} reset"], gold.outs[f"{name} reset"] = flop.reset, reset
-    new.flops = flops
-    return sorted(more)
+    more = settle(fast, gold, {flop: at for flop, (_, at) in found.items()})
+    fast.flops = {found[flop][0]: at for flop, at in fast.flops.items()}
+    return more
 
 
-def prove(old, new, law, slots):
+def prove(old, new, slots):
     gold, fast = equal.source(old), equal.source(new)
-    more = settle(gold, fast, law)
+    more = pair(gold, fast)
     print(len(gold.flops), "registers in both,", len(more), "only in faster rtl,", equal.group(more))
-    gold.outs = {name.replace(" ", "_"): net for name, net in gold.outs.items()}
-    fast.outs = {name.replace(" ", "_"): net for name, net in fast.outs.items()}
     results, opens = twin.compare(gold, fast, slots)
     if not equal.known(gold, opens, slots):
         stop("no proof that every level is known")
@@ -113,8 +67,7 @@ def prove(old, new, law, slots):
 
 def main(old, new):
     slots = int(re.search(r"SLOTS = (\d+)", pathlib.Path(new, "top.v").read_text())[1])
-    law = rules()
-    results = prove(old, new, law, slots)
+    results = prove(old, new, slots)
     print(f"PROVED all {results} results equal, for any input and from any state, with {slots} slots")
     missed = collections.Counter()
     for file, was, now in FAULTS:
@@ -126,7 +79,7 @@ def main(old, new):
             shutil.copytree(new, here, dirs_exist_ok=True)
             pathlib.Path(here, file).write_text(text.replace(was, now))
             try:
-                prove(old, here, law, slots)
+                prove(old, here, slots)
                 missed[was] += 1
                 print(f"MISSED {was}")
             except SystemExit as end:

@@ -16,7 +16,7 @@ module sooner (
     output wire x_out,
     output wire x_more,
     output wire [4:0] x_n,
-    output wire [13:0] x_at
+    output wire [15:0] x_at
 );
   wire [1:0] op = x_insn[31:30];
   wire [3:0] fn = x_insn[29:26];
@@ -29,5 +29,5 @@ module sooner (
                  (is_dec & (x_insn[20:17] == 4'd5));
   assign x_more = y_fork | y_spawn;
   assign x_n = y_fork ? x_insn[4:0] : 5'd2;
-  assign x_at = (x_v & ~x_host) ? (14'd1 << x_tid) : 14'd0;
+  assign x_at = (x_v & ~x_host) ? (16'd1 << x_tid) : 16'd0;
 endmodule
