@@ -131,6 +131,8 @@ Two of our chips also spoke [313 tight protocols](https://github.com/HHS-EC-Demo
 
 All of this ran on our Verilog, and no tight program has met a real board yet.
 
+Real pins ask for one clock more. On our boards an edge which passed a pin came [up to a clock early or late](board.md#result-on-a-real-board), and our compiler does not count this. So we moved each edge up to one clock on top of all strays, and played 2,231 fast protocols once. [22 of 552 tight programs and 4 of 3,509 simple ones](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53334188852) went wrong, all at 2,400,000 bits a second or more.
+
 ```
 sh invented/build.sh
 python3 invented/run.py play mine 3000 --fast --tight --worst --out part.json
