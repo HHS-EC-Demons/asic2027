@@ -8,7 +8,7 @@ any other branch, and go compares both sources before it starts a test.
 
 python3 tools/gates.py 52412428710                 # names all of them with their minutes, and starts none
 python3 tools/gates.py 52412428710 go              # starts them all at once
-python3 tools/gates.py 52412428710 go 8            # keeps its own runs to 8 runners, and ends once all have started
+python3 tools/gates.py 52412428710 go 8            # keeps its own runs to 8 runners, and has to stay open until all have started
 python3 tools/gates.py 52412428710 go on main      # takes tests of branch main
 python3 tools/gates.py 52412428710 table           # what each gave so far
 python3 tools/gates.py 52412428710 go 8 flash slow # only those with these words in their names, also for a list or a table
@@ -94,7 +94,7 @@ ENDED = set()
 
 def busy(run, n):
     """runners one run uses now, and all it may take until GitHub has named its jobs"""
-    if run in ENDED or ask("api", f"repos/{REPO}/actions/runs/{run}", "--jq", ".status", tries=4).strip() == "completed":
+    if run in ENDED or ask("api", f"repos/{REPO}/actions/runs/{run}", "--jq", ".status", tries=60).strip() == "completed":
         ENDED.add(run)                                          # never asked again, GitHub counts our questions
         return 0
     mine = jobs(run)
@@ -107,28 +107,41 @@ def source(commit):
 
 
 def go(layout, todo, file, most, branch):
-    """starts what has not passed yet, and with a limit waits for free runners before each"""
+    """starts what has not passed yet, all at once, or with a limit large ones first and then whatever fits"""
     made = ask("api", f"repos/{REPO}/actions/runs/{layout}", "--jq", ".head_sha", tries=4).strip()
     if other := source(made) ^ source(branch):
         sys.exit(f"{branch} has another source than this layout in {', '.join(sorted({name for name, _ in other}))}, so name its branch after on")
     runs = json.loads(file.read_text()) if file.exists() else {}
-    for name, flow, inputs, n, *_ in todo:
-        if name in runs:
-            end = ask("api", f"repos/{REPO}/actions/runs/{runs[name][0]}", "--jq", '.conclusion//"runs"', tries=4).strip()
+    for one in todo[:]:
+        if one[0] in runs:
+            run = runs[one[0]][0]
+            end = ask("api", f"repos/{REPO}/actions/runs/{run}", "--jq", '.conclusion//"runs"', tries=4).strip()
             if end in ("success", "runs"):
-                print(name, "passed" if end == "success" else "still runs", "in", runs[name][0], flush=True)
+                print(one[0], "passed" if end == "success" else "still runs", "in", run, flush=True)
+                todo.remove(one)
+    if most:
+        todo.sort(key=lambda one: one[3] > 2 and -one[5])
+        if (least := max((one[3] for one in todo if one[1] in ("grade", "hardcaml")), default=0)) > most:
+            sys.exit(f"some of these take {least} runners at once")
+    while todo:
+        free = most - sum(busy(*one) for one in runs.values())
+        for one in todo[:]:
+            name, flow, inputs, n, *_ = one
+            inputs = {"layout": layout} | inputs
+            if most and flow in ("test", "bench"):
+                inputs["most"] = n = min(n, most // 2 or 1)     # so a large one leaves room for others
+            if most and n > free:
                 continue
-        inputs = {"layout": layout} | inputs
-        if most and flow in ("test", "bench") and n > 1:
-            inputs["most"] = n = min(n, most // 2 or 1)         # a large one leaves room for others
-        while most and sum(busy(*one) for one in runs.values()) > max(most - n, 0):
-            time.sleep(60)
-        said = ask("workflow", "run", f"{flow}.yaml", "-R", REPO, "--ref", branch, *(x for k, v in inputs.items() if v for x in ("-f", f"{k}={v}")))
-        runs[name] = re.search(r"runs/(\d+)", said)[1], n
-        file.parent.mkdir(exist_ok=True)
-        file.write_text(json.dumps(runs, indent=1))
-        print(name, f"https://github.com/{REPO}/actions/runs/{runs[name][0]}", flush=True)
-        time.sleep(2)
+            said = ask("workflow", "run", f"{flow}.yaml", "-R", REPO, "--ref", branch, *(x for k, v in inputs.items() if v for x in ("-f", f"{k}={v}")))
+            runs[name] = re.search(r"runs/(\d+)", said)[1], n
+            file.parent.mkdir(exist_ok=True)
+            file.write_text(json.dumps(runs, indent=1))
+            print(name, f"https://github.com/{REPO}/actions/runs/{runs[name][0]}", flush=True)
+            todo.remove(one)
+            free -= n
+            time.sleep(2)
+        if todo:
+            time.sleep(120)
 
 
 def table(todo, file):
