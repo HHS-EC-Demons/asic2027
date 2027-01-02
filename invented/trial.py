@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""plays protocols many times beside a rival host, trial.py part parts plays clocks seed:count[:fast][:tight] ..."""
+"""plays protocols many times beside a rival host, trial.py part parts plays clocks seed:count[:fast][:tight] ...
+
+count is how many, or numbers as =12,45"""
 
 import collections
 import json
@@ -62,7 +64,7 @@ if __name__ == "__main__":
     todo = []
     for word in sys.argv[5:]:
         seed, count, *flags = word.split(":")
-        ids = map(int, count.split("-")) if "-" in count else range(int(count))
+        ids = map(int, count[1:].split(",")) if count[0] == "=" else range(int(count))
         todo += [(seed, i, "fast" in flags, "tight" in flags) for i in ids]
     count, turns = collections.Counter(), 0
     with ProcessPoolExecutor(os.cpu_count()) as pool:
