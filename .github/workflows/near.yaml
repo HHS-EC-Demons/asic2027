@@ -9,5 +9,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - run: invented/build.sh
+      - run: |                  # names inside our chip stay in this build
+          sed -i 's/--flatten -O3/--flatten -O3 --public-flat-rd/; s#^compile() {#python3 invented/probe.py $OBJ\n\ncompile() {#' invented/build.sh
+          sed -i 's#^struct World {#\#include "probe.h"\nstruct World {#; s#^    now++;#    probe(top, now);\n    now++;#' invented/line.h
+          invented/build.sh
       - run: python3 -u invented/look.py

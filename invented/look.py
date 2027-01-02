@@ -59,4 +59,15 @@ for seed, no, role, *swaps in rows:
         if bad and (seed, no) not in shown:
             shown.add((seed, no))
             print("play", bad[0], whys[bad[0]])
-            print("\n".join(play(bad[0], text, role, prog, poly, True).splitlines()[-400:]))
+            steps = []
+            for line in play(bad[0], text, role, prog, poly, True).splitlines():
+                w = line.split()
+                if line.startswith("pc "):
+                    at = int(w[2])
+                    steps.append((int(w[1]), " ".join(w[2:]) + "  " + (prog.lines[at][1].strip() if at < len(prog.lines) else "")))
+                elif len(w) == 6 and w[3] == "after":
+                    steps.append((int(w[1]), f"            {w[0]} {w[2]} after {w[4]} bits"))
+                elif not line.startswith("expect"):
+                    print(line)
+            for at, what in sorted(steps)[-900:]:
+                print("at", at, what)

@@ -1,14 +1,11 @@
 tight9 18985 device
-tight9 18985 device q,_14 q,_12
-tight9 18985 device rewind_4 rewind_1
+tight9 18985 device rewind_4 rewind_2
+tight9 18985 device rewind_4 rewind_8
 tight9 10935 device
-tight9 10935 device q,_14 q,_12
-tight9 10935 device rewind_4 rewind_1
+tight9 10935 device rewind_4 rewind_2
+tight9 10935 device rewind_4 rewind_8
 tight10 11815 device
-tight10 11815 device q,_14 q,_12
-tight10 11815 device rewind_4 rewind_1
+tight10 11815 device rewind_4 rewind_2
+tight10 11815 device rewind_4 rewind_8
 tight9 15353 device
-tight9 15353 device rewind_8 rewind_1
-tight9 15353 device rewind_8 rewind_4
 tight9 7960 controller
-tight9 7960 controller rewind_8 rewind_1
