@@ -143,7 +143,7 @@ A person types a commit and a round into [final.yaml](../.github/workflows/final
 All rules of our second draw hold again, with three changes.
 
 - Each protocol plays twice and has to pass both times, with other random words in a second play
-- In this second play each level change strays as far as allowed, and a host takes a turn at our chip's memory every 36 clocks, as often as its port can, right where our program has to wait for it
+- In this second play each level change strays as far as allowed, and a host takes a turn at our chip's memory every 36 clocks, as often as its port can, right where our program has to wait for it. Half of all protocols get words with most level changes there, since our tape needs time for each
 - This draw runs once. A part plays again only if GitHub loses its machine, with same commit and same round, and we say so here
 
 We publish its first result here, whatever comes out.

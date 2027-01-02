@@ -33,7 +33,8 @@ from lines import Limit             # noqa: E402
 ROLES = "controller", "device"
 CHAIN = "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971"    # quicknet of drand
 FIRST, EACH = 1692803367, 3         # when round 1 came out, and seconds between two rounds
-HARD = {"WORST": "1", "TURNS": "36"}        # each level change strays as far as it may, beside a host which slows our program down
+# each level change strays as far as it may, half of all plays have words with most level changes, and a host slows our program down
+HARD = {"WORST": "1", "BUSY": "1", "TURNS": "36"}
 
 
 def due(seed):

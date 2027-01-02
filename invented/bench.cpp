@@ -22,6 +22,7 @@ struct Play {
   double longest;       // bits of a longest exchange
   int data, back;
   bool shared;
+  int pattern = -1;     // all words repeat one of PATTERNS, or hold random bits
 
   Play(const Sheet &sheet, Vchip *top, uint64_t seed)
       : s(sheet), l(sheet), w(top, sheet.wires.size()), rnd{seed} {
@@ -47,20 +48,43 @@ struct Play {
     return (c->fixed ? c->value : c->high) + f.add;
   }
 
+  static constexpr uint32_t PATTERNS[] = {0, ~0u, 0x55555555, 0xaaaaaaaa};
+  uint32_t fill() { return pattern < 0 ? rnd.next() : PATTERNS[pattern]; }
+
+  // words with most level changes in a given time on a wire which our chip hears, since its tape needs time for each
+  void busiest(const vector<Item> &heard) {
+    double best = -1;
+    int found = 0;
+    for (pattern = 0; pattern < 4; pattern++) {
+      memory.assign(64, fill());
+      Values v = draw(1);
+      vector<Word> words = words_of(s, heard, joined(v, answer_to(s, v, memory)));
+      double changes = 0, units = 1;
+      int now = s.rest;
+      auto put = [&](int level, double n) { changes += level != now, units += n, now = level; };
+      for (auto &x : l.levels(words)) put(x.level, x.units);
+      if (s.code == "clock")
+        for (int b : l.bits(words)) put(b, 1);
+      if (changes / units > best) best = changes / units, found = pattern;
+    }
+    pattern = found, memory.assign(64, fill());
+  }
+
   Values draw(int turn) {
     Values v;
     for (auto &f : s.send) {
       if (f.check) continue;
       if (f.many) {
         auto &x = v[f.name];
-        for (int i = times(f, v); i > 0; i--) x.push_back(rnd.next() & f.mask());
+        for (int i = times(f, v); i > 0; i--) x.push_back(fill() & f.mask());
       } else if (f.fixed) {
         v[f.name] = {f.value};
       } else if (is_count(s, f.name)) {
         // fewest, most, then fewest again, since a program may still be busy with a longest frame
         v[f.name] = {turn == 1 ? f.high : turn < 3 ? f.low : f.low + rnd.below(f.high - f.low + 1)};
       } else {
-        v[f.name] = {f.high - f.low == ~0u ? rnd.next() : f.low + rnd.below(f.high - f.low + 1)};
+        v[f.name] = {pattern >= 0 ? std::clamp(fill() & f.mask(), f.low, f.high) :
+                     f.high - f.low == ~0u ? rnd.next() : f.low + rnd.below(f.high - f.low + 1)};
       }
     }
     return v;
@@ -419,6 +443,7 @@ string play(const Task &t, const string &text, int role, long &clocks) {
   Play p(s, top.get(), t.seed * 2 + role);
   p.w.dice.s = ~(t.seed * 2 + role);
   p.w.always = !p.w.dice.below(4);
+  if (getenv("BUSY") && p.w.dice.below(2)) p.busiest(role ? s.send : s.reply);
   p.w.end = 1l << 60;
   p.w.reset();
   p.w.load({[&] {
