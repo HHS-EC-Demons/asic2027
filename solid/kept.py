@@ -17,14 +17,6 @@ LOOK = """
 import sys; sys.path.insert(0, "formal"); import equal
 net = equal.source(sys.argv[1]); net.merge(); equal.tie(net, net, {}); net.doubt()
 opens = {n: net.sure[at] for n, (at, _) in net.want.items() if at in net.sure}
-spot = {}
-same = equal.same
-def telling(inputs, **sides):
-    good = same(inputs, spot, **sides)
-    if spot:
-        print("high are", *sorted(n for n, v in spot.items() if v and any(w in n for w in ("x_", "tid", "d_v", "die", "root", "host")))[:80])
-    return good
-equal.same = telling
 if not equal.known(net, opens, 14): equal.stop("no proof")
 print("PROVED every level known and every rule kept")
 """
