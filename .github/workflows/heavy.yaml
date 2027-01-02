@@ -1,0 +1,46 @@
+name: heavy
+
+# timing of a finished layout with heavier wires, and where its slow paths go
+on:
+  push:
+    branches: [swift]
+    paths:
+      - .github/workflows/heavy.yaml
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RUN: '53270850816'
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: get layout
+        run: |
+          gh run download $RUN -n tt_submission -D made/tt_submission
+          gh run download $RUN -n GDS_logs -D made/logs
+          echo "PDK_VERSION=$(jq -r .PDK_VERSION $(find made -name pdk.json | head -1))" >> $GITHUB_ENV
+          at=$(dirname $(find made -path '*final/nl/*.nl.v' | head -1))/..
+          echo "AT=$at" >> $GITHUB_ENV
+          jq -r 'to_entries[]|select(.key|test("^timing__(setup|hold)__(ws|vio__count)__corner|^route__(drc_errors|wirelength$)|antenna_violation__count$|^power__|instance__area|utilization$|max_(slew|cap|fanout)_violation__count__corner"))|"\(.value) \(.key)"' $at/metrics.json
+      - uses: TinyTapeout/ciel-action@v1
+        with:
+          pdk_name: ihp-sg13cmos5l
+          pdk_version: ${{ env.PDK_VERSION }}
+          pdk_root: /home/runner/pdk
+      - run: mkdir -p solid/out && python3 solid/check.py timing
+      - if: ${{ !cancelled() }}
+        run: |
+          ref=/home/runner/pdk/ihp-sg13cmos5l/libs.ref
+          top=tt_um_hhs_asic2027
+          docker run --rm -v $PWD:/w -w /w -v /home/runner/pdk:/home/runner/pdk \
+            -e LIBS="$ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_slow_1p08V_125C.lib $ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x32_c2_bm_bist_slow_1p08V_125C.lib $ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x16_c2_bm_bist_slow_1p08V_125C.lib" \
+            -e NET=$AT/nl/$top.nl.v -e SDC=$AT/sdc/$top.sdc -e SPEF=$AT/spef/nom/$top.nom.spef -e MOST=4 -e OUT=paths.json \
+            ghcr.io/librelane/librelane:3.1.0 sta -no_splash -exit solid/paths.tcl
+          python3 solid/paths.py paths.json $AT/nl/$top.nl.v 4 | head -60
