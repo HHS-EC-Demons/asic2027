@@ -1,0 +1,5 @@
+# an old ps/2 keyboard becomes a usb keyboard, joined by tools/join.py and played by test/test_keyboard.py
+# uio2 and uio3 are clock and data of ps/2, uio0 and uio1 are d+ and d- of usb, and uo0 turns on a pull up to d-
+usb_kbd     TURN=215
+ps2_host    queue0=6 queue1=7
+ps2_to_usb
