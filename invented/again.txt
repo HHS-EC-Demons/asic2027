@@ -138,8 +138,12 @@ clock2 2696
 839c5990d290b5aac2424315e7afaf6e924890627284cdf8aa10cde2cdd11afc 837
 whole1 895
 whole1 1638
-# a sample stood too near a next level change
+# a sample stood too near a next level change, and a last one shows this fault most
 db86780581eaf96b28e1b967ddad882f26f1af0efc7fd0506983def40c628511 874
+whole2 6445
+# an answer would come too late, and so would a level while a clock waits
+tight16 12956
+clock1 3992
 # a second thread of ours took a clock too
 839c5990d290b5aac2424315e7afaf6e924890627284cdf8aa10cde2cdd11afc 730
 whole2 16194

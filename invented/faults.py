@@ -11,7 +11,7 @@ import sys
 import types
 from concurrent.futures import ThreadPoolExecutor
 
-PLAYS = 8
+PLAYS, MORE = 8, {"an answer comes as late as it may": 40}
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
 import draw                         # noqa: E402
@@ -97,7 +97,7 @@ def main():
     sheets = [(i, draw.text(p)) for i, p in drawn if p["rate"] >= 400000]       # slow ones take long and need no tight program
     right = [[program(run.describe, text, role) for role in run.ROLES] for _, text in sheets]
     bad = False
-    for plays, env, (what, file, *changes) in [(PLAYS, {"WORST": "1"}, x) for x in FAULTS] + [(n, run.HARD, x) for n, *x in RARE]:
+    for plays, env, (what, file, *changes) in [(MORE.get(x[0], PLAYS), {"WORST": "1"}, x) for x in FAULTS] + [(n, run.HARD, x) for n, *x in RARE]:
         run.describe = compiler(file, *changes)
         run.Limit = run.describe.Limit
         todo = [sheet for sheet, want in zip(sheets, right) if not file or
