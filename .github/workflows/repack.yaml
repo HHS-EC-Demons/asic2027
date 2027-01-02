@@ -36,7 +36,7 @@ permissions:
 env:
   GH_TOKEN: ${{ github.token }}
   BOARD: ${{ inputs.board || 'acorn' }}
-  BUILD: ${{ inputs.board == 'arty' && '52480414499' || '52345069648' }}
+  BUILD: 53307253842
   DAY: 2026-12-27
   SUM: 528be116e0409f1f5bd598a309bbae329959d6636381f6a293a097ab0e3b7a98
   OPENOCD: 3afb6b9124348ddcf9937990b5468fbe36e496a6     # its last release speaks no swd through a socket

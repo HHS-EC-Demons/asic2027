@@ -273,7 +273,11 @@ def equal(gold, gate):
 
 
 def known(gold, opens, slots):
-    """slot numbers stay below their count from reset on, and while these do every level is known, unless a memory is off and drops it"""
+    """slot numbers stay below their count from reset on, and while these do every level is known, unless a memory is off and drops it
+
+    registers that know something sooner have to keep their rules as well, see rules.py
+    """
+    from rules import keep  # which reads this file
     ids, low = collections.defaultdict(dict), sum(1 << v for v in range(slots))
     for flop, at in gold.flops.items():
         for name in gold.names[at.q]:
@@ -287,6 +291,7 @@ def known(gold, opens, slots):
     for name, net in opens.items():
         ram, _, pin = name.partition(".A_")
         needs[name] = gold.add([net, gold.want[f"{ram}.A_MEN[0]"][0]], 0b1011) if pin and not pin.startswith("MEN") else net
+    needs |= keep(gold)
     roll = random.Random(3)  # a few tries first, so a level nobody set shows up with a name
     inputs = {name: levels(roll) for name in shared(gold, gold)}
     for bits in ids.values():
@@ -296,7 +301,7 @@ def known(gold, opens, slots):
     got = gold.run(inputs, EVERY, *now, *needs.values())
     fits = functools.reduce(lambda a, b: a & b, (got[net] for net in now), EVERY)
     if unset := [name for name, net in needs.items() if ~got[net] & fits]:
-        stop(f"{len(unset)} results read a level nobody set in {fits.bit_count()} random states, {group(unset)}")
+        stop(f"{len(unset)} results break a rule or read a level nobody set in {fits.bit_count()} random states, {group(unset)}")
     before = functools.reduce(lambda a, b: gold.add([a, b], 0b1000), now, "1")
     good = {name: gold.add([before, net], 0b1101) for name, net in needs.items()}
     gold.want |= {f"good {name}": (net, 0) for name, net in good.items()}

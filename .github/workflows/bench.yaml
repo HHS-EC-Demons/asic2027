@@ -18,6 +18,8 @@ on:
         description: benchmarks with commas between, or none for all
       full:
         description: yes for a chip whose free slots all take their turn, or none
+      most:
+        description: how many parts run at once, or none for all 8
 
 jobs:
   rates:
@@ -27,6 +29,7 @@ jobs:
       FULL: ${{ inputs.full }}
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.most || '8') }}
       matrix:
         part: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:

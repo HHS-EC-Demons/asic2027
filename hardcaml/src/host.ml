@@ -133,7 +133,6 @@ let create scope ({ clocking; sck; cs_n; mosi; answer; status } : _ I.t) : _ O.t
   let%hw cs_n_levels = shift_in cs_n ~width:2 ~reset_to:(Bits.ones 2) in
   let%hw mosi_levels = shift_in mosi ~width:2 in
   let rises = sck_levels.:(1) &: ~:(sck_levels.:(2)) in
-  let falls = ~:(sck_levels.:(1)) &: sck_levels.:(2) in
   let reg = Variable.reg spec in
   let%hw.Phase.Of_always phase = Phase.Of_always.reg spec in
   let%hw.Command.Of_always command = Command.Of_always.reg spec in
@@ -154,7 +153,8 @@ let create scope ({ clocking; sck; cs_n; mosi; answer; status } : _ I.t) : _ O.t
     ; Command.Of_always.assign command next
     ; request.id <-- word.:[3, 0]
     ; request.address <--. 0
-    ; request.write <-- gnd (* a last word for tape found no free clock *)
+    ; request.read <-- gnd (* a last word of tape found no free clock *)
+    ; request.write <-- gnd
     ; Phase.Of_always.assign
         phase
         Phase.Of_signal.(mux2 (Command.has_address next) (of_enum Address) (of_enum Data))
@@ -164,6 +164,17 @@ let create scope ({ clocking; sck; cs_n; mosi; answer; status } : _ I.t) : _ O.t
     [ bits_seen <--. 0
     ; request.address <-- word.:[9, 0]
     ; Phase.Of_always.assign phase (Phase.Of_signal.of_enum Data)
+    ]
+  in
+  let seen n = bits_seen.value ==:. n in
+  (* a host reads on this edge, so a next bit leaves now and has a whole period to arrive *)
+  let send_bit =
+    [ when_ (seen 5) [ request.read <-- gnd ] (* tape had no free clock *)
+    ; if_ (seen 6) [ miso <-- good.value ]
+      @@ elif
+           (bits_seen.value >=:. 7 &: ~:(seen 23))
+           [ miso <-- msb to_send.value; to_send <-- sll to_send.value ~by:1 ]
+           [ miso <-- gnd ]
     ]
   in
   (* 8 clocks to fetch, last of which carries a valid flag, then 16 data bits *)
@@ -197,7 +208,6 @@ let create scope ({ clocking; sck; cs_n; mosi; answer; status } : _ I.t) : _ O.t
     in
     [ imem; read; write; push; pull; start; stop; register; poly ]
   in
-  let seen n = bits_seen.value ==:. n in
   compile
     [ request.clear_irq <-- gnd
     ; when_ answer.started [ request.start <-- gnd ]
@@ -223,17 +233,10 @@ let create scope ({ clocking; sck; cs_n; mosi; answer; status } : _ I.t) : _ O.t
            ; incr bits_seen
            ; if_ (phase_is Command) [ when_ (seen 7) take_command ]
              @@ elif (phase_is Address) [ when_ (seen 15) take_address ]
-             @@ elif is_read [ when_ (seen 0) start_read; when_ (seen 23) next_word ]
-             @@ [ when_ (seen 15) take_word ]
-           ]
-      @@ elif
-           (falls &: phase_is Data &: is_read)
-           [ when_ (seen 6) [ request.read <-- gnd ] (* tape had no free clock *)
-           ; if_ (seen 7) [ miso <-- good.value ]
              @@ elif
-                  (bits_seen.value >=:. 8)
-                  [ miso <-- msb to_send.value; to_send <-- sll to_send.value ~by:1 ]
-                  [ miso <-- gnd ]
+                  is_read
+                  [ proc send_bit; when_ (seen 0) start_read; when_ (seen 23) next_word ]
+             @@ [ when_ (seen 15) take_word ]
            ]
       @@ []
     ];

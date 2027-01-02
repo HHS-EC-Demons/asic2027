@@ -387,6 +387,7 @@ async def many_tape_words(dut):
 async def tape_without_a_free_clock(dut):
     """while a wire changes on every clock a host reads a right word or none, and a word it writes goes in or nowhere"""
     c = await fresh(dut)
+    c.half = 4      # clocks below count on this
     await c.load(asm.assemble("mark ui0\n halt\n"))
     await c.go(0)
     await c.write(0, [0x1234])
@@ -398,9 +399,9 @@ async def tape_without_a_free_clock(dut):
 
     await shake(1024)       # from now on each address always gets one level, one clock after its last change
     want = await c.read(0x205, 3)
-    for n in range(196, 260, 4):                        # a word begins after 200 clocks and has 44 to find a free one
+    for n in range(196, 260, 4):                        # a word begins after 200 clocks and has 40 to find a free one
         shaking = cocotb.start_soon(shake(n))
-        assert await c.read(0x205, 3) == [want[0] if n <= 244 else None] + want[1:], n
+        assert await c.read(0x205, 3) == [want[0] if n <= 240 else None] + want[1:], n
         await shaking
     for n, word in (190, 0xBEEF), (2000, want[0]):      # ends before a next command, or after it
         shaking = cocotb.start_soon(shake(n))
@@ -409,6 +410,39 @@ async def tape_without_a_free_clock(dut):
         await shaking
         assert await c.read(0x205) == [word]
         assert await c.read(0) == [0x1234]
+
+
+@cocotb.test()
+async def tape_read_cut_short(dut):
+    """a tape read which a host gives up before its answer leaves nothing behind for a next frame"""
+    c = await fresh(dut)
+    await c.load(asm.assemble("mark ui0\n halt\n"))
+    await c.go(0)
+    await c.write(0, [0x1234])
+    await c.load(asm.assemble("loop: ld x, [99]\n" + "ld y, [98]\n" * 60 + "jmp loop\n"))
+    for _ in range(asm.SLOTS):      # so a word of memory comes late too
+        await c.go(0)
+    alive = (await c.status())["alive"]
+    assert alive == (1 << asm.SLOTS) - 1
+
+    async def shake():              # leaves tape no free clock
+        while True:
+            c.set_ui(0, ~c.ui & 1)
+            await c.cycles(1)
+
+    shaking = cocotb.start_soon(shake())
+    await c.cycles(1024)
+    for c.half in 2, 3, 4:
+        for n in range(25, 30):
+            for rest in range(4, 10):
+                c.set_ui(5, 0)
+                await c.cycles(c.half)
+                await c.bits(0x30020500 >> 32 - n, n)
+                c.set_ui(5, 1)
+                await c.cycles(rest)
+                got = await c.status()
+                assert (got["alive"], got["version"]) == (alive, 0x2027), (c.half, n, rest)
+    shaking.cancel()
 
 
 @cocotb.test()

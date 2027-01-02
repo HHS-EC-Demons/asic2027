@@ -33,7 +33,7 @@ class Chip:
         self.dut = dut
         self.ui = 0b00111111
         self.uio = 0xFF
-        self.half = 4
+        self.half = int(os.environ.get("HOST") or 4)  # clocks from one edge of sck to a next, 2 at most rate
 
     def put(self):
         self.dut.ui_in.value = self.ui
@@ -154,10 +154,14 @@ class Chip:
     async def reg(self, tid, first, n=1):
         return await self.frame(9, tid, addr=first, read=n)
 
+    def polls(self, n):
+        """as many looks as a host at a rate of its own has time for while one at 7.5 mbit/s looks n times"""
+        return range(n * 4 // self.half)
+
     async def drain(self, q, n, tries=1000):
         """wait for n words from a queue"""
         out = []
-        for _ in range(tries):
+        for _ in self.polls(tries):
             if len(out) == n:
                 return out
             v = (await self.pull(q, 1))[0]

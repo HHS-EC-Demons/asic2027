@@ -17,6 +17,7 @@ import tempfile
 
 import equal
 from equal import EVERY, TRIES, group, stop
+from rules import settle
 
 # registers of our Hardcaml with another name in our Verilog, a wrong pair can only break a proof
 NAMES = {
@@ -83,8 +84,8 @@ def pair(gold, twin):
         if gold.flops[flop].first != at.first:
             stop(f"{flop} leaves reset with another level")
         found[flop] = at
-    if alone := gold.flops.keys() - found.keys():
-        stop(f"{len(alone)} registers only in our Verilog, {group(sorted(alone))}")
+    if sooner := settle(gold, twin, found):  # our Hardcaml has none of these
+        print(len(sooner), "registers only in our Verilog have their rules,", group(sooner))
     twin.flops = found
 
 

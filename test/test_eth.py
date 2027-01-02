@@ -52,6 +52,7 @@ async def take(c, n):
 @cocotb.test(timeout_time=5, timeout_unit="ms")
 async def sends(dut):
     c = await begin(dut, "send")
+    c.half = 4      # a queue holds 16 words, so a faster host has to look for room
     frames = [some(60), some(61), some(14), some(15), [0xFF] * 100, some(256)]
     log = cocotb.start_soon(eth.watch(c, 1_200_000_000))
     for f in frames:

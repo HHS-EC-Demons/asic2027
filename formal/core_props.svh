@@ -7,8 +7,6 @@
   reg past = 1'b0;
   always @(posedge clk) past <= rst_n;
 
-  always @* assume (h_id < N);
-
   integer a, b;
   reg [N-1:0] fam_is;
 
@@ -16,6 +14,17 @@
   always @* if (rst_n) begin
     ids_in_range : assert (d_tid < N && x_tid < N && m_tid < N && last_tid < N && from_tid < N && lead < N);
     for (b = 0; b < N; b = b + 1) roots_in_range : assert (roots[b*4+:4] < N);
+  end
+
+  // ---- registers known one clock sooner say what their instruction does, and whose it is ----
+  always @* if (rst_n) begin
+    sooner_port : assert (x_port == (is_ev | y_fork | y_spawn | y_sync));
+    sooner_lone : assert (x_lone == ((is_st & ~own) | y_push | y_pull | y_pin | y_spawn | y_irq | y_solo | y_tape));
+    sooner_out : assert (x_out == ((((is_alu & ~is_st) | y_pull | y_jal) & (x_insn[24:21] == 4'd5)) |
+                                   (is_dec & (x_insn[20:17] == 4'd5))));
+    sooner_more : assert (x_more == (y_fork | y_spawn));
+    sooner_count : assert (x_n == (y_fork ? x_insn[4:0] : 5'd2));
+    for (b = 0; b < N; b = b + 1) sooner_at : assert (x_at[b] == (x_v & ~x_host & (x_tid == b[3:0])));
   end
 
   // ---- a thread stands still while its instruction is on its way, so its pc can be read late ----
@@ -131,7 +140,7 @@
   // ---- a rewind which fails leaves play where it was ----
   always @(posedge clk)
     if (past & rst_n)
-      if ($past(x_tape & x_insn[0] & ~t_ok & t_live & ~(|hold))) failed_rewind_stays : assert (t_live);
+      if ($past(x_live & x_tape & x_insn[0] & ~t_ok & t_live & ~(|hold))) failed_rewind_stays : assert (t_live);
 
   // ---- a listener whose fork is held up by others keeps tape where it is ----
   reg held_up;
@@ -151,6 +160,29 @@
     waited <= {waited[0] & past, host_waits & rst_n};
   end
   always @* if (past & rst_n & waited[1]) host_gets_memory : assert (~x_mem);
+
+  // ---- and registers within 7 more, since a copy sends 7 pairs and no next one begins meanwhile ----
+  reg [2:0] asks;  // clocks since a host began to ask
+  always @(posedge clk) asks <= (rst_n & h_reg & ~h_rgo) ? asks + 3'd1 : 3'd0;
+  always @* if (past & rst_n & h_reg & ~h_rgo) host_gets_registers : assert (asks < cp);
+
+  // ---- a word of memory or tape comes back 2 clocks after our core took a request, and a register 4 clocks after ----
+  reg [1:0] words, full;
+  reg [3:0] regs;
+  reg newer;
+  always @(posedge clk) begin
+    words <= {words[0] & rst_n, rst_n & ((h_mem & (h_dmem_rd | h_pull)) | (t_ack & h_dmem_rd))};
+    regs <= {regs[2:0] & {3{rst_n}}, rst_n & h_rgo};
+    full <= {full[0], ~h_pull | s_some[h_id[2:0]] | (t_ack & h_dmem_rd)};
+    newer <= h_mem | t_ack | regs[3];  // a host sends one request at a time, which host_props.svh proves
+  end
+  always @* if (past & rst_n) begin
+    on_its_way : assert (regs[2:0] == {m_host, x_v & x_host & ~x_copy, d_v & d_host & ~d_copy} & words[0] == (h_mrd | h_trd));
+    answers_in_time : assert (h_done == (words[1] | regs[3]));
+    if (words[0] & ~regs[3]) empty_or_not_yet : assert (h_valid == full[0]);
+    if (words[1] & ~regs[3] & ~newer) empty_or_not : assert (h_valid == full[1]);
+    if (regs[3]) registers_are_valid : assert (h_valid);
+  end
 
   // ---- a ready thread gets its turn after at most N - 1 others, as no turn goes past one ----
   function [4:0] ahead(input [3:0] one, input [3:0] other);  // slots on from one, going round
@@ -411,10 +443,10 @@
 
   // ---- short forms equal long ones, and a count one clock old is safe ----
   always @* if (rst_n) begin
-    short_forms : assert (x_ev == (x_ok & is_ev) & x_idle == (x_ok & y_idle) & x_halt == (x_ok & y_halt));
-    short_claim : assert (x_bad == (x_ok & ((is_claim & ~cond) | (y_tape & x_insn[0] & ~t_ok))));
-    short_cut : assert ((x_read & y_cut) == (x_ok & y_cut));
-    short_tape : assert (x_tape == (x_ok & y_tape));
+    if (x_live) short_forms : assert (x_ev == (x_ok & is_ev) & x_idle == (x_ok & y_idle) & x_halt == (x_ok & y_halt));
+    if (x_live) short_claim : assert (x_bad == (x_ok & ((is_claim & ~cond) | (y_tape & x_insn[0] & ~t_ok))));
+    short_cut : assert ((x_live & ~b_in & y_cut) == (x_ok & y_cut));
+    short_tape : assert ((x_live & x_tape) == (x_ok & y_tape));
     if (~took & ~busy) spare_is_safe : assert (spare <= f_free + 5'd1);
     if (do_fork | do_spawn | h_took) enough_slots : assert (f_free + 5'd1 >= f_n);
   end

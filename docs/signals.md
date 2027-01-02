@@ -317,6 +317,8 @@ We finished commit adecd80 and pushed this commit first, and only then 864 new c
 
 828 of 850 right names came with every later word as sent and 22 with a word nobody sent there. All 16 cases of spi at 5 MHz with frames of up to 129 bytes are among these, because such a frame holds 625,000 bytes a second while a host reads at most 312,500 words a second from our chip. 2 more with shorter frames lose words here too, and 16 of these 18 are whole on our C copy with a host which reads 1,250,000 words a second. In 6 cases, 3 of spi at 5 MHz and 3 of swd at 10 MHz, a frame or message ran while our chip told a name, and this one came out wrong.
 
+Our host port now takes a host at 15 MHz, which reads 625,000 words a second. We played these 864 cases again with program 58235dbc, and of 851 right names 847 came whole with such a host in [run 53164298832](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53164298832), while 830 did with a host at 7.5 MHz in [run 53147407202](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53147407202). All 89 spi cases with a name are whole now, and 71 were before.
+
 All 14 cases without a name get a right one on our C copy once traffic goes on, after 43 to 386 ms. Of these 10 have noise on a free wire, which takes room on our tape, and each of these 10 waves got a right name where free wires stood still.
 
 ### Larger blind test
@@ -641,6 +643,24 @@ Over both lotteries 18 cases gain a name and 31 lose one, and we did not look fo
 Our generator now makes reads as well, which it calls `reads`, where a master looks for devices, sets registers and reads one to six bytes, with and without a stop before a read. With `--worn` memory of our chip holds random bits before each case, as after power on.
 
 We practiced on seeds of our own, with random bits in memory. All 384 cases of `reads` get a right name in [run 53051684673](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53051684673), and of 1,152 cases with all twelve kinds of traffic 1,130 get a right name, 22 none and none a wrong one in [run 53054267098](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53054267098). Both counts belong to 23d8ea45. Commit 58235dbc gives 1,130 right names, 21 missing ones and 1 wrong one on 1,152 cases from other seeds, [run 53122803667](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53122803667). A uart at 1 Mbaud beside a wire with noise passes for i2c there, and on our C copy a9a14c1 and 23d8ea45 give this case a name of i2c too, while adecd80 names a uart.
+
+### Third public lottery
+
+Since our second lottery we changed our program, and our chip got a faster host port and shorter paths, so a third lottery draws cases nobody has played. We pushed these rules before this lottery drew a number, and we publish a first result, whatever comes out.
+
+| Part | Fixed before |
+|---|---|
+| Chip | `src` at commit 7239c9c1 |
+| Program | `programs/nine.s` at commit 58235dbc |
+| Generator and judge | `signals` at commit 7239c9c1 |
+| Lottery | [drand](https://drand.love) quicknet, round 35368012, due January 2, 2027, 16:30:00 UTC |
+| Seeds | first eight hex digits of `randomness` in this round are a first seed, and 239 next ones follow |
+| Cases | 11,520, which are 240 seeds for each of nine protocols, for two more kinds of uart as in our second lottery and for i2c with reads, from rest and in mid traffic, with still and with noisy free wires |
+| Memory | random bits in all 512 data words before each case |
+
+```
+gh workflow run blind.yaml -f first=round35368012 -f count=240 -f kinds=uart,spi,i2c,usb,eth,jtag,swd,ps2,can,text,pairs,reads -f worn=yes
+```
 
 ## Traffic of our own tests
 

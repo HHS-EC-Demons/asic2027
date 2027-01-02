@@ -90,8 +90,15 @@ module core #(
   reg [8:0] x_pc;
   reg [31:0] x_insn;
   reg [15:0] x_a, x_b, x_cx, x_cy;
+  // what x_insn asks for, known one clock sooner
+  reg x_port;      // a free port or no failed one
+  reg x_lone;      // no rival
+  reg x_out;       // room in `io`
+  reg x_more;      // free slots
+  reg [4:0] x_n;   // this many, with its own
+  reg [N-1:0] x_at;  // one bit for each slot, its thread has an instruction here
 
-  wire x_live = x_v & ~x_host & alive[x_tid];
+  wire x_live = |(x_at & alive);
   wire x_wait, x_toh, x_ok, x_bad;
   wire [2:0] x_kind, x_ch;
   reg [8:0] x_pcn;
@@ -116,7 +123,7 @@ module core #(
   generate
     for (g = 0; g < N; g = g + 1) begin : slot
       wire mine = m_copy ? fill[g] : (m_tid == g[3:0]);  // all copies fill at once
-      wire here = x_live & (x_tid == g[3:0]);
+      wire here = x_at[g] & alive[g];  // same as x_live, but sooner
       thread #(
           .ID(g[3:0])
       ) t (
@@ -298,6 +305,13 @@ module core #(
   wire d_ls = d_alu & ((d_insn[29:26] == 4'd11) | (d_insn[29:26] == 4'd12));
   wire d_breg = d_alu & ~d_insn[25] & ~d_ls;
   wire [3:0] d_as = d_insn[20:17];
+  wire [3:0] d_fn = d_insn[29:26];
+  wire d_sys = (d_insn[31:30] == 2'b11);
+  wire d_st = d_alu & (d_fn == 4'd12);
+  wire d_fork = d_sys & (d_fn == 4'd1), d_spawn = d_sys & (d_fn == 4'd7), d_sync = d_sys & (d_fn == 4'd12);
+  wire d_pull = d_sys & (d_fn == 4'd5), d_jal = d_sys & (d_fn == 4'd9);
+  wire d_shown = (d_fn == 4'd3) | (d_fn == 4'd4) | (d_fn == 4'd5) | (d_fn == 4'd6) | (d_fn == 4'd7) | (d_fn == 4'd10) | (d_fn == 4'd13);
+  wire d_dec = d_br & ~d_insn[29] & (d_insn[28:26] == 3'd6);
   reg [15:0] d_a, d_b;
   always @* begin
     case (d_as)
@@ -339,9 +353,12 @@ module core #(
       x_pc <= 9'd0;
       x_insn <= 32'd0;
       {x_a, x_b, x_cx, x_cy} <= 64'd0;
+      {x_port, x_lone, x_out, x_more, x_n} <= {4'b1000, 5'd2};
+      x_at <= {N{1'b0}};
     end else begin
       x_v <= d_v & (d_host | ~die[d_tid]);
       x_host <= d_host;
+      x_at <= {N{d_v & ~d_host}} & ~die & ({{(N - 1) {1'b0}}, 1'b1} << d_tid);
       x_copy <= d_copy;
       if (d_v) begin
         x_tid <= d_tid;
@@ -353,6 +370,11 @@ module core #(
         x_cy <= c_y;
         x_io <= (d_insn[31:30] != 2'b00) & ((d_as == 4'd5) | (d_breg & (d_insn[2:0] == 3'd5)));
         x_iok <= (d_hs == 2'd2);
+        x_port <= (d_insn[31:30] == 2'b00) | d_fork | d_spawn | d_sync;
+        x_lone <= (d_st & ~d_insn[9]) | (d_sys & d_shown);
+        x_out <= (((d_alu & ~d_st) | d_pull | d_jal) & (d_insn[24:21] == 4'd5)) | (d_dec & (d_as == 4'd5));
+        x_more <= d_fork | d_spawn;
+        x_n <= d_fork ? d_insn[4:0] : 5'd2;
       end
     end
   end
@@ -371,61 +393,76 @@ module core #(
   wire is_claim = is_br & x_insn[29];
   wire is_dec = is_br & ~x_insn[29] & (x_insn[28:26] == 3'd6);
 
-  wire t_run = run[x_tid], t_rf = rf[x_tid], t_solo = solo[x_tid];
-  wire [1:0] t_hs = hs[x_tid*2+:2];
+  // all of these matter only for a thread that is here
+  wire t_run = |(x_at & run), t_rf = |(x_at & rf);
+  // whether a rival lives or is on its way, asked for one thread only, since alive comes late
+  reg [3:0] t_root;
+  reg [1:0] t_hs;
+  always @* begin
+    t_root = 4'd0;
+    t_hs = 2'd0;
+    for (i = 0; i < N; i = i + 1) begin
+      t_root = t_root | (roots[i*4+:4] & {4{x_at[i]}});
+      t_hs = t_hs | (hs[i*2+:2] & {2{x_at[i]}});
+    end
+  end
+  reg [N-1:0] rivals;
+  always @* for (i = 0; i < N; i = i + 1) rivals[i] = (alive[i] | fill[i]) & (roots[i*4+:4] == t_root) & ~x_at[i];
+  wire t_solo = ~|rivals;
   wire own = x_insn[9];  // private page, and no sum leaves it
   wire [8:0] ea = x_b[8:0] + x_insn[8:0];
   wire [2:0] qn = x_insn[2:0];
-  wire io_wr = (((is_alu & ~is_st) | y_pull | y_jal) & (x_insn[24:21] == 4'd5)) |
-               (is_dec & (x_insn[20:17] == 4'd5));
 
   wire f_ok;
   reg took;  // a host start took a slot one clock ago
   reg lead_v;
   reg [3:0] lead;  // of all held up forks this one goes first
   wire f_after = lead_v & (lead != x_tid);
-  wire hurt = t_rf & (is_ev | y_fork | y_spawn | (x_io & ~x_iok) | io_wr | y_sync);
-  wire b_port = t_run & (is_ev | y_fork | y_spawn | y_sync);
   wire b_in = x_io & ~x_iok;
-  wire b_out = io_wr & ~x_io & ((t_hs == 2'd1) | ((t_hs == 2'd2) & t_run));
+  wire hurt = t_rf & (x_port | b_in | x_out);
+  wire b_port = t_run & x_port;
+  wire b_out = x_out & ~x_io & ((t_hs == 2'd1) | ((t_hs == 2'd2) & t_run));
   // anything a rival could see waits for a lone survivor
-  wire b_solo = ~t_solo & ((is_st & ~own) | y_push | y_pull | y_pin | y_spawn | y_irq | y_solo |
-                          y_tape);
-  wire b_past = y_pin & ~pin_ok[x_tid];
+  wire b_solo = ~t_solo & x_lone;
+  wire b_past = y_pin & ~|(x_at & pin_ok);
   wire b_some = y_pull & ~s_some[qn];
   wire b_room = y_push & ~s_room[qn];
   // a stop would miss new copies, and a start goes before any fork
-  wire b_free = (y_fork | y_spawn) & (~f_ok | busy | h_stop | h_start | f_after);
+  wire b_free = x_more & (~f_ok | busy | h_stop | h_start | f_after);
 
-  assign x_toh  = x_live & hurt;
+  // a slot adds on its own whether it is meant and alive, so most of these leave that out
+  assign x_toh  = hurt;
   assign x_wait = ~hurt & (b_port | b_in | b_out | b_solo | b_some | b_room | b_free | b_past);
   // a fork held up by others tries again at once, so a listener stays busy and misses nothing
   assign x_kind = b_port ? 3'd1 : b_in ? 3'd2 : b_out ? 3'd3 : (b_solo | b_past) ? 3'd4 :
                   b_some ? 3'd5 : b_room ? 3'd6 : {3{~(busy | took | h_stop | (h_start & f_ok) | f_after)}};
   assign x_ch   = (b_solo | b_past) ? {2'd0, b_past} : qn;
   assign x_ok   = x_live & ~hurt & ~x_wait;
+  // one word for each of these, which waits only for what it needs
+  wire x_near = x_live & ~hurt & ~b_in;
   // some need no look at rivals, so these arrive sooner than x_ok
-  wire x_read = x_live & ~b_in;
-  wire x_tape = x_read & y_tape & t_solo;
+  wire x_tape = ~b_in & y_tape & t_solo;
 
+  // less, by halves
+  wire under = (x_a[15:8] < x_b[15:8]) | ((x_a[15:8] == x_b[15:8]) & (x_a[7:0] < x_b[7:0]));
   reg cond;
   always @* begin
     case (x_insn[28:26])
       3'd0: cond = (x_a == x_b);
       3'd1: cond = (x_a != x_b);
-      3'd2: cond = (x_a < x_b);
-      3'd3: cond = (x_a >= x_b);
+      3'd2: cond = under;
+      3'd3: cond = ~under;
       3'd4: cond = x_a[x_b[3:0]];
       3'd5: cond = ~x_a[x_b[3:0]];
       3'd6: cond = (x_a != 16'd1);
       default: cond = 1'b1;
     endcase
   end
-  assign x_bad  = (x_read & is_claim & ~cond) | (x_tape & x_insn[0] & ~t_ok);
-  assign x_back = x_tape & x_insn[0] & t_ok;
-  assign x_ev   = x_live & is_ev & ~t_rf & ~t_run;
-  assign x_idle = x_read & y_idle;
-  assign x_halt = x_read & y_halt;
+  assign x_bad  = (~b_in & is_claim & ~cond) | (x_tape & x_insn[0] & ~t_ok);
+  assign x_back = x_live & x_tape & x_insn[0] & t_ok;
+  assign x_ev   = is_ev & ~t_rf & ~t_run;
+  assign x_idle = ~b_in & y_idle;
+  assign x_halt = ~b_in & y_halt;
 
   wire [8:0] pc1 = x_pc + 9'd1;
   always @* begin
@@ -448,7 +485,7 @@ module core #(
   );
 
   // ---- fork, spawn and host start ----
-  wire do_fork = x_ok & y_fork, do_spawn = x_ok & y_spawn;
+  wire do_fork = x_near & y_fork & ~b_port & ~b_free, do_spawn = x_near & y_spawn & ~b_port & ~b_free & t_solo;
   reg [2:0] steps;  // whether time passed on each of last 3 clocks
   reg [2:0] lag;    // clocks since a count arrived, which missed 3 on its way
   always @(posedge clk or negedge rst_n) begin
@@ -504,7 +541,7 @@ module core #(
 
   wire [3:0] new_root;
   wire [N-1:0] f_sel;
-  assign f_n = (y_fork & ~h_start) ? x_insn[4:0] : 5'd2;
+  assign f_n = h_start ? 5'd2 : x_n;
   wire [4:0] f_free;
   family #(
       .N(N)
@@ -512,7 +549,7 @@ module core #(
       .alive   (alive | fill),
       .roots   (roots),
       .refute  (refute),
-      .cut     (x_read & y_cut),
+      .cut     (x_live & ~b_in & y_cut),
       .cut_id  (x_tid),
       .stop    (h_stop ? h_wdata[N-1:0] : {N{1'b0}}),
       .die     (die),
@@ -531,7 +568,7 @@ module core #(
   assign load = (do_fork | do_spawn | h_took) ? f_sel : {N{1'b0}};
   assign load_fresh = ~(do_fork | do_spawn);
   assign load_tape = ~load_fresh & taped[x_tid];
-  assign load_root = do_fork ? roots[x_tid*4+:4] : new_root;
+  assign load_root = do_fork ? t_root : new_root;
   assign load_pc = load_fresh ? h_wdata[8:0] : do_fork ? pc1 : x_insn[8:0];
 
   // ---- queues, 8 of 16 words, any thread or host at either end ----
@@ -545,8 +582,8 @@ module core #(
     end
   endgenerate
 
-  wire x_push = x_ok & y_push, x_pull = x_ok & y_pull;
-  wire x_mem = x_ok & (is_ld | is_st | y_push | y_pull);
+  wire x_push = x_near & y_push & t_solo & ~b_room, x_pull = x_near & y_pull & t_solo & ~b_some & ~b_out;
+  wire x_mem = (x_near & ((is_ld & ~b_out) | (is_st & ~b_solo))) | x_push | x_pull;
   wire h_tape = (h_dmem_rd | h_dmem_wr) & h_addr[9];
   wire h_data = (h_dmem_rd | h_dmem_wr | h_push | h_pull) & ~h_tape;
   wire h_mem = h_data & ~x_mem;
@@ -597,7 +634,7 @@ module core #(
       .clk    (clk),
       .rst_n  (rst_n),
       .pin    (pin[19:0]),
-      .mark   (x_tape & ~x_insn[0]),
+      .mark   (x_live & x_tape & ~x_insn[0]),
       .heard  (taped[x_tid]),
       .src    (x_insn[2:1]),
       .back   (x_back),
@@ -639,7 +676,7 @@ module core #(
       m_mem <= is_ld | y_pull;
       m_host <= x_v & x_host & ~x_copy;
       m_copy <= x_copy;
-      m_over <= (t_hs == 2'd2) & ~x_io;
+      m_over <= (hs[x_tid*2+:2] == 2'd2) & ~x_io;  // for a host as well
       if (x_v) begin
         m_tid <= x_tid;
         m_dst <= y_fork ? 4'd0 : is_dec ? x_insn[20:17] : x_insn[24:21];

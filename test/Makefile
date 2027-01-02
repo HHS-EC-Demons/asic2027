@@ -58,6 +58,12 @@ endif
 
 endif
 
+ifneq ($(EDGES),)
+# each edge at an input comes up to this many ps late
+SIM_BUILD				:= $(SIM_BUILD)_late
+COMPILE_ARGS    += -DEDGES=$(EDGES)
+endif
+
 # Allow sharing configuration between design and testbench via `include`:
 COMPILE_ARGS 		+= -I$(SRC_DIR)
 

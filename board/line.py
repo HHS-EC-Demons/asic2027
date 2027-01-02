@@ -224,6 +224,10 @@ class Bench:
         """our player goes through its entries once more"""
         self.say(b"G")
 
+    def pace(self, clocks):
+        """clocks from one sck edge to a next in each frame from now on"""
+        self.say(b"H" + clocks.to_bytes(2, "big"))
+
     # ---- host port of our chip, as docs/isa.md has it
     def frame(self, data, wait=None):
         data = bytes(data)

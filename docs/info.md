@@ -12,7 +12,7 @@ https://asic2027.netlify.app runs this chip in a browser, so a program can be tr
 
 ## How to test
 
-Set clk to 60 MHz and pulse rst_n low. Connect an SPI controller in mode 0, at most 7.5 MHz, to HOST_CS_N, HOST_MOSI, HOST_SCK and HOST_MISO.
+Set clk to 60 MHz and pulse rst_n low. Connect an SPI controller in mode 0, at most 12 MHz, to HOST_CS_N, HOST_MOSI, HOST_SCK and HOST_MISO.
 
 1. Run `python3 tools/asm.py programs/uart_tx.s` for program words
 2. Send 0x10, address 0x0000, then each word with its low half first

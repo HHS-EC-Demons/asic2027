@@ -18,16 +18,16 @@ BUGS = [
     ("rivals reach pins", "core.v", "act = solo & (~taped", "act = (~taped"),
     ("tape reaches pins", "core.v", "act = solo & (~taped | {N{t_live}})", "act = solo"),
     ("last guess keeps its change", "thread.v", "wire fell = live_on & ~solo;", "wire fell = 1'b0;"),
-    ("push before alone", "core.v", "y_push | y_pull | y_pin |", "y_pull | y_pin |"),
-    ("irq before alone", "core.v", "y_spawn | y_irq | y_solo", "y_spawn | y_solo"),
-    ("store before alone", "core.v", "((is_st & ~own) | y_push", "(y_push"),
+    ("push before alone", "core.v", "(d_fn == 4'd3) | (d_fn == 4'd4) |", "(d_fn == 4'd3) |"),
+    ("irq before alone", "core.v", "(d_fn == 4'd7) | (d_fn == 4'd10)", "(d_fn == 4'd7)"),
+    ("store before alone", "core.v", "(is_st & ~b_solo)", "is_st"),
     ("private store elsewhere", "core.v", "{1'b1, x_tid, ea[3:0]}", "{1'b1, ea[7:0]}"),
     ("fork lets tape run", "core.v", "{3{~(busy | took | h_stop | (h_start & f_ok) | f_after)}}", "3'd7"),
     ("host kept from memory", "core.v", " & ~h_waits;", ";"),
     ("waiting host forgotten", "core.v", "h_waits <= h_data & x_mem;", "h_waits <= 1'b0;"),
     ("last slot never gets a turn", "core.v", "(|after) ? after : want", "want"),
     ("copies take each turn", "core.v", "sending & (turn | ~s_any)", "sending"),
-    ("mark before alone", "core.v", "y_solo |\n                          y_tape)", "y_solo)"),
+    ("mark before alone", "core.v", "x_tape = ~b_in & y_tape & t_solo", "x_tape = ~b_in & y_tape"),
     ("whole family dies", "family.v", "(others | lower)", "1'b1"),
     ("nobody dies", "family.v", "(refute[t] & (others | lower))", "(refute[t] & 1'b0)"),
     ("last two both die", "family.v", "(others | lower)", "(|same[t])"),
@@ -38,11 +38,11 @@ BUGS = [
     ("fork loses a copy", "family.v", "f_sel[t] = ~alive[t] & (cnt[t] < f_n);", "f_sel[t] = ~alive[t] & (cnt[t] + 5'd1 < f_n);"),
     ("spawn takes an old level", "core.v", "from_spawn ? c_state[8] : c_state[13]", "c_state[13]"),
     ("old instruction meets a new thread", "core.v", "(s_go & ~die[s_tid])", "s_go"),
-    ("spawn joins its parent", "core.v", "do_fork ? roots[x_tid*4+:4] : new_root", "roots[x_tid*4+:4]"),
+    ("spawn joins its parent", "core.v", "do_fork ? t_root : new_root", "t_root"),
     ("copy misses a register", "thread.v", "4'd7: guard <= wb_data[15:9];", ""),
     ("copy sees an old change again", "thread.v", "seen <= load_seen & ~load_fresh", "seen <= 1'b0 & ~load_fresh"),
     ("copy sends a wrong register", "core.v", "3'd3: d_b = c_p;", "3'd3: d_b = c_q;"),
-    ("copy taken from a busy thread", "core.v", "t_run & (is_ev | y_fork | y_spawn", "t_run & (is_ev | y_spawn"),
+    ("copy taken from a busy thread", "core.v", "~b_port & ~b_free, do_spawn", "~b_free, do_spawn"),
     ("parent goes on too soon", "core.v", "~(sending & (from_tid == i[3:0]))", "1'b1"),
     ("fork with too few slots", "core.v", "~took & (spare", "(spare"),
     ("fork beside a fork", "core.v", "(~f_ok | busy | h_stop | h_start", "(~f_ok | h_stop | h_start"),
@@ -53,7 +53,7 @@ BUGS = [
     ("held up fork forgotten", "core.v", "(held & ~held_x) | (held_x", "(held & ~held_x) & (held_x"),
     ("handler skipped", "thread.v", "else pc <= h;", "else pc <= pc;"),
     ("pin loses real time", "thread.v", "woke | (act & ~dd & ~cd)", "act & ~dd & ~cd"),
-    ("pin before real time", "core.v", "y_pin & ~pin_ok[x_tid]", "y_pin & 1'b0"),
+    ("pin before real time", "core.v", "y_pin & ~|(x_at & pin_ok)", "y_pin & 1'b0"),
     ("pin beside an older level", "thread.v", "(act & ~dd & ~cd)", "act"),
     ("spawn shares pin changes", "core.v", "c_state[4:3] & {2{~from_spawn}}", "c_state[4:3]"),
     ("flip from a wrong guess", "thread.v", "fell ? wv : dv_n", "dv_n"),
@@ -68,7 +68,7 @@ BUGS = [
     ("stuffed bit still due", "thread.v", "st_on & (has_out | has_in) & (rc_n", "st_on & (rc_n"),
     ("word lost as stream ends", "thread.v", "else if (hs == H_OUT) hs <= H_EMPTY;", "else hs <= H_EMPTY;"),
     ("stream takes one word", "thread.v", "+ 5'd1;\n          dr <= word;", "+ 5'd1;\n          dr <= 16'd0;"),
-    ("failed rewind moves play", "core.v", "x_back = x_tape & x_insn[0] & t_ok", "x_back = x_tape & x_insn[0]"),
+    ("failed rewind moves play", "core.v", "x_back = x_live & x_tape & x_insn[0] & t_ok", "x_back = x_live & x_tape & x_insn[0]"),
     ("mode clears a stuffed bit", "thread.v", "4'd9) rc <= 3'd0;", "4'd9) {lb, rc} <= 4'd0;"),
     ("mode turns a stuffed bit", "thread.v", "(again ? lb : st_bit)", "(m_same & (lb ^ ~again))"),
     ("edge after its deadline", "thread.v", "& ~bad & ~gone & ~stale;", "& ~bad & ~gone;"),
@@ -77,6 +77,9 @@ BUGS = [
     ("thread rests after each instruction", "thread.v", "((x_ev & ~x_insn[28]) ? W_PORT", "(~x_insn[28] ? W_PORT"),
     ("thread rests after its burst", "thread.v", "W_PORT:  wake = ~run | rf;", "W_PORT:  wake = (~run & ~ago[0]) | rf;"),
     ("clock lost behind a host's read", "core.v", "& ~c_go & ~h_waits;", "& ~c_go & ~h_waits & (~d_host | d_copy);"),
+    ("host waits for a copy to land", "core.v", "wire h_rgo = h_reg & ~c_go;", "wire h_rgo = h_reg & ~c_go & ~busy;"),
+    ("tape word never comes back", "core.v", "h_done <= h_mrd | h_trd | m_host;", "h_done <= h_mrd | m_host;"),
+    ("empty queue looks full to a host", "core.v", "h_valid <= ~h_pull | s_some[hq];", "h_valid <= 1'b1;"),
 ]
 
 # faults of one slot which no copy with 4 slots has, so all 14 have to be there
@@ -93,23 +96,50 @@ LAST = [
     ("copy in slot 13 gets no registers", "core.v", "m_copy ? fill[g] :", "m_copy ? fill[g] & (g != 13) :"),
 ]
 
+# faults of our host port, which has a proof of its own
+HOST = [
+    ("old tape read answers a next frame", "host.v", "{h_dmem_rd, h_dmem_wr} <= 2'b00;", "h_dmem_wr <= 1'b0;"),
+    ("lost tape write goes elsewhere", "host.v", "{h_dmem_rd, h_dmem_wr} <= 2'b00;", "h_dmem_rd <= 1'b0;"),
+    ("tape read never gives up", "host.v", "if (cnt == 5'd5) h_dmem_rd <= 1'b0;", ""),
+    ("tape read gives up at once", "host.v", "if (cnt == 5'd5) h_dmem_rd <= 1'b0;", "if (cnt == 5'd1) h_dmem_rd <= 1'b0;"),
+    ("flag comes a bit late", "host.v", "if (cnt == 5'd6) miso <= good;", "if (cnt == 5'd7) miso <= good;"),
+    ("flag shows an old answer", "host.v", "good <= 1'b0;\n              h_dmem_rd", "h_dmem_rd"),
+    ("empty queue looks full", "host.v", "good <= h_valid;", "good <= 1'b1;"),
+    ("empty queue shows old bits", "host.v", "h_valid ? h_rdata : 16'd0", "h_rdata"),
+    ("read word of 15 bits", "host.v", "if (cnt == 5'd23) begin", "if (cnt == 5'd22) begin"),
+    ("write word of 15 bits", "host.v", "else if (cnt == 5'd15) begin", "else if (cnt == 5'd14) begin"),
+    ("address stays on a write", "host.v", "if (h_imem | h_dmem_wr | h_poly)", "if (h_imem | h_poly)"),
+    ("address stays on a program", "host.v", "if (h_imem | h_dmem_wr | h_poly)", "if (h_dmem_wr | h_poly)"),
+    ("address stays on a read", "host.v", "cnt <= 5'd0;\n              h_addr <= h_addr + 10'd1;", "cnt <= 5'd0;"),
+    ("address of a frame before", "host.v", "h_addr <= 10'd0;\n            {h", "{h"),
+    ("select leaves a count", "host.v", "ph   <= 2'd0;\n        cnt  <= 5'd0;", "ph   <= 2'd0;"),
+    ("select leaves a phase", "host.v", "ph   <= 2'd0;\n        cnt  <= 5'd0;", "cnt  <= 5'd0;"),
+    ("miso stays up after select", "host.v", "miso <= 1'b0;\n      end else if (up)", "end else if (up)"),
+    ("one rise counts twice", "host.v", "up = sck_s[1] & ~sck_s[2]", "up = sck_s[1]"),
+    ("request goes out twice", "host.v", "{h_imem, h_dmem_rd, h_dmem_wr, h_push, h_pull, h_start, h_stop, h_reg, h_poly} <= 9'd0;",
+     "{h_imem, h_dmem_rd, h_dmem_wr, h_pull, h_start, h_stop, h_reg, h_poly} <= 8'd0;"),
+    ("start goes out twice", "host.v", "if (h_took) h_start <= 1'b0;", ""),
+    ("irq cleared by any status read", "host.v", "(h_addr[2:0] == 3'd4) & irq", "irq"),
+    ("new irq cleared unread", "host.v", "(h_addr[2:0] == 3'd4) & irq", "(h_addr[2:0] == 3'd4)"),
+]
+
 # these need more clocks than a search covers, so only induction gets there
 DEEP = {"timer wraps while idle", "stuffed bit still due", "held up forks in any order", "lowest fork always first",
         "copy sees an old change again"}
 
 root = pathlib.Path(__file__).parent.parent
-OLD = shutil.ignore_patterns("core_prove", "core_small", "core_cover", "core_hunt")
+OLD = shutil.ignore_patterns("core_prove", "core_small", "core_cover", "core_hunt", "host_prove", "host_faster", "host_cover")
 
 
-def run(task, file=None, old="", new=""):
-    """one task of core.sby on a private copy, with one text replaced"""
+def run(task, file=None, old="", new="", book="core.sby"):
+    """one task of core.sby or host.sby on a private copy, with one text replaced"""
     with tempfile.TemporaryDirectory() as tmp:
         for part in ("src", "formal"):
             shutil.copytree(root / part, f"{tmp}/{part}", ignore=OLD)
         if file:
             path = pathlib.Path(tmp, "src", file)
             path.write_text(path.read_text().replace(old, new, 1))
-        out = subprocess.run(["sby", "-f", "core.sby", task], cwd=f"{tmp}/formal", capture_output=True, text=True).stdout
+        out = subprocess.run(["sby", "-f", book, task], cwd=f"{tmp}/formal", capture_output=True, text=True).stdout
     seen = {line.split("ssert failed in ")[1] for line in out.splitlines() if "ssert failed in " in line}
     return out, " | ".join(sorted(seen))[:160] or out[-300:]
 
@@ -123,7 +153,10 @@ def hunt(bug):
         out, why = run("small", file, old, new)
         if "DONE (PASS" not in out:
             return False, name, f"4 slots should pass, {why}"
-    out, why = run("prove" if bug in LAST else "small" if name in DEEP else "hunt", file, old, new)
+    if bug in HOST:
+        out, why = run("prove", file, old, new, "host.sby")
+    else:
+        out, why = run("prove" if bug in LAST else "small" if name in DEEP else "hunt", file, old, new)
     return "DONE (FAIL" in out or "Temporal induction failed" in out, name, why
 
 
@@ -141,9 +174,11 @@ with ThreadPoolExecutor(2) as pool:                 # 14 slots need more memory
     missed = each(pool, LAST[part - 1::parts])
 with ThreadPoolExecutor(os.cpu_count()) as pool:
     clean = pool.submit(run, "hunt")
-    missed += each(pool, BUGS[part - 1::parts])
-    out, why = clean.result()
-if "DONE (PASS" not in out:
-    sys.exit(f"a search without a bug did not pass, so rows above prove nothing, {why}")
+    alone = pool.submit(run, "prove", book="host.sby")
+    missed += each(pool, (BUGS + HOST)[part - 1::parts])
+    results = clean.result(), alone.result()
+for out, why in results:
+    if "DONE (PASS" not in out:
+        sys.exit(f"a proof without a bug did not pass, so rows above prove nothing, {why}")
 print("clean     no bug planted")
 sys.exit(f"{missed} planted bugs were missed" if missed else 0)
