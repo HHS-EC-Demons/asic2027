@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 120
     env:
       OLD: 007f577a
-      STEPS: ff2ea7e7 29df63d0 8ab6d7b0 202d6733 873aaab4 2e9ae589 c5451267 c5f4a25e 84c34a44 840955a4 73bbcc85
+      STEPS: 3c7d4fc5
     steps:
       - uses: actions/checkout@v7
         with:
@@ -22,6 +22,7 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: |
+          git checkout -q origin/swift3 -- formal
           mkdir old && git archive $OLD src | tar x -C old
           for step in $STEPS; do
             mkdir new && git archive $step src | tar x -C new
