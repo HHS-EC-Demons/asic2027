@@ -1,0 +1,61 @@
+name: mend
+
+# can a last repair keep edges at pins of our memories, up to global routing
+on:
+  push:
+    branches: [lean]
+    paths:
+      - .github/workflows/mend.yaml
+      - .github/mend.sh
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  try:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    env:
+      PDK: ihp-sg13cmos5l
+      LAYOUT: 53264280889
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: main
+          path: tt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: get layout and tools
+        run: |
+          gh run download $LAYOUT -n GDS_logs -D .
+          ls runs/wokwi | tail -40 | paste -sd ' '
+          pip install -q -r tt/requirements.txt librelane==3.1.0
+          ./tt/tt_tool.py --create-user-config --pdk $PDK
+          ls src/config_merged.json
+          jq -r .odb runs/wokwi/41-*/state_out.json
+      - name: tries
+        run: |
+          python -m librelane --pdk $PDK --smoke-test > /dev/null 2>&1 || true
+          export PDK_ROOT=$(ls -d /home/runner/.ciel/ciel/ihp-sg13/versions/* | head -1)
+          ls $PDK_ROOT
+          .github/mend.sh <<'W'
+          as_is Project.RepairTiming 41
+          last Project.RepairTiming 41 REPAIR_LAST=1
+          last_half Project.RepairTiming 41 REPAIR_LAST=1 REPAIR_MACRO_SHARE=0.5
+          last2_half Project.RepairTiming 41 REPAIR_LAST=2 REPAIR_MACRO_SHARE=0.5
+          routed_half Project.RepairRoutedDesign 38 REPAIR_MACRO_SHARE=0.5
+          routed_half_last Project.RepairRoutedDesign 38 REPAIR_MACRO_SHARE=0.5 REPAIR_LAST=1
+          last_third Project.RepairTiming 41 REPAIR_LAST=1 REPAIR_MACRO_SHARE=0.33
+          last_half_way Project.RepairTiming 41 REPAIR_LAST=1 REPAIR_MACRO_SHARE=0.5 REPAIR_LAST_WORDS=-reroute
+          W
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mend
+          path: made
