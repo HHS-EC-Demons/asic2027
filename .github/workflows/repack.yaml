@@ -141,6 +141,7 @@ jobs:
           commit=$(unzip -p bench_$BOARD.pyz build.json 2>/dev/null | jq -r .commit)
           # two languages which are quick to hear, since this circuit plays far slower than a real one
           goals=(${ONLY:+"digits=${ONLY/learn/learn --numbers 46,61}" build/$BOARD/digits.txt})
+          [[ $ONLY != *tight* ]] || goals+=(build/$BOARD/slow.txt)          # with planted faults beside it
           make -C board -j 4 -k -O BOARD=$BOARD LONG=1 COMMIT=$commit -o build/$BOARD/net.json -o build/$BOARD/net.fasm \
             -o build/$BOARD/board.bit -o build/$BOARD/bench_$BOARD.pyz "${goals[@]:-sims}"
           for n in $(tr , " " <<< "${ONLY:-swd}"); do

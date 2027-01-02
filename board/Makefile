@@ -32,7 +32,7 @@ SRC := ram.v bench.v xc7.v $(TOP) $(filter-out ../src/sram_bb.v,$(wildcard ../sr
 B := build/$(NAME)
 PACK := $(B)/bench_$(NAME).pyz
 DRAWN := lottery.py lottery.csv ../signals/cases.py ../signals/readers.py ../signals/traffic.py \
-  pair.py frames.py pair.csv ../invented/draw.py ../tools/describe.py ../tools/lines.py ../tools/sheet.py
+  pair.py frames.py pair.csv tight.py tight.csv ears.py ../learn/tracks.py ../invented/draw.py ../tools/describe.py ../tools/lines.py ../tools/sheet.py
 
 # LONG=1 plays all senders and not just a few, a third of these in each of three simulations
 LONG ?=
@@ -50,13 +50,14 @@ names := names
 nine := nine,reply
 played := played
 lottery := lottery,lottery-inside
+tight := tight
 $(foreach p,$(PARTS),$(eval played_$(p) := played))
 digits := digits,listen,capture,jtag,swd
 desk := loop,flash,silent,usb,ps2
 $(foreach p,1 2 3 4,$(eval pair_$(p) := pair))
 # longest first
 ACORN := $(filter acorn,$(NAME))
-SIMS := $(if $(LONG),$(PARTS:%=played_%),played) $(ACORN:%=lottery) nine core serial names digits $(filter desk,$(WIRES))
+SIMS := $(if $(LONG),$(PARTS:%=played_%),played) $(ACORN:%=lottery) $(ACORN:%=tight) nine core serial names digits $(filter desk,$(WIRES))
 PAIR := $(filter pair,$(NAME))
 ifneq ($(PAIR),)
 SIMS := pair_1 pair_2 pair_3 pair_4 core
@@ -66,7 +67,7 @@ endif
 show = s=$$?; cat $@; test $$s = 0 || cut -c 1-300 $(1); exit $$s
 
 all: $(PACK) sims
-sims: $(if $(LONG),$(ACORN:%=$(B)/visit.txt)) $(SIMS:%=$(B)/%.txt) $(ACORN:%=$(B)/miss.txt) $(ACORN:%=$(B)/odd.txt) $(PAIR:%=$(B)/wrong.txt) $(if $(filter arty,$(NAME)),$(B)/desk.txt $(B)/host.txt)
+sims: $(if $(LONG),$(ACORN:%=$(B)/visit.txt)) $(SIMS:%=$(B)/%.txt) $(ACORN:%=$(B)/miss.txt) $(ACORN:%=$(B)/odd.txt) $(ACORN:%=$(B)/slow.txt) $(PAIR:%=$(B)/wrong.txt) $(if $(filter arty,$(NAME)),$(B)/desk.txt $(B)/host.txt)
 bit: $(PACK)
 
 $(B)/net.json: $(SRC)
@@ -141,6 +142,11 @@ $(B)/miss.txt: $(B)/$(SIM) sim/miss.py bench.py checks.py line.py look.py sim/mo
 $(B)/odd.txt: $(B)/$(SIM) sim/odd.py bench.py checks.py line.py look.py sim/model.py $(DRAWN)
 	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B sim/odd.py $(B)/odd.log --board $(BOARD) --model $< $(WIRES) \
 	  --seed $(SEED) > $@ 2>&1; $(call show,$(B)/odd.log)
+
+# four faults, each in a tight program of its own, and tight must report these and no other
+$(B)/slow.txt: $(B)/$(SIM) sim/slow.py bench.py checks.py line.py look.py sim/model.py $(DRAWN)
+	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B sim/slow.py $(B)/slow.log --board $(BOARD) --model $< $(WIRES) \
+	  --seed $(SEED) > $@ 2>&1; $(call show,$(B)/slow.log)
 
 # eight faults, each in a protocol of its own, and pair must report these and no other
 $(B)/wrong.txt: $(B)/$(SIM) sim/wrong.py bench.py checks.py line.py look.py sim/model.py $(DRAWN)
