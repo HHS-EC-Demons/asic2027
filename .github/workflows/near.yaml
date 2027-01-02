@@ -4,7 +4,7 @@ on:
     branches: [turns]
     paths: [.github/workflows/near.yaml]
 jobs:
-  spot:
+  faults:
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     steps:
@@ -12,8 +12,5 @@ jobs:
       - run: |
           git log -1 --format=%h
           invented/build.sh
-          some=""
-          for n in 558 1383 1918 3141 3718 7781 8447 8926 10984 12754 12866 13969 13977 14974 14982 15186 16273 16569 18175 18429 18502 18579 18583 19074 19480 19848; do
-            some="$some second1:$n:$((n + 1))"
-          done
-          time python3 -u invented/spot.py 1 1 300 2,5,6,7 $some
+          time python3 invented/run.py again
+          time python3 -u invented/faults.py -v
