@@ -35,7 +35,7 @@ PROBE = {"jtag": 37, "swd_port|spi_flash": 42, "i2c_devices|nobody": 32, "whole_
 def plan():
     """name, workflow, its inputs, runners it takes, minutes until it ends with enough of them, minutes of all of them"""
     def test(mins, sets, only="", corner="", host=""):
-        words = [sets.replace("test_", ""), only, host and f"host={host}", corner or "no delays"]
+        words = ["host and uart" if sets == "test" else sets.replace("test_", ""), only, host and f"host={host}", corner or "no delays"]
         n = len(sets.split())
         return " ".join(filter(None, words)), "test", dict(sets=sets, only=only, corner=corner, host=host), n, mins, mins * n
 
