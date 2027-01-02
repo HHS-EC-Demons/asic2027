@@ -11,8 +11,8 @@ We wrote our programs and also our models of each partner, so one mistake may st
 | `ps2_device`, PS/2 | Linux with its keyboard driver `atkbd` | same, after 9 bytes from Linux, and GitHub's computer simulates each answer within 110 ms, where Linux allows 200 ms | [53336237384](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53336237384) |
 | `jtag_tap`, JTAG | OpenOCD 0.12.0, a stock debugger | finds two of our chips on one chain without a hint and makes 80 of 80 scans with none wrong | [53336237384](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53336237384) |
 | `swd_mem`, SWD | OpenOCD at commit [3afb6b9](https://github.com/openocd-org/openocd/commit/3afb6b9124348ddcf9937990b5468fbe36e496a6) | reads our id, switches our power on, then writes and reads 32 bytes with none wrong, on a circuit read back from [an FPGA design](board.md) | [52706516143](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52706516143) |
-| `nec_tx`, `rc5_tx`, `rc6_tx` and `sirc_tx`, infrared remotes | Linux with its decoders | 40 of 40 codes get a right name, also while all four decoders listen | [52725322391](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52725322391) |
-| `nec_rx`, `rc5_rx`, `rc6_rx` and `sirc_rx`, infrared receivers | Linux with its encoders | 40 of 40 codes come through | [52725322391](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52725322391) |
+| `nec_tx`, `rc5_tx`, `rc6_tx` and `sirc_tx`, infrared remotes | Linux with its decoders | 40 of 40 codes get a right name, also while all four decoders listen | [53336285804](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53336285804) |
+| `nec_rx`, `rc5_rx`, `rc6_rx` and `sirc_rx`, infrared receivers | Linux with its encoders | 40 of 40 codes come through | [53336285804](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53336285804) |
 
 Neither Linux nor OpenOCD can touch wires of a simulated chip, so a script of ours stands in between and turns their requests into levels.
 
