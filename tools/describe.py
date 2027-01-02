@@ -490,6 +490,10 @@ class Maker:
         """fields of a frame go out, `due` is a time for its first number if it has one of its own
 
         `rest` loads all but a first bit of this number, if that bit is out"""
+        if self.tight and self.code.chains:
+            self.chain(fields)
+            return
+
         def say(n, load, due):
             nonlocal rest
             if rest:
@@ -527,6 +531,46 @@ class Maker:
             else:
                 body(due)
             due = 0
+
+    def chain(self, fields):
+        """fields of a code whose bits differ in length, where a next number is loaded while a last mark before it stands"""
+        rows = []                       # for each number of a field its bits and what loads it
+        for f in fields:
+            cuts = self.pieces(f)
+            texts = [f"ld y, {place}" for place in self.sent[f]] if f in self.sent else [f"mov y, {self.constant(f, c)}" for c in cuts]
+            rows.append([(n + par, text) for (_, n, par), text in zip(cuts, texts)])
+
+        def load(f, n, text):
+            if f:                       # a first number of this field
+                self.path.append(("need", f))
+            self.op(text, *([f"mov x, {n - 1}"] if n > 1 else []))
+        self.path.append(("left", self.code.space))
+        ready = False                   # y holds a next number
+        for i, (f, row) in enumerate(zip(fields, rows)):
+            if not ready:
+                load(f, *row[0])
+            after = [(None, *number) for number in row[1:]]
+            if f.times:                 # z counts down behind this
+                n, text = row[0]
+                base, _, at = text[:-1].rpartition("+")
+                after.append((f, n, f"{base}+{int(at) - 1}]"))
+                top, done, path = self.name("word"), self.name("done"), self.path
+                if self.s.words(f)[0] == 0:
+                    self.op(f"beq z, 0, {done}")
+                self.path = []
+                self.lines.append(f"{top}:")
+            elif i + 1 < len(rows):
+                after.append((fields[i + 1], *rows[i + 1][0]))
+            else:
+                after.append(None)
+            for (n, _), then in zip(row, after):
+                self.code.bits(n, lambda then=then: then and load(*then))
+            ready = not f.times
+            if f.times:
+                self.op(f"dec z, {top}")
+                self.path = path + [("loop", f, self.path, False)]
+                self.lines.append(f"{done}:")
+        self.lose("p", "q", "x", "y")
 
     def flow(self, f, cuts, more, held):
         """words of a field go out as one stream, so there is no time between two of these in which a next one has to be loaded"""
@@ -1123,7 +1167,7 @@ def timing(m, counts):
     """walks steps of frames with these counts in a row, raises Limit where our program comes late"""
     s, dense = m.s, m.code.density
     now = {"behind": 0.0, "ops": 0, "host": False, "queue": 0, "worst": 0.0, "speed": m.speed, "line": 0.0, "start": 0.0}
-    made, took, count = {}, 0, 0
+    made, took, count, left = {}, 0, 0, None
     hurry = not m.code.patient()        # a host may take one turn at our memory, which costs a clock
 
     def spent():
@@ -1132,6 +1176,7 @@ def timing(m, counts):
         return clocks
 
     def walk(steps):
+        nonlocal left
         for step in steps:
             kind = step[0]
             if kind == "op":
@@ -1166,11 +1211,13 @@ def timing(m, counts):
                 if kind == "hear" and not step[2]:      # each change takes time of its own
                     share += (3 if now["speed"] > 1 else 2) * dense
                 now["behind"] = max(0.0, clocks - step[1] * (1 - s.error) * (1 - share))
+            elif kind == "left":            # a next event is due so many clocks after one before
+                left = step[1]
             elif kind == "drive" or kind == "turn":
-                clocks = spent()
-                if step[1] is not None and clocks > step[1]:
+                clocks, due = spent(), left if step[1] == "left" else step[1]
+                if due is not None and clocks > due:
                     what = "an answer may come" if kind == "turn" else "a next bit is due"
-                    raise Limit(f"too fast, {what} {step[1]:.0f} clocks after one before and our program needs {clocks:.0f}")
+                    raise Limit(f"too fast, {what} {due:.0f} clocks after one before and our program needs {clocks:.0f}")
                 now["behind"] = 0.0
                 if kind == "drive":
                     now["line"] += step[2]
@@ -1231,7 +1278,9 @@ def write(text, role, tries=TRIES):
         except asm.AsmError as e:
             if "512" not in str(e):
                 raise
-            raise Limit(f"too long, {e}") from None
+            why = why or Limit(f"too long, {e}")
+            if not tight:
+                raise why from None
         else:
             poly = flip(s.check.poly, s.check.bits) if s.check and s.check.kind == "crc" else 0
             return "\n".join(m.lines) + "\n", prog, poly
