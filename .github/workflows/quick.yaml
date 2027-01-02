@@ -17,9 +17,8 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - { name: tape_59, src: 'ccc35514', to: RepairTiming, set: '{"PL_TARGET_DENSITY_PCT": 59}' }
-          - { name: tape_61, src: 'ccc35514', to: RepairTiming, set: '{"PL_TARGET_DENSITY_PCT": 61}' }
-          - { name: tape_62, src: 'ccc35514', to: RepairTiming, set: '{"PL_TARGET_DENSITY_PCT": 62}' }
+          - { name: bits_high, src: 'ae2ea515', to: RepairTiming, set: '{"REPAIR_SETUP_MARGIN": [3.4]}' }
+          - { name: bits_steps, src: 'ae2ea515', to: RepairTiming }
     env:
       PDK: ihp-sg13cmos5l
       ALL: '{}'
