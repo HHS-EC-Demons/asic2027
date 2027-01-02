@@ -71,7 +71,7 @@ class Maker:
         self.path += [("op", False)] * ops + ([("drive", first, first)] if first is not None else [])
 
     def hear(self, text, clocks, quiet=False, note=""):
-        """a burst in tape time, which lasts so many clocks of a line"""
+        """a burst in tape time, which lasts so many clocks of a line, `quiet` is True if its levels stay, or how many changes come in a clock"""
         self.line(text, note)
         self.path.append(("hear", clocks, quiet))
 
@@ -519,13 +519,13 @@ class Maker:
                     say(c[1] + c[2], lambda reg, take=take: self.op(take.format(reg)), due)
                     due = 0
             sizes = {n + par for _, n, par in cuts}
-            if f.times and self.tight and self.code.flows and self.s.words(f)[0] and len(sizes) == 1:
+            if f.times and self.tight and self.code.flows and not rest and self.s.words(f)[0] and len(sizes) == 1:
                 more = []               # fields right behind may belong to this stream too
                 while fields and not fields[0].times and {n + par for _, n, par in self.pieces(fields[0])} == sizes:
                     more.append(fields.pop(0))
                 if fields and not fields[0].times and fields[0].value is None and len(self.pieces(fields[0])) == 1:
                     held = fields[0]    # y holds this number before a stream ends
-                self.flow(f, cuts, more, held)
+                self.flow(f, cuts, more, held, due)
             elif f.times:
                 self.loop(f, body, (lambda: body(due)) if due != 0 or rest else None)
             else:
@@ -573,14 +573,14 @@ class Maker:
                 self.lines.append(f"{done}:")
         self.lose("p", "q", "x", "y")
 
-    def flow(self, f, cuts, more, held):
+    def flow(self, f, cuts, more, held, due):
         """words of a field go out as one stream, so there is no time between two of these in which a next one has to be loaded"""
         n, code = cuts[0][1] + cuts[0][2], self.code
         words = [f"ld io, {place}" for place in self.sent[f]]
-        top, on, last = self.name("word"), self.name("on"), ("drive", None, len(cuts) * n * code.t)
+        top, on, last = self.name("word"), self.name("on"), ("drive", None, code.lasts(len(cuts) * n))
         self.path.append(("need", f))
         self.op(words[0])
-        self.drive(f"do {n} stream {{ {code.out} }}", code.ahead)
+        self.drive(f"do {n} stream {{ {code.out} }}", code.starts(due))
         for word in words[1:] + [f"jmp {on}"]:
             self.line(word)
         self.lines.append(f"{top}:")
@@ -594,7 +594,7 @@ class Maker:
             for c, place in zip(cuts, self.sent.get(g, cuts)):
                 self.line(f"ld io, {place}" if g.value is None else f"mov io, {self.constant(g, c)}")
             self.path += [("need", g), last]
-            last = "drive", None, len(cuts) * n * code.t
+            last = "drive", None, code.lasts(len(cuts) * n)
         if held:
             self.line(f"ld y, {self.sent[held][0]}")
             self.lose("y")
@@ -610,7 +610,7 @@ class Maker:
 
     # ---- what a device answers ----
     def needs(self, f):
-        if not f.name:
+        if not f.name or self.tight and f.value is not None and not f.times:    # a constant waits for nothing
             return set()
         return names_in(f.expr) | ({f.times[0]} - {None} if f.times else set())
 
@@ -915,7 +915,8 @@ def reply(m):
             late = 1                # a first of these edges comes after half a clock
             early = m.tight == EARLY    # a last one comes on a pad, and wires change before
             for k in chunks(a - early):
-                m.hear(f"do {k} {{ {c.shift}: }}", c.soonest(2 * k - late))
+                m.hear(f"do {k} {{ {c.shift}: }}", c.soonest(2 * k - late),
+                       quiet=m.tight and (2 * k + 1) / (k * c.t))       # only a clock runs on, and data may go back to rest
                 late = 0
             m.wire(ck=m.wired("uio", "clock"), out=c.talk_on)
             m.mode(*c.tx())
@@ -1214,8 +1215,8 @@ def timing(m, counts):
                 clocks = spent() if kind == "hear" else now["behind"]
                 now["worst"] = max(now["worst"], clocks)
                 share = 1 / now["speed"]
-                if kind == "hear" and not step[2]:      # each change takes time of its own
-                    share += (3 if now["speed"] > 1 else 2) * dense
+                if kind == "hear" and step[2] is not True:      # each change takes time of its own
+                    share += (3 if now["speed"] > 1 else 2) * (step[2] or dense)
                 now["behind"] = max(0.0, clocks - step[1] * (1 - s.error) * (1 - share))
             elif kind == "left":            # a next event is due so many clocks after one before
                 left = step[1]

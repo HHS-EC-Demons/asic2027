@@ -290,6 +290,14 @@ class Line:
         """clocks from an end of a pause to a first bit, delays and bits may need a step each"""
         return self.ahead * (1 + (0 < self.ahead < 17))
 
+    def starts(self, due):
+        """clocks until a stream has to start, `due` is 0 right behind another bit"""
+        return self.ahead if due == 0 else due
+
+    def lasts(self, n):
+        """fewest clocks n bits of a stream take"""
+        return n * self.t
+
     def delays(self):
         self.b.set("p", self.T)
         self.b.set("q", max(2, self.T // 2))
@@ -1000,6 +1008,7 @@ class Clocked(Line):
         self.tail = 0
         self.hold = max(2, round(0.92 * self.T) - 3)    # a last bit lasts so long, and 3 clocks go by on both ways
         self.watch = self.b.wired("tape", "clock")
+        self.flows = self.b.role == "device"    # a controller gives this clock, so its own words are never late
 
     def soonest(self, halves):
         """fewest clocks so many halves of a clock take, a clock of another side strays a tenth at both ends"""
@@ -1032,6 +1041,12 @@ class Clocked(Line):
 
     def tx(self):
         return self.lsb, "inv_ck" if self.low else ""
+
+    def starts(self, due):
+        return self.soonest(2) if due == 0 else due
+
+    def lasts(self, n):
+        return self.soonest(2 * n)
 
     def say(self, n, load, due=0):
         """a first bit of a frame stands on its wire before a first edge if that edge takes it"""
