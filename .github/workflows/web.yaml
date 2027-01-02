@@ -62,6 +62,10 @@ jobs:
           node web/test/nine.mjs quick & nine=$!
           node web/test/number.mjs quick
           wait $race && wait $nine
+      - name: tell how each guess about a real device ended
+        run: |
+          node web/test/story.mjs
+          node web/test/story.mjs clock scl=2 sda=0
       - name: take chip and layout of one version
         env:
           GH_TOKEN: ${{ github.token }}
