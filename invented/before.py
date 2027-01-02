@@ -4,6 +4,8 @@
 
 usage before.py results.json folder, where results.json comes from run.py and a folder holds tools of an older commit
 a program which both write did equally well for both, and any other older program is played here
+
+or    before.py folder seed:count[:fast] ..., which plays nothing and counts programs which stay word for word
 """
 
 import collections
@@ -14,6 +16,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
+import draw                         # noqa: E402
 import run                          # noqa: E402
 
 NEW = run.describe
@@ -51,7 +54,38 @@ def before(r):
     return "wrong" if wrong else "works" if all(old.values()) else "stopped"
 
 
+def kept(what):
+    """what became of programs for both roles, a name for each pair of an older and a newer one"""
+    seed, i, fast = what
+    p = draw.draw(seed, i)
+    if fast and p["rate"] < 400000:
+        return None
+    text = draw.text(p)
+    pairs = [(program(OLD, text, role), program(NEW, text, role)) for role in run.ROLES]
+    said = ["none" if not (old or new) else "same" if old == new else "stops" if not new else "another" if old else "new" for old, new in pairs]
+    return said, *(all(made) for made in zip(*pairs))
+
+
+def programs(folder, draws):
+    """a line for each draw and role"""
+    print("| seed | protocols | both programs before | both now | role | same | another | stops now | new |\n|" + "---|" * 9)
+    with ProcessPoolExecutor(initializer=older, initargs=(folder,)) as pool:
+        for draw_ in draws:
+            seed, n, *fast = draw_.split(":")
+            got = list(pool.map(kept, [(seed, i, bool(fast)) for i in range(int(n))], chunksize=16))
+            rows = [r for r in got if r]
+            for k, role in enumerate(run.ROLES):
+                said = collections.Counter(r[0][k] for r in rows)
+                print(f"| {seed[:12]} | {len(rows)} | {sum(r[1] for r in rows)} | {sum(r[2] for r in rows)} | {role} |",
+                      " | ".join(str(said[name]) for name in ("same", "another", "stops", "new")), "|", flush=True)
+            for i, r in enumerate(got):
+                if r and "stops" in r[0]:
+                    print(seed[:12], i, *(f"{role} {name}" for role, name in zip(run.ROLES, r[0])))
+
+
 if __name__ == "__main__":
+    if os.path.isdir(sys.argv[1]):
+        sys.exit(programs(sys.argv[1], sys.argv[2:]))
     with open(sys.argv[1]) as f:
         rows = [json.loads(line) for line in f]
     with ProcessPoolExecutor(initializer=older, initargs=(sys.argv[2],)) as pool:
