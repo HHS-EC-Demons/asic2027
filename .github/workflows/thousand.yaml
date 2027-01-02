@@ -92,6 +92,33 @@ jobs:
           name: logs${{ matrix.part }}
           path: logs/*.log
 
+  tight:            # and our player speaks with one of these chips, which plays tight programs alone
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v8
+        with:
+          name: plain
+          path: board/build/plain
+      - run: chmod +x board/build/plain/plain
+      - run: time python3 -B board/sim/choose.py play 1 1 1
+      - run: python3 -B board/sim/choose.py table logs/tight*.log
+        if: always()
+      - run: KHZ=60000 python3 -B board/sim/slow.py slow.log --board pair --model board/build/plain/plain quiet --seed 1
+        if: always()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tight
+          path: |
+            logs/*.log
+            slow.log
+
   faults:
     needs: play
     if: always() && !cancelled()
