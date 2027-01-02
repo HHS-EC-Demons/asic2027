@@ -556,6 +556,7 @@ class Maker:
                 after.append((f, n, f"{base}+{int(at) - 1}]"))
                 top, done, path = self.name("word"), self.name("done"), self.path
                 if self.s.words(f)[0] == 0:
+                    self.code.marks()           # a jump past all words skips this too
                     self.op(f"beq z, 0, {done}")
                 self.path = []
                 self.lines.append(f"{top}:")

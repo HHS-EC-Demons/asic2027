@@ -581,7 +581,10 @@ class Maker {
         after.push([f, n, `${text.slice(0, at)}${parseInt(text.slice(at), 10) - 1}]`]);
         top = this.name("word");
         done = this.name("done");
-        if (this.s.words(f)[0] === 0) this.op(`beq z, 0, ${done}`);
+        if (this.s.words(f)[0] === 0) {
+          this.code.marks(); // a jump past all words skips this too
+          this.op(`beq z, 0, ${done}`);
+        }
         ({ path } = this);
         this.path = [];
         this.lines.push(`${top}:`);
