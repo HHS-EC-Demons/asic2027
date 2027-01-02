@@ -18,6 +18,7 @@ from sheet import Mistake, Sheet, flip, names_in
 MEMORY = range(288, 512)        # words free for a program, pages of slots nobody uses
 TAPE = 480                      # changes our tape holds, less a few
 HOST = 260                      # clocks a host takes for a word once a queue is full
+TURN = 36                       # fewest clocks between two turns it takes at our memory, formal/apart.sby proves this
 ACTS = {"+": "add", "-": "sub", "^": "xor"}
 EARLY, LAND = 2, 3              # a device with a clock leaves its tape one edge before its answer, or before a last bit of a request
 TRIES = 0, 1, EARLY, LAND       # a simplest program comes first, then one which counts each clock
@@ -1173,22 +1174,28 @@ def delays(m, count):
 def timing(m, counts):
     """walks steps of frames with these counts in a row, raises Limit where our program comes late"""
     s, dense = m.s, m.code.density
-    now = {"behind": 0.0, "ops": 0, "host": False, "queue": 0, "worst": 0.0, "speed": m.speed, "line": 0.0, "start": 0.0}
+    now = {"behind": 0.0, "queue": 0, "worst": 0.0, "speed": m.speed, "line": 0.0, "start": 0.0}
     made, took, count, left = {}, 0, 0, None
-    hurry = not m.code.patient()        # a host may take one turn at our memory, which costs a clock
+
+    def begin():
+        """instructions from here on, turns a host may take at our memory, and an instruction which may meet a next one"""
+        now.update(ops=0, turns=0, free=0)
 
     def spent():
-        clocks = now["behind"] + 5 + 3 * now["ops"] + (now["host"] and hurry)
-        now["ops"], now["host"] = 0, False
-        return clocks
+        """clocks since a last event, and how many of these went to a host"""
+        clocks, turns = now["behind"] + 5 + 3 * now["ops"] + now["turns"], now["turns"]
+        begin()
+        return clocks, turns
 
     def walk(steps):
         nonlocal left
         for step in steps:
             kind = step[0]
             if kind == "op":
+                if step[1] and now["ops"] >= now["free"]:
+                    now["turns"] += 1
+                    now["free"] = now["ops"] + ceil((TURN - 1) / 3)     # a turn costs a clock, and an instruction takes 3
                 now["ops"] += 1
-                now["host"] |= step[1]
             elif kind == "loop":
                 for _ in range(s.words(step[1], count) - step[3]):
                     if walk(step[2]):
@@ -1212,7 +1219,7 @@ def timing(m, counts):
                     raise Limit(f"too fast, a word of an answer is due {due - now['line']:.0f} clocks before it is made")
             elif kind in ("hear", "rest"):
                 now["line"] += step[1] * (1 - s.error)
-                clocks = spent() if kind == "hear" else now["behind"]
+                clocks = spent()[0] if kind == "hear" else now["behind"]
                 now["worst"] = max(now["worst"], clocks)
                 share = 1 / now["speed"]
                 if kind == "hear" and step[2] is not True:      # each change takes time of its own
@@ -1221,23 +1228,27 @@ def timing(m, counts):
             elif kind == "left":            # a next event is due so many clocks after one before
                 left = step[1]
             elif kind == "drive" or kind == "turn":
-                clocks, due = spent(), left if step[1] == "left" else step[1]
-                if due is not None and clocks > due:
+                (clocks, turns), due = spent(), left if step[1] == "left" else step[1]
+                if due is not None and clocks - min(turns, m.code.spare) > due:
                     what = "an answer may come" if kind == "turn" else "a next bit is due"
                     raise Limit(f"too fast, {what} {due:.0f} clocks after one before and our program needs {clocks:.0f}")
                 now["behind"] = 0.0
                 if kind == "drive":
                     now["line"] += step[2]
+                    if due is not None:         # a level which begins late still ends on time
+                        now["turns"] = max(0.0, clocks - max(due, step[2]))
             elif kind == "leave":           # what our program is behind would shift all that follows
                 if now["behind"] > 1:
                     raise Limit(f"too fast, our program is {now['behind']:.0f} clocks behind when an answer is due")
-                now["ops"], now["host"] = 0, False
+                begin()
             elif kind == "free":
-                now["behind"], now["ops"], now["host"] = 0.0, 0, False
+                now["behind"] = 0.0
+                begin()
             elif kind == "end":
                 return True
         return False
 
+    begin()
     ends = []
     for count in counts:
         made, took = making(m, count)

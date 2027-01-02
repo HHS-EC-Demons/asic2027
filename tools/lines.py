@@ -49,7 +49,6 @@ class Line:
     held = "io"             # where bits wait which have to come in
     marked = False          # our tape starts at an end of a frame, before a wire is free
     mixed_in = mixed_out = False    # bits alternate between two delays
-    spare = 9               # clocks a level may still be off
     pace = None             # highest speed of our tape, if a program counts each clock, or 0 if no sample fits
 
     def __init__(self, b, s, hear, talk):
@@ -61,6 +60,7 @@ class Line:
         self.rest, self.mark = ("d0", "d1") if self.low else ("d1", "d0")
         self.lsb = "lsb" if s.low_first else ""
         self.watch = hear       # shows whether a line rests
+        self.spare = 0 if b.tight else 9        # clocks a level may still begin late if a host takes turns
         self.setup()
 
     def setup(self):
@@ -110,10 +110,6 @@ class Line:
             if soon + 1 <= last - after:
                 return speed, (soon + 1 + last - after) // 2
         return 0, (soon + last) // 2
-
-    def patient(self):
-        """whether a level may begin a clock late"""
-        return not self.b.tight and self.spare >= 1
 
     def still(self):
         """bits a frame may stay at rest, within and at its end, 0 if nobody knows"""
@@ -530,7 +526,8 @@ class Halves(Line):
         self.ahead = self.T - self.T // 2       # from a middle to next bit
         self.density = 2 / self.t
         self.whole(self.T, self.t, self.t / 2)
-        self.whole(self.ahead, self.t / 2, self.t / 2)
+        for half in self.ahead, self.T // 2:
+            self.whole(half, self.t / 2, self.t / 2)
         self.p, self.q = round(self.t * 0.75), round(self.t / 2)
         if self.b.tight:            # a sample stands between two edges half a bit apart
             t, e = self.t, self.s.error
@@ -733,6 +730,8 @@ class Pulse(Line):
         self.edge_on = "fall" if self.by_mark else "rise"
         self.each = f"{self.edge_on}: ; p: get"
         self.sends = [round(k * t) for k in s.pulse]
+        for k in (*s.pulse, *s.lead):
+            self.whole(round(k * t), k * t, t)
         most = max(m0 + s0, m1 + s1) if self.by_mark else max(s0, s1) + max(m0, s.stop)
         self.pause = max(most * (1 + s.error) * t - self.sample + self.level * t / 2, (s.stop + 0.5) * t)
         self.density = 2 / (min(m0 + s0, m1 + s1) * t)
@@ -1003,7 +1002,7 @@ class Clocked(Line):
         self.each, self.out = f"{self.take}: get", f"{self.shift}: put"
         self.ahead = self.T
         self.whole(self.T - self.T // 2, self.t / 2, self.t / 2)
-        self.spare = 9          # a bit changes with an edge of this clock
+        self.spare = 0          # an edge of this clock waits for nobody
         self.density = 3 / self.t
         self.tail = 0
         self.hold = max(2, round(0.92 * self.T) - 3)    # a last bit lasts so long, and 3 clocks go by on both ways
