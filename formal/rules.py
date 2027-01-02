@@ -38,6 +38,43 @@ def graft(net, law, levels):
     return {name: spot[bit] for name, bit in law.outs.items()}
 
 
+def homes(net):
+    """flip-flops by their names in our core"""
+    home = {re.sub(r"^u_core\.", "", name): flop for flop, at in net.flops.items() for name in net.names[at.q]}
+    return home | {f"{name}[0]": flop for name, flop in home.items()}
+
+
+def begin(law, levels):
+    """levels our rules give right after a reset"""
+    start = Logic({"cells": {}, "netnames": {"a": {"bits": [2], "hide_name": 1}}, "ports": {}})
+    start.outs = graft(start, law, levels)
+    start.tie({})
+    return start.run({}, 1)
+
+
+def keep(net):
+    """puts each rule in place of its register, returns nets which have to be high for it to hold one clock later as well"""
+    law, home = rules(), homes(net)
+    of = {home[name]: name for name in law.outs if name in home}
+    if not of:
+        return {}
+    beside = {name: net.flops[home[name]] for name in law.ins.values()}
+    first = begin(law, {name: str(at.first) for name, at in beside.items()})
+    now = graft(net, law, {name: at.q for name, at in beside.items()})
+    later = graft(net, law, {name: at.next for name, at in beside.items()})
+    resets, needs = {at.reset for at in beside.values()}, {}
+    for flop, name in of.items():
+        at = net.flops[flop]
+        if first[name] != at.first:
+            stop(f"{name} leaves reset against its rule")
+        del net.free[at.q]
+        net.made[at.q] = [now[name]], 0b10
+        needs[f"{name} keeps its rule"] = net.add([at.next, later[name]], 0b1001)
+        needs |= {f"{name} has reset {reset}": net.add([at.reset, reset], 0b1001) for reset in resets - {at.reset}}
+    print(len(of), "registers that know something sooner follow their rules")
+    return needs
+
+
 def settle(more, less, found):
     """takes registers only MORE has out of it, and adds results on both sides that say each keeps its rule
 
@@ -47,8 +84,7 @@ def settle(more, less, found):
     if not alone:
         return []
     law = rules()
-    home = {re.sub(r"^u_core\.", "", name): flop for flop, at in more.flops.items() for name in more.names[at.q]}
-    home |= {f"{name}[0]": flop for name, flop in home.items()}
+    home = homes(more)
     of = {}
     for name in law.outs:
         if (flop := home.get(name)) in alone:
@@ -56,10 +92,7 @@ def settle(more, less, found):
     if lost := alone - of.keys():
         stop(f"{len(lost)} registers without a rule, {sorted(lost)[:6]}")
     beside = {name: home[name] for name in law.ins.values()}
-    start = Logic({"cells": {}, "netnames": {"a": {"bits": [2], "hide_name": 1}}, "ports": {}})
-    start.outs = graft(start, law, {name: str(more.flops[flop].first) for name, flop in beside.items()})
-    start.tie({})
-    first = start.run({}, 1)
+    first = begin(law, {name: str(more.flops[flop].first) for name, flop in beside.items()})
     now = graft(more, law, {name: more.flops[flop].q for name, flop in beside.items()})
     later = graft(less, law, {name: found[flop].next for name, flop in beside.items()})
     reset = found[next(iter(beside.values()))].reset
