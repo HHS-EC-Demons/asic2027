@@ -1,0 +1,65 @@
+name: again
+
+# a last repair of timing in several ways, side by side, each from saved steps of one flow with its first guides
+on:
+  push:
+    branches: [swift]
+    paths:
+      - .github/workflows/again.yaml
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  try:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - { name: again_60, set: '{}' }
+    env:
+      PDK: ihp-sg13cmos5l
+      TRIES: |
+        off|{}
+        two|{"REPAIR_LAST": 2, "REPAIR_MEMORY_SHARE": 0.33}
+        two_hold12|{"REPAIR_LAST": 2, "REPAIR_MEMORY_SHARE": 0.33, "REPAIR_LAST_HOLD_MARGIN": 0.12}
+        two_hold18|{"REPAIR_LAST": 2, "REPAIR_MEMORY_SHARE": 0.33, "REPAIR_LAST_HOLD_MARGIN": 0.18}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: main
+          path: tt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -q -r tt/requirements.txt librelane==3.1.0
+      - name: flow up to its first guides
+        run: |
+          git fetch -q --depth 1 origin lay && git checkout -q FETCH_HEAD -- src librelane_plugin_repair.py && git rev-parse FETCH_HEAD
+          jq --argjson own '${{ matrix.set }}' '. * $own' src/config.json > /tmp/c.json && mv /tmp/c.json src/config.json
+          ./tt/tt_tool.py --create-user-config --pdk $PDK
+          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.RepairAntennasPostGRT"|' tt/project.py && git -C tt diff --stat
+          date -u +%T; ./tt/tt_tool.py --harden --pdk $PDK > first.log 2>&1 || tail -40 first.log
+          date -u +%T; ls runs/wokwi | tail -4; du -sh runs/wokwi
+      - run: echo "$TRIES" | solid/after.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: logs-${{ matrix.name }}
+          path: logs
+      - name: what a later try starts from
+        run: tar --zstd -cf steps.tzst runs/wokwi src/config_merged.json && ls -l steps.tzst
+      - uses: actions/upload-artifact@v7
+        with:
+          name: steps-${{ matrix.name }}
+          path: steps.tzst
+          retention-days: 7
+          compression-level: 0
