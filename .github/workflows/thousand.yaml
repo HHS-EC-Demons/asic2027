@@ -17,6 +17,7 @@ on:
       - board/sim/thousand.py
       - board/later.txt
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
   group: thousand-${{ github.ref }}

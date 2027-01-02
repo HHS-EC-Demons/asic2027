@@ -52,7 +52,7 @@ jobs:
       - run: python3 invented/run.py again
       - uses: actions/upload-artifact@v7
         with:
-          name: bench
+          name: judge
           path: invented/obj/bench
       - run: python3 invented/run.py wait ${{ steps.seed.outputs.seed }}     # so no part waits for this round
 
@@ -71,14 +71,14 @@ jobs:
           ref: ${{ inputs.commit }}
       - uses: actions/download-artifact@v8
         with:
-          name: bench
+          name: judge
           path: invented/obj
       - run: |
           chmod +x invented/obj/bench
           python3 -u invented/run.py play ${{ needs.build.outputs.seed }} 1000 --twice --part ${{ matrix.part }}/16 --out part${{ matrix.part }}.json
       - uses: actions/upload-artifact@v7
         with:
-          name: part${{ matrix.part }}
+          name: share${{ matrix.part }}
           path: part*.json
 
   table:
@@ -92,7 +92,7 @@ jobs:
           ref: ${{ inputs.commit }}
       - uses: actions/download-artifact@v8
         with:
-          pattern: part*
+          pattern: share*
           merge-multiple: true
       - run: |
           cat part*.json > results.json
@@ -101,5 +101,5 @@ jobs:
           head -c 60000 table.md >> $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v7
         with:
-          name: results
+          name: draw
           path: results.*
