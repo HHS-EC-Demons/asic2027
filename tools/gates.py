@@ -5,10 +5,12 @@
 python3 tools/gates.py 52412428710              # names all of them with their minutes, and starts none
 python3 tools/gates.py 52412428710 go           # starts them all at once on this branch
 python3 tools/gates.py 52412428710 go 8         # keeps to 8 runners, and ends once all have started
-python3 tools/gates.py 52412428710 go 8 flash   # only those with this word
+python3 tools/gates.py 52412428710 table        # what each gave so far
+python3 tools/gates.py 52412428710 go 8 flash   # only those with this word, also for a list or a table
 
 runs/gates_52412428710.json keeps their numbers, so a second go starts only what is missing.
 """
+import concurrent.futures
 import json
 import pathlib
 import re
@@ -95,14 +97,48 @@ def go(layout, todo, file, most):
         time.sleep(2)
 
 
+def table(todo, file):
+    print("| test | passed | failed | skipped | jobs left | run |\n|---|---|---|---|---|---|")
+    runs = json.loads(file.read_text())
+    for name, flow, *_ in todo:
+        if name not in runs:
+            continue
+        run, rates, notes = runs[name][0], {}, []
+        mine = jobs(run)
+        ended = [j for j in mine if j[2] == "completed"]
+        with concurrent.futures.ThreadPoolExecutor(4) as pool:
+            logs = list(pool.map(lambda j: ask("api", f"repos/{REPO}/actions/jobs/{j[0]}/logs", tries=4), ended))
+        count = [0, 0, 0]
+        for (_, job, _, end), log in zip(ended, logs):
+            sums = re.findall(r"\*\* TESTS=\d+ PASS=(\d+) FAIL=(\d+) SKIP=(\d+)", log)
+            if sums:
+                count = [a + int(b) for a, b in zip(count, sums[-1])]
+            elif end != "success":
+                notes.append(f"{job} ended with {end}")
+            notes += [f"{case} failed" for case in re.findall(r"\*\* (\S+)\s+FAIL\s", log)]
+            notes += re.findall(r"(?:LIMIT|REPLY|PROVED|HEALTHY|GRADE) .*", log)
+            count[0] += log.count(" PROVED ")
+            for row in re.findall(r"^\S+ ([a-z][a-z0-9 ]+,.*,\d+,[01],.*)$", log, re.M) if flow == "bench" else ():
+                row = row.split(",")
+                rates.setdefault((row[0], row[6]), []).append((float(row[4]), row[8] == "1"))
+        for (bench, lost), tries in sorted(rates.items()):
+            bad = min((rate for rate, fine in tries if not fine), default=0)
+            good = max((rate for rate, _ in tries if not bad or rate < bad), default=0)
+            notes.append(f"{bench} with {lost} ns lost, every try up to {good:g}" + (f", first bad one at {bad:g}" if bad else ""))
+            count[0] += sum(fine for _, fine in tries)
+        print(f"| {name} | {count[0]} | {count[1]} | {count[2]} | {len(mine) - len(ended)} | {run} |", *(f"    {note}" for note in notes), sep="\n", flush=True)
+
+
 def main():
     layout, *words = sys.argv[1:]
-    what = words.pop(0) if words and words[0] in ("go",) else "list"
+    what = words.pop(0) if words and words[0] in ("go", "table") else "list"
     most = int(words.pop(0)) if what == "go" and words and words[0].isdigit() else 0
     todo = [one for one in plan() if all(word in one[0] for word in words)]
     file = pathlib.Path(__file__).parent.parent / "runs" / f"gates_{layout}.json"
     if what == "go":
         return go(layout, todo, file, most)
+    if what == "table":
+        return table(todo, file)
     for name, _, _, n, mins, every in todo:
         print(f"{name:<45} {n:>4} runners {mins:>5} min")
     every, longest = sum(one[5] for one in todo), max(one[4] for one in todo)
