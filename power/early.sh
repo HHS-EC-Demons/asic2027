@@ -9,6 +9,7 @@ spef=${4:+$(realpath "$4")}
 cd "$(dirname "$0")/.."
 root=$PWD
 LONG=200000
+LOADS=${LOADS-uart50 later50 rest50 threads60}
 libs=$PDK_ROOT/ihp-sg13cmos5l/libs.ref
 
 one() {                         # name, load, MHz, ns before a dump
@@ -37,14 +38,21 @@ road() {                        # corner of cells, corner of memories, more sett
 
 echo "== slack in slow silicon"
 road slow_1p08V_125C slow_1p08V_125C
+[ -n "$LOADS" ] || exit 0
 cp "$net" test/gate_level_netlist.v
 (cd test && make GATES=yes PDK=ihp-sg13cmos5l "$root/test/slowed.v")
-one uart50 uart 50 450000 & a=$!
-one later50 uart 50 2900000 & b=$!
-one rest50 idle 50 2900000 & c=$!
-one threads60 threads 60 200000 & d=$!
-for task in $a $b $c $d; do wait $task; done
-for name in uart50 later50 rest50 threads60; do
+tasks=
+for name in $LOADS; do
+  case $name in
+    uart50) one uart50 uart 50 450000 & ;;
+    later50) one later50 uart 50 2900000 & ;;
+    rest50) one rest50 idle 50 2900000 & ;;
+    threads60) one threads60 threads 60 200000 & ;;
+  esac
+  tasks="$tasks $!"
+done
+for task in $tasks; do wait $task; done
+for name in $LOADS; do
   dir=$root/power/out/$name
   echo "== $name"
   road typ_1p20V_25C typ_1p20V_25C -e VCD="$dir/cut.vcd" -e MHZ="${name#"${name%??}"}" | tee "$dir/report"
