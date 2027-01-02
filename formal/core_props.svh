@@ -16,6 +16,17 @@
     for (b = 0; b < N; b = b + 1) roots_in_range : assert (roots[b*4+:4] < N);
   end
 
+  // ---- registers known one clock sooner say what their instruction does, and whose it is ----
+  always @* if (rst_n) begin
+    sooner_port : assert (x_port == (is_ev | y_fork | y_spawn | y_sync));
+    sooner_lone : assert (x_lone == ((is_st & ~own) | y_push | y_pull | y_pin | y_spawn | y_irq | y_solo | y_tape));
+    sooner_out : assert (x_out == ((((is_alu & ~is_st) | y_pull | y_jal) & (x_insn[24:21] == 4'd5)) |
+                                   (is_dec & (x_insn[20:17] == 4'd5))));
+    sooner_more : assert (x_more == (y_fork | y_spawn));
+    sooner_count : assert (x_n == (y_fork ? x_insn[4:0] : 5'd2));
+    for (b = 0; b < N; b = b + 1) sooner_at : assert (x_at[b] == (x_v & ~x_host & (x_tid == b[3:0])));
+  end
+
   // ---- a thread stands still while its instruction is on its way, so its pc can be read late ----
   always @* if (rst_n) begin
     if (d_v & ~d_host & alive[d_tid]) reads_own_pc : assert (elig[d_tid] & (pcs[d_tid*9+:9] == d_pc));
