@@ -1,0 +1,49 @@
+name: pins
+
+# at which step of a flow edges at pins of our memories get slow
+on:
+  push:
+    branches: [lean]
+    paths:
+      - .github/workflows/pins.yaml
+      - .github/pins.*
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  steps:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        layout: [53264280889, 53163661396, 52412428710]
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: get layout
+        run: |
+          gh run download ${{ matrix.layout }} -n GDS_logs -D made/logs
+          gh run download ${{ matrix.layout }} -n tt_submission -D made/tt
+          find made/logs -maxdepth 4 -type d | sort -V | head -120
+          du -sh made/logs
+          echo "PDK_VERSION=$(jq -r .PDK_VERSION $(find made/tt -name pdk.json | head -1))" >> $GITHUB_ENV
+      - uses: TinyTapeout/ciel-action@v1
+        with:
+          pdk_name: ihp-sg13cmos5l
+          pdk_version: ${{ env.PDK_VERSION }}
+          pdk_root: /home/runner/pdk
+      - name: edges after each step
+        run: |
+          export PDK_ROOT=$(dirname $(find -L /home/runner/pdk -maxdepth 6 -type d -name ihp-sg13cmos5l | head -1))
+          ls $PDK_ROOT/ihp-sg13cmos5l/libs.ref/sg13cmos5l_sram/lib | head -20
+          python3 .github/pins.py $(dirname $(find made/logs -type d -name "*-floorplan" -o -type d -name "*-openroad-floorplan" | head -1)) out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pins-${{ matrix.layout }}
+          path: out
