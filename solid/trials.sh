@@ -6,7 +6,9 @@ cp src/config.json /tmp/config.json
 cp tt/project.py /tmp/project.py
 while IFS='|' read -r name src set <&3; do
   [ -z "$name" ] && continue
-  git checkout -q "${src:-HEAD}" -- src
+  # all of one commit, and after it single files of others, such as c9792155 ccc35514:src/thread.v
+  git checkout -q "${src%% *}" -- src || { echo "no commit $src"; exit 1; }
+  for one in $src; do case $one in *:*) git show "$one" > "${one#*:}" || exit 1;; esac; done
   cp /tmp/config.json src/config.json
   jq --argjson all "$all" --argjson own "${set:-"{}"}" '. * $all * $own | del(.ABC)' src/config.json > /tmp/c.json && mv /tmp/c.json src/config.json
   abc=$(echo "${set:-"{}"}" | jq -r '.ABC // empty'); [ -n "$abc" ] && echo "$abc" | tr ';' '\n' | sed 's/^ *//' > src/map.abc
