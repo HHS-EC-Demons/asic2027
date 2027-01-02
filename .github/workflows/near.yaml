@@ -4,13 +4,29 @@ on:
     branches: [turns]
     paths: [.github/workflows/near.yaml]
 jobs:
-  faults:
+  controls:
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v7
-      - run: |
-          git log -1 --format=%h
-          invented/build.sh
-          time python3 invented/run.py again
-          time python3 -u invented/faults.py -v
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: board/sim/fast.sh plain
+      - run: |          # a wrong detail for each of these, and not only for one of ten
+          for k in 1 2 3 4; do
+            python3 -B -c "
+          import sys
+          sys.path[:0] = ['board']
+          import tight
+          tight.CONTROL = 1
+          sys.argv = ['bench.py', '--board', 'pair', '--model', 'board/build/plain/plain', 'quiet', '--only', 'tight', '--numbers', '$k/24', '--seed', '2', '--log', 'some$k.log']
+          import bench
+          sys.exit(bench.main())
+          " > said$k.txt 2>&1 &
+          done
+          wait
+        env:
+          KHZ: 60000
+      - run: tail -n 30 said*.txt; grep -h "wrong detail\|verdict\|more threads" some*.log | cut -c 1-300
+        if: always()
