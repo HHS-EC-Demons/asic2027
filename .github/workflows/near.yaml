@@ -16,55 +16,46 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: gh run download 53250802517 -n bench -D invented/obj && chmod +x invented/obj/bench
-      - run: |                  # sides which had a program before and have none now, even where a protocol stopped before too
+      - run: |                  # simple protocols whose programs changed, and two older programs we have no more
           OLDER=1d13df131fa127862b06e8bb7fece29e86ee3005
           git fetch -q --depth 1 origin $OLDER
           mkdir older && git archive FETCH_HEAD tools | tar -x -C older
-          cat > sides.py <<'END'
-          import collections, sys
-          from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+          cat > again.py <<'END'
+          import collections, os, sys
+          from concurrent.futures import ThreadPoolExecutor
           sys.path[:0] = ["invented", "tools"]
           import before, draw, run
-          DRAWS = ("f0ebcb8c1cecf41385ffd8e2b34037549fad5b035d2374b947ac23c2adcc5cb6", "db86780581eaf96b28e1b967ddad882f26f1af0efc7fd0506983def40c628511",
-                   "b8a3cd3816618bda737778eb3dd8aa78b74b0bd2e328d5334394e8ad3027cc07", "839c5990d290b5aac2424315e7afaf6e924890627284cdf8aa10cde2cdd11afc")
-          TODO = [(s, i, False) for s in DRAWS for i in range(1000)] + [("whole1", i, False) for i in range(2000)]
-          TODO += [("whole2", i, True) for i in range(30000)] + [(s, i, True) for s in ("tight15", "tight16") for i in range(24000)]
+          OTHER = {
+              "tight15": (68, 1634, 2484, 3699, 4066, 4433, 5023, 8598, 8812, 10594, 10806, 13629, 14196, 14230, 14573, 15152, 16927, 17191, 17749, 17922, 17938, 18008, 19034, 19117, 19209, 20168, 21934, 23550),
+              "tight16": (1057, 2185, 2506, 2571, 2923, 3634, 3681, 3926, 3996, 4365, 4633, 4718, 4905, 7797, 8051, 8244, 8483, 9388, 10492, 11330, 12097, 13520, 14057, 14399, 17360, 18434, 18755, 19260, 19905),
+              "whole1": (345, 528, 651, 1296, 1368),
+              "whole2": (56, 1440, 3459, 3918, 4046, 5238, 5521, 6403, 10148, 10342, 12917, 13080, 13619, 15028, 15526, 17584, 19139, 20351, 21468, 21863, 21950, 22663, 22679, 23623, 23849, 25539, 25628, 25704, 25950, 28022, 28920, 29883),
+          }
 
-          def sides(job):
-              seed, i, fast = job
-              p = draw.draw(seed, i)
-              if fast and p["rate"] < 400000:
-                  return None
-              text, out = draw.text(p), []
-              for role in run.ROLES:
-                  old = before.program(before.OLD, text, role)
-                  new = before.program(before.NEW, text, role)
-                  out.append("same" if old == new else "gained" if old is None else "lost" if new is None else "another")
-              return seed, i, out
-
-          def plays(seed, i, role):
-              """how an older program of one side does in 400 plays"""
+          def plays(seed, i, count):
               text = draw.text(draw.draw(seed, i))
-              run.describe, run.Limit = before.OLD, before.OLD.Limit
               with ThreadPoolExecutor(4) as pool:
-                  said = collections.Counter(run.outcome(r, role) for r in pool.map(lambda k: run.bench(k, text, {}), range(400)))
-              run.describe, run.Limit = before.NEW, before.NEW.Limit
-              return said.most_common(3)
+                  return list(pool.map(lambda k: run.bench(k, text, {}), range(count)))
 
-          if __name__ == "__main__":
-              before.older("older/tools")
-              with ProcessPoolExecutor(4, initializer=before.older, initargs=("older/tools",)) as pool:
-                  got = [x for x in pool.map(sides, TODO, chunksize=64) if x]
-              count = collections.Counter((seed[:12], role, what) for seed, i, out in got for role, what in zip(run.ROLES, out))
-              for key, n in sorted(count.items()):
-                  print("sides", *key, n)
-              for seed, i, out in got:
-                  for role, what in zip(run.ROLES, out):
-                      if what in ("lost", "another"):
-                          try:
-                              why = "" if before.NEW.write(draw.text(draw.draw(seed, i)), role) else ""
-                          except before.NEW.Limit as e:
-                              why = f", now {e}"
-                          print(what, seed[:12], i, role, "older program", plays(seed, i, role), "both sides", out, why, flush=True)
+          before.older("older/tools")
+          run.describe, run.Limit = before.OLD, before.OLD.Limit
+          for seed, i in (("tight15", 8892), ("tight16", 14704)):
+              print("older", seed, i, "controller", collections.Counter(run.outcome(r, "controller") for r in plays(seed, i, 400)).most_common(3), flush=True)
+          run.describe, run.Limit = before.NEW, before.NEW.Limit
+          total = collections.Counter()
+          for worst in (False, True):
+              if worst:
+                  os.environ["WORST"] = "1"
+              for seed, ids in OTHER.items():
+                  for i in ids:
+                      got = plays(seed, i, 60)
+                      for role in run.ROLES:
+                          said = collections.Counter(run.outcome(r, role) for r in got)
+                          for what, n in said.items():
+                              total["worst" if worst else "any", what.split(",")[0]] += n
+                          if any(x.startswith("wrong") for x in said):
+                              print("newer", seed, i, role, said.most_common(3), flush=True)
+                  print("so far", dict(total), flush=True)
+          print("protocols", sum(map(len, OTHER.values())), "plays", dict(total))
           END
-          python3 -u sides.py
+          python3 -u again.py
