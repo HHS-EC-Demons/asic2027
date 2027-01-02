@@ -88,14 +88,16 @@ class Keyboard(Lines):
 
     # ---- wires ----
     async def run(self):
-        b = self.b
+        b, held = self.b, None
         while True:
-            if not b.level[CLK]:        # a host holds clock, and if it holds data too it wants to speak
+            if not b.level[CLK]:        # a host holds us off
                 low = b.since[CLK]
                 await b.rise(CLK)
-                if not b.level[DATA]:
-                    assert now() - low >= 100 * US, "clock was not held low for 100 us"
-                    await self.hear()
+                held = now() - low
+            elif not b.level[DATA]:     # and wants to speak
+                assert held is None or held >= 100 * US, "clock was not held low for 100 us"
+                await self.hear()
+                held = None
             elif (self.answers or self.codes and not self.waits) and now() - b.since[CLK] >= 1.25 * self.half:
                 await self.say(self.answers or self.codes)
             else:

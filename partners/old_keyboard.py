@@ -66,11 +66,10 @@ class Desk(Chip):
         while True:
             yield
             quiet += 1
-            if not self.high(CLK):
-                while not self.high(CLK):
-                    yield
-                if not self.high(DATA):
-                    yield from self.hear()
+            if not self.high(CLK):                      # a host holds us off
+                quiet = 0
+            elif not self.high(DATA):                   # and wants to speak
+                yield from self.hear()
                 quiet = 0
             elif quiet > HALF + 2 and (k.answers or k.codes and not k.waits):
                 yield from self.say(k.answers or k.codes)
