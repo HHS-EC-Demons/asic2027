@@ -38,6 +38,8 @@ def group(name, restless):
         return f"u_core.slot[{slot}].t.awake"
     if re.match(CORE + r"[wr]p\[", name):
         return "u_core.ends_move"
+    if re.match(r"uo_out\[[67]\]", name):  # two outputs come from elsewhere
+        return "u_host.busy" if bit == 7 else None
     if re.match(r"(u_core\.)?(u_wires\.)?(out_val|out_oe|val|oe|uo_out|uio_out|uio_oe)\b", name):
         return "u_core.levels_move"
     if re.match(CORE + r"u_tape\.dt\[", name):
