@@ -32,16 +32,18 @@ class Desk:
     def __init__(self, dut, what, half, every):
         self.dut, self.r, self.half, self.every = dut, random.Random(f"{SEED} {what}"), half, every
         self.said, self.got, self.wish, self.waits = Reports(), [], [], []
+        self.away = False           # a host which looks away asks for no report, and may miss some
 
-    async def begin(self):
+    async def begin(self, plugged=True, plan=PLAN):
         r, c = self.r, await fresh(self.dut)
         self.c, self.b = c, Board(c)
         self.b.pull[0] = 0
         self.k = Keyboard(self.b, self.half, r)
         cocotb.start_soon(self.b.run())
-        cocotb.start_soon(self.k.run())
+        if plugged:
+            cocotb.start_soon(self.k.run())
         await c.frame(10, addr=0, words=[0x14, 0, 0xA001, 0])
-        self.size = await start_all(c, *PLAN)
+        self.size = await start_all(c, *plan)
         if "entry" in PLANT:
             at = 432 + 0x1C // 2
             await c.write(at, [(await c.read(at))[0] ^ 1])
@@ -60,18 +62,18 @@ class Desk:
 
     async def host(self):
         """asks for a report again and again, and sets lights"""
-        want = DATA0
+        want, missed = DATA0, False
         while True:
+            await Timer(round(self.every * 1e6), "ps")
             if self.wish:
                 assert await self.h.control(self.addr, 0x21, 9, 0x0200, out=[self.wish.pop(0)]) == []
-            p, got = await self.h.fetch(self.addr, 1)
+            missed |= self.away
+            p, got = (NAK, None) if self.away else await self.h.fetch(self.addr, 1)
             if p != NAK:
                 n = len(self.got)
-                assert p == want and n < len(self.said.want) and got == self.said.want[n], (
-                    f"report {n} is {got}, pid {p}, {self.said.want[n:n + 1]}")
+                assert p == want and (missed or got == self.said.want[n]), f"report {n} is {got}, pid {p}, {self.said.want[n:n + 1]}"
                 self.got.append(got)
                 want ^= DATA0 ^ DATA1
-            await Timer(round(self.every * 1e6), "ps")
 
     async def delays(self):
         """from a last falling edge of a keyboard's clock until a report waits for a usb host, in us"""
@@ -171,6 +173,46 @@ async def many_at_once(dut):
         await d.release(held.pop())
     await d.done()
     d.tell(f"{len(seen)} light bytes")
+
+
+@cocotb.test(timeout_time=100, timeout_unit="ms")
+async def host_looks_away(dut):
+    """nobody asks for reports while eight keys go down and up, and afterwards no key hangs"""
+    d = Desk(dut, "away", 3, 10)
+    await d.begin()
+    d.away = True
+    keys = d.r.sample([n for n in NAMES if n not in MODS + ["pause"]], 8)
+    for doing in [d.said, d.k]:
+        for key in keys:
+            doing.press(key)
+        for key in keys[:-1]:
+            doing.release(key)
+    while d.k.codes:
+        await Timer(20, "us")
+    d.away = False
+    await Timer(3, "ms")
+    want = d.said.want
+    assert d.got == want[:4] + want[-1:], "four reports wait, and then a last one tells how all keys are now"
+    d.tell("a host looked away")
+
+
+@cocotb.test(timeout_time=100, timeout_unit="ms")
+async def plugged_in_late(dut):
+    """a host sets lights before any keyboard is there, and one which comes later hears about them"""
+    d = Desk(dut, "late", 3, 10)
+    await d.begin(False, [(n, swaps, {**own, "LIMIT": 6000} if n == "ps2_host" else own) for n, swaps, own in PLAN])
+    for light in d.r.sample(range(1, 8), 3):
+        d.wish.append(light)
+        await Timer(d.r.randrange(200, 1500), "us")
+    d.k.restart()
+    cocotb.start_soon(d.k.run())
+    while d.k.codes or d.k.answers or not d.k.lights:
+        await Timer(50, "us")
+    assert d.k.lights == light << 1 & 6 | light >> 2
+    await d.press("a")
+    await d.release("a")
+    await d.done()
+    d.tell("plugged in late")
 
 
 @cocotb.test(timeout_time=100, timeout_unit="ms")
