@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """outside display and controller of an 8080 bus, a cycle takes 66 ns, clk 15 ns each way, data 10 ns around a rise"""
 
+import os
 import random
 
 import cocotb
@@ -52,6 +53,9 @@ class Display:
             assert all(b.since[w] <= rose for w in range(8)), "data moved too soon"
 
 
+HOLD = 1000 + int(os.environ.get("EDGES") or 0)    # ps, clk itself may come late at our chip
+
+
 class Controller:
     """data is right only from 20 ns before a rising clk to 1 ns after"""
 
@@ -75,9 +79,9 @@ class Controller:
             self.put(v)
             await Timer(20, "ns")
             b.drive(self.clk, 1)
-            await Timer(1, "ns")
+            await Timer(HOLD, "ps")
             self.put(v ^ 0xFF)
-            await Timer(half - 1000, "ps")
+            await Timer(half - HOLD, "ps")
         b.drive(self.select, 1)
         await Timer(1, "us")
 
