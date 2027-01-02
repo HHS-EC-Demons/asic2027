@@ -21,14 +21,16 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - { name: again_margin, set: '{}' }
+          - name: again_59
+            set: '{"PL_TARGET_DENSITY_PCT": 59}'
+            tries: |
+              third_25_12|{"REPAIR_LAST": 2, "REPAIR_MEMORY_SHARE": 0.33, "REPAIR_LAST_SETUP_MARGIN": 2.5, "REPAIR_LAST_HOLD_MARGIN": 0.12}
+              quarter_25_12|{"REPAIR_LAST": 2, "REPAIR_MEMORY_SHARE": 0.25, "REPAIR_LAST_SETUP_MARGIN": 2.5, "REPAIR_LAST_HOLD_MARGIN": 0.12}
+              quarter_20_12|{"REPAIR_LAST": 2, "REPAIR_MEMORY_SHARE": 0.25, "REPAIR_LAST_SETUP_MARGIN": 2.0, "REPAIR_LAST_HOLD_MARGIN": 0.12}
+              quarter_25_08|{"REPAIR_LAST": 2, "REPAIR_MEMORY_SHARE": 0.25, "REPAIR_LAST_SETUP_MARGIN": 2.5, "REPAIR_LAST_HOLD_MARGIN": 0.08}
     env:
       PDK: ihp-sg13cmos5l
-      TRIES: |
-        third_20|{"REPAIR_LAST": 2, "REPAIR_MEMORY_SHARE": 0.33, "REPAIR_LAST_SETUP_MARGIN": 2.0}
-        third_25|{"REPAIR_LAST": 2, "REPAIR_MEMORY_SHARE": 0.33, "REPAIR_LAST_SETUP_MARGIN": 2.5}
-        quarter_20|{"REPAIR_LAST": 2, "REPAIR_MEMORY_SHARE": 0.25, "REPAIR_LAST_SETUP_MARGIN": 2.0}
-        quarter_25|{"REPAIR_LAST": 2, "REPAIR_MEMORY_SHARE": 0.25, "REPAIR_LAST_SETUP_MARGIN": 2.5}
+      TRIES: ${{ matrix.tries }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
