@@ -64,11 +64,11 @@ class Maker:
     def op(self, *texts, note=""):
         for text in texts:
             self.line(text, note)
-            self.path.append(("op",))
+            self.path.append(("op", text.split()[0] in ("ld", "st", "push", "pull")))
 
     def wait(self, ops, first):
         """so many instructions, then an event due so many clocks after one before"""
-        self.path += [("op",)] * ops + ([("drive", first, first)] if first is not None else [])
+        self.path += [("op", False)] * ops + ([("drive", first, first)] if first is not None else [])
 
     def hear(self, text, clocks, quiet=False, note=""):
         """a burst in tape time, which lasts so many clocks of a line"""
@@ -497,7 +497,7 @@ class Maker:
                 if not n:
                     return
             self.code.say(n, load, *([due] if due != 0 else []))
-        fields = list(fields)
+        fields, held = list(fields), None
         while fields:
             f = fields.pop(0)
             cuts = self.pieces(f)
@@ -511,21 +511,24 @@ class Maker:
             def body(due=0):
                 self.path.append(("need", f))
                 for c, place in zip(cuts, self.sent[f]):
-                    say(c[1] + c[2], lambda reg, place=place: self.op(f"ld {reg}, {place}"), due)
+                    take = "mov {}, y" if f is held else f"ld {{}}, {place}"
+                    say(c[1] + c[2], lambda reg, take=take: self.op(take.format(reg)), due)
                     due = 0
             sizes = {n + par for _, n, par in cuts}
             if f.times and self.tight and self.code.flows and self.s.words(f)[0] and len(sizes) == 1:
                 more = []               # fields right behind may belong to this stream too
                 while fields and not fields[0].times and {n + par for _, n, par in self.pieces(fields[0])} == sizes:
                     more.append(fields.pop(0))
-                self.flow(f, cuts, more)
+                if fields and not fields[0].times and fields[0].value is None and len(self.pieces(fields[0])) == 1:
+                    held = fields[0]    # y holds this number before a stream ends
+                self.flow(f, cuts, more, held)
             elif f.times:
                 self.loop(f, body, (lambda: body(due)) if due != 0 or rest else None)
             else:
                 body(due)
             due = 0
 
-    def flow(self, f, cuts, more):
+    def flow(self, f, cuts, more, held):
         """words of a field go out as one stream, so there is no time between two of these in which a next one has to be loaded"""
         n, code = cuts[0][1] + cuts[0][2], self.code
         words = [f"ld io, {place}" for place in self.sent[f]]
@@ -540,12 +543,18 @@ class Maker:
             self.line(word)
         self.lines.append(f"{on}:")
         self.line(f"dec z, {top}")
-        self.path += [("loop", f, [("need", f), last], True), last]     # a next word is loaded as soon as one before has begun
+        self.path.append(("loop", f, [("need", f), last], True))        # a next word is loaded as soon as one before has begun
         for g in more:
             cuts = self.pieces(g)
             for c, place in zip(cuts, self.sent.get(g, cuts)):
                 self.line(f"ld io, {place}" if g.value is None else f"mov io, {self.constant(g, c)}")
-            self.path += [("need", g), ("drive", None, len(cuts) * n * code.t)]
+            self.path += [("need", g), last]
+            last = "drive", None, len(cuts) * n * code.t
+        if held:
+            self.line(f"ld y, {self.sent[held][0]}")
+            self.lose("y")
+            self.path.append(("need", held))
+        self.path.append(last)
         self.op("sync")                 # takes a turn more once a stream has ended
 
     def ready(self, fields):
@@ -1113,12 +1122,13 @@ def delays(m, count):
 def timing(m, counts):
     """walks steps of frames with these counts in a row, raises Limit where our program comes late"""
     s, dense = m.s, m.code.density
-    now = {"behind": 0.0, "ops": 0, "queue": 0, "worst": 0.0, "speed": m.speed, "line": 0.0, "start": 0.0}
+    now = {"behind": 0.0, "ops": 0, "host": False, "queue": 0, "worst": 0.0, "speed": m.speed, "line": 0.0, "start": 0.0}
     made, took, count = {}, 0, 0
+    hurry = not m.code.patient()        # a host may take one turn at our memory, which costs a clock
 
     def spent():
-        clocks = now["behind"] + 5 + 3 * now["ops"]
-        now["ops"] = 0
+        clocks = now["behind"] + 5 + 3 * now["ops"] + (now["host"] and hurry)
+        now["ops"], now["host"] = 0, False
         return clocks
 
     def walk(steps):
@@ -1126,6 +1136,7 @@ def timing(m, counts):
             kind = step[0]
             if kind == "op":
                 now["ops"] += 1
+                now["host"] |= step[1]
             elif kind == "loop":
                 for _ in range(s.words(step[1], count) - step[3]):
                     if walk(step[2]):
@@ -1166,9 +1177,9 @@ def timing(m, counts):
             elif kind == "leave":           # what our program is behind would shift all that follows
                 if now["behind"] > 1:
                     raise Limit(f"too fast, our program is {now['behind']:.0f} clocks behind when an answer is due")
-                now["ops"] = 0
+                now["ops"], now["host"] = 0, False
             elif kind == "free":
-                now["behind"], now["ops"] = 0.0, 0
+                now["behind"], now["ops"], now["host"] = 0.0, 0, False
             elif kind == "end":
                 return True
         return False
