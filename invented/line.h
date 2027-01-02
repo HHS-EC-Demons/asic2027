@@ -31,7 +31,7 @@ struct Random {
 // names inside our chip, see inside.vlt
 #define INSIDE(part, name) top->rootp->tt_um_hhs_asic2027__DOT__u_##part##__DOT__##name
 
-// fewest clocks between two requests of a rival host, which is 9 clocks of our spi port, or 0 for a plain host
+// fewest clocks between two requests of a rival host, 36 on our spi port at a quarter of our clock, or 0 for a plain host
 inline int apart() {
   static const int clocks = getenv("TURNS") ? atoi(getenv("TURNS")) : 0;
   return clocks;
@@ -46,7 +46,7 @@ inline bool pins() {
 // a host on our spi port, a word goes in once queue 0 is empty, and queue 1 is read all the time
 struct Host {
   enum { SCK = 0x80, MOSI = 0x40, CS = 0x20 };
-  const int HALF = apart() ? apart() / 18 : 4;
+  const int HALF = getenv("PORT") ? atoi(getenv("PORT")) / 2 : 4;      // a bit takes 8 clocks, or as many as PORT says
   int some = -1;        // queues with a word, if a host looks at these before it sends a frame
   std::deque<uint16_t> give;
   std::deque<vector<uint16_t>> first;   // whole frames which go before all else
