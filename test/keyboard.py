@@ -142,6 +142,10 @@ class Keyboard(Lines):
         await self.part(1)
         self.clk(1)
         self.data(1)
+        self.took(v)
+
+    def took(self, v):
+        """what it does with ten bits, a byte with its parity and stop"""
         assert v >> 9 == 1 and v >> 8 & 1 == odd(v & 255), f"bad stop or parity in {v:x}"
         v &= 255
         self.heard.append(v)
