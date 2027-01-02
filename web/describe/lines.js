@@ -388,6 +388,7 @@ Object.assign(Line.prototype, {
   marked: false, // our tape starts at an end of a frame, before a wire is free
   mixedIn: false, // bits alternate between two delays
   mixedOut: false,
+  chains: false, // a next number is loaded before a last bit has ended
   spare: 9, // clocks a level may still be off
   pace: null, // highest speed of our tape, if a program counts each clock, or 0 if no sample fits
 });
@@ -799,6 +800,7 @@ class Pulse extends Line {
     this.span = min(m0 + s0, m1 + s1) * t; // every bit may be a short one
     this.uneven = !s.stop;
     this.tail = this.ahead = 0;
+    this.chains = max(...this.sends) <= LONGEST;
   }
 
   still() {
@@ -971,6 +973,42 @@ class Pulse extends Line {
     b.lose("p", "x", "y", ...(marks ? ["q"] : []));
     this.space = min(...left);
     this.left = max(...left);
+  }
+
+  // n bits of y go out, x counts all but a last one, and load gets a next number while a last mark stands
+  bits(n, load) {
+    const { b, s: { lowFirst } } = this, [m0, s0, m1, s1] = this.sends, near = s1 < s0; // a shorter space comes last, so it needs no jump
+    const ways = near ? [[m0, s0], [m1, s1]] : [[m1, s1], [m0, s0]];
+    const each = (then, on, top = "") => {
+      const way = b.name("bit");
+      b.op(`${near ? "bset" : "bclr"} y, ${lowFirst ? 0 : n - 1}, ${way}`);
+      const { path } = b;
+      ways.forEach(([mark, space], k) => {
+        b.path = [...path]; // both ways take equal steps
+        if (k) b.lines.push(`${way}:`);
+        if (m0 !== m1) b.op(`mov q, ${mark}`);
+        b.line(`do 1 { p: ${this.mark} }`);
+        b.path.push({ kind: "drive", first: "left", clocks: min(s0, s1) });
+        b.op(`mov p, ${space}`);
+        then();
+        b.drive(`do 1 { q: ${this.rest} }`, min(m0, m1));
+        if (top) b.op(`dec x, ${top}`);
+        if (!k) b.line(`jmp ${on}`);
+      });
+      this.space = min(ways[0][1] - 3, ways[1][1]); // this jump counts here
+      b.path.push({ kind: "left", clocks: this.space });
+      b.lines.push(`${on}:`);
+    };
+    if (m0 === m1) b.set("q", m0);
+    if (n > 1) {
+      const top = b.name("bit"), { path } = b;
+      b.lines.push(`${top}:`);
+      b.path = [];
+      each(() => b.op(lowFirst ? "shr y, 1" : "shl y, 1"), b.name("on"), top);
+      b.path = [...path, ...times(b.path, n - 1)];
+    }
+    each(load, b.name("on"));
+    this.left = max(s0, s1);
   }
 
   // p clocks after last event a mark starts and lasts so long
