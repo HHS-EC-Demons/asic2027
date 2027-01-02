@@ -27,7 +27,7 @@ import time
 REPO = "HHS-EC-Demons/asic2027"
 CORNERS = ("slow", "typ", "fast")
 # minutes on a layout with delays at our slow corner
-EACH = [("test_delays", "", "", 7), ("test", "", "", 10), ("test", "", "2", 9), ("test_host test_host_random", "", "2", 40),
+EACH = [("test_delays", "", "", 7), ("test", "", "", 10), ("test", "", "2", 9), ("test_host test_host_random", "", "2", 67),
         ("test_flash", "flash_limits/prog=0", "", 61), ("test_flash", "flash_limits/prog=1", "", 67), ("test_flash", "flash_limits/prog=2", "", 100),
         ("test_flash", "flash_commands", "", 24), ("test_flash", "reply_times", "", 15)]
 SLOW = [("test_spi", "", 8), ("test_i2c", "", 15), ("test_jtag", "", 12), ("test_swd", "", 16), ("test_ps2", "", 33), ("test_can", "", 82),
@@ -35,7 +35,9 @@ SLOW = [("test_spi", "", 8), ("test_i2c", "", 15), ("test_jtag", "", 12), ("test
 SLOW += [("test_eth", case, m) for case, m in {
     "shared_link": 57, "both_begin": 47, "link_pulses": 40, "hears": 29, "gives_up_after_16_crashes": 23, "beside_a_frame": 21,
     "answers_arp": 18, "both_ways_at_once": 12, "sends": 10, "waits_for_a_free_wire": 10}.items()]
-PROBE = {"jtag": 37, "swd_port|spi_flash": 42, "i2c_devices|nobody": 32, "whole_board": 36}
+# our longest files by case, without delays
+LONG = {"test_probe": {"jtag": 37, "swd_port|spi_flash": 42, "i2c_devices|nobody": 32, "whole_board": 36},
+        "test_flash_pads": {"prog=0": 37, "prog=1": 44, "prog=2": 66}, "test_catalogue": {"onewire": 59, "catalogue.(?!onewire)": 62}}
 
 
 def plan():
@@ -45,18 +47,22 @@ def plan():
         n = len(sets.split())
         return " ".join(filter(None, words)), "test", dict(sets=sets, only=only, corner=corner, host=host), n, mins, mins * n
 
-    for corner in CORNERS:
-        yield from (test(mins, sets, only, corner, host) for sets, only, host, mins in EACH)
+    def each(corner):
+        return (test(mins, sets, only, corner, host) for sets, only, host, mins in EACH)
+
+    yield from each("slow")
+    yield "proof equal to source", "equal", {}, 1, 18, 18
+    yield "stuck wires", "grade", {}, 5, 290, 1360              # early, since it takes longest
+    yield "proof equal to hardcaml", "hardcaml", {}, 5, 46, 46
+    yield from each("typ")
+    yield from each("fast")
     yield from (test(mins, sets, only, "slow") for sets, only, mins in SLOW)
-    yield "all others plain", "test", dict(sets="-test_delays -test_probe"), 145, 90, 2400
-    yield from (test(mins, "test_probe", only) for only, mins in PROBE.items())
+    yield from (test(mins, sets, only) for sets, parts in LONG.items() for only, mins in parts.items())
     yield from ((f"rates host link {c}", "bench", dict(only="host link", corner=c), 8, 18, 105) for c in CORNERS)
     yield "rates host link source", "bench", dict(only="host link", layout=""), 8, 2, 9
     yield "rates uart and spi controller slow", "bench", dict(only="uart send,uart receive,spi controller", corner="slow"), 8, 118, 688
     yield "rates spi target slow", "bench", dict(only="spi target,first answer", corner="slow"), 8, 95, 636
-    yield "proof equal to source", "equal", {}, 1, 18, 18
-    yield "proof equal to hardcaml", "hardcaml", {}, 5, 46, 46
-    yield "stuck wires", "grade", {}, 5, 290, 1360
+    yield "all others plain", "test", dict(sets=" ".join(f"-{sets}" for sets in ("test_delays", *LONG))), 141, 92, 2770
 
 
 def ask(*words, tries=1):
@@ -175,9 +181,9 @@ def main():
     if what == "table":
         return table(todo, file)
     for name, _, _, n, mins, every in todo:
-        print(f"{name:<45} {n:>4} runners {mins:>5} min")
+        print(f"{name:<50} {n:>4} runners {mins:>5} min")
     every, longest = sum(one[5] for one in todo), max(one[4] for one in todo)
-    print(f"{len(todo)} runs, {every} minutes of runners, about", " and ".join(f"{max(every / n, longest) / 60:.1f} hours on {n}" for n in (20, 8)))
+    print(f"{len(todo)} runs, {every} minutes of runners, at least", " and ".join(f"{max(every / n, longest) / 60:.1f} hours on {n}" for n in (20, 8)))
 
 
 if __name__ == "__main__":
