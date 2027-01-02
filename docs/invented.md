@@ -111,7 +111,7 @@ This last run also played each protocol of two more new seeds, and our compiler 
 
 No program which worked before stops or goes wrong now. Our older compiler got one of these protocols wrong, and our new one names a limit there, see [mistakes.md](mistakes.md).
 
-[`faults.py`](../invented/faults.py) plants 28 faults in our compiler, one at a time, and each makes an old example [go wrong](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53259097293).
+[`faults.py`](../invented/faults.py) plants 28 faults in our compiler, one at a time, and each makes an old example [go wrong](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53282312313).
 
 Our learner gains from this too. We drew 130 languages from a new seed where our older compiler stops. [In simulation](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53256173174) our chip heard all 130 and now speaks 121 on both sides and 6 on one side, and our learner gave up on 3.
 
