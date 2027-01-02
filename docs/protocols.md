@@ -59,7 +59,7 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 
 ## Eight protocols at once
 
-`test_together` loads nine programs into one chip, and these fill all 14 threads, all 19 wires, all 8 queues, all 4 wires on chip and 381 of 512 instructions. Each partner is a separate model with times of its own. All talk for 6.8 ms, and our test fails on any wrong byte, any event which starts late and any wire which two sides drive against each other. This test passes [on our source](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52845017967) and [on our finished gates](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52845027630), with equal counts.
+`test_together` loads nine programs into one chip, and these fill all 14 threads, all 19 wires, all 8 queues, all 4 wires on chip and 381 of 512 instructions. Each partner is a separate model with times of its own. All talk for 6.8 ms, and our test fails on any wrong byte, any event which starts late and any wire which two sides drive against each other. This test passes [on our source](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52845017967) and [on our finished gates](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52845027630), with equal counts. CAN, USB and Ethernet take no part, since `can`, `usb_kbd` and `eth` hold 306, 253 and 352 instructions, so no two of these fit into one chip at once.
 
 | Program | Role | Rate | Threads | Instructions | In this test |
 |---|---|---|---|---|---|
