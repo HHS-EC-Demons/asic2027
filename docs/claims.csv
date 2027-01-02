@@ -94,11 +94,11 @@ invented.md,[20 of 313],53279315064,^near$,sum,"languages learned, \d+ unknown, 
 invented.md,[20 of 313],53279315064,^near$,sum,"^\d+ of (\d+) languages learned, ",
 invented.md,"plants 28 faults in our compiler, one at a time, and each makes an old example",53282312313,^near$,count,"^fault (?!none).*, [1-9]\d* of \d+ protocols go wrong",
 invented.md,[5 controllers],53289634440,^near$,sum,^sides \w+ controller lost (\d+)$,
-invented.md,"[22 of 552 tight programs and 4 of 3,509 simple ones]",53334188852,^play \(true 1\)$,sum,^pins \S+ \w+ tight wrong (\d+)$
-invented.md,"[22 of 552 tight programs and 4 of 3,509 simple ones]",53334188852,^play \(true 1\)$,sum,^pins \S+ \w+ tight \w+ (\d+)$
-invented.md,"[22 of 552 tight programs and 4 of 3,509 simple ones]",53334188852,^play \(true 1\)$,sum,^pins \S+ \w+ simple wrong (\d+)$
-invented.md,"[22 of 552 tight programs and 4 of 3,509 simple ones]",53334188852,^play \(true 1\)$,sum,^pins \S+ \w+ simple \w+ (\d+)$
-invented.md,"played 2,231 fast protocols once",53334188852,^play \(true 1\)$,sum,^(\d+) protocols of part 1/1 are in part-
+invented.md,"[22 of 552 tight programs and 4 of 3,509 simple ones]",53334188852,^play \(true 1\)$,sum,^pins \S+ \w+ tight wrong (\d+)$,
+invented.md,"[22 of 552 tight programs and 4 of 3,509 simple ones]",53334188852,^play \(true 1\)$,sum,^pins \S+ \w+ tight \w+ (\d+)$,
+invented.md,"[22 of 552 tight programs and 4 of 3,509 simple ones]",53334188852,^play \(true 1\)$,sum,^pins \S+ \w+ simple wrong (\d+)$,
+invented.md,"[22 of 552 tight programs and 4 of 3,509 simple ones]",53334188852,^play \(true 1\)$,sum,^pins \S+ \w+ simple \w+ (\d+)$,
+invented.md,"played 2,231 fast protocols once",53334188852,^play \(true 1\)$,sum,^(\d+) protocols of part 1/1 are in part-,
 protocols.md,get their names within 27.0 ms,52338996786,\(test_probe\),find,three devices on 8 wires after ([\d.]+) ms,
 protocols.md,"all 19 wires, all 8 queues, all 4 wires on chip and 381 of 512 instructions",52845017967,\(test_together\),find,^TOGETHER (\d+) instructions,
 protocols.md,All talk for 6.8 ms,52845017967,\(test_together\),find,"^TOGETHER \d+ instructions, ([\d.]+) ms",
