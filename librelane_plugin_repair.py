@@ -172,10 +172,11 @@ MARGIN = Variable("REPAIR_HOLD_SETUP_MARGIN", Decimal, "Setup slack that hold re
 
 # all wires get new ways after timing repair, and some edges get slow again, so now only wires of repaired nets change
 LAST = """estimate_parasitics -global_routing
+log_cmd repair_design -verbose -slew_margin $::env(GRT_DESIGN_REPAIR_MAX_SLEW_PCT) -cap_margin $::env(GRT_DESIGN_REPAIR_MAX_CAP_PCT)
+log_cmd repair_timing {*}$hold_args
 global_route -start_incremental -allow_congestion
-log_cmd repair_design -verbose -slew_margin $::env(GRT_DESIGN_REPAIR_MAX_SLEW_PCT) -cap_margin $::env(GRT_DESIGN_REPAIR_MAX_CAP_PCT)WORDS
 source $::env(SCRIPTS_DIR)/openroad/common/dpl.tcl
-global_route -end_incremental -allow_congestion
+global_route -end_incremental -allow_congestion -verbose
 write_guide $::env(STEP_DIR)/after_grt.guide
 """
 THEIRS = [v for v in OpenROAD.RepairDesignPostGRT.config_vars if v.name.startswith("GRT_DESIGN_REPAIR_MAX_") and v.name.endswith(("SLEW_PCT", "CAP_PCT"))]
@@ -187,8 +188,7 @@ class RepairTiming(OpenROAD.ResizerTimingPostGRT):
     name = "Repair Timing With a Setup Margin for Hold Repair"
     config_vars = OpenROAD.ResizerTimingPostGRT.config_vars + THEIRS + [
         MARGIN, FANOUT, SHARE,
-        Variable("REPAIR_LAST", int, "How often slow edges get repaired once all wires have their ways.", default=0),
-        Variable("REPAIR_LAST_WORDS", str, "More words for this last repair.", default="")]
+        Variable("REPAIR_LAST", int, "How often slow edges get repaired once all wires have their ways.", default=0)]
 
     def get_script_path(self):
         path = own_margin(self, super().get_script_path(), "GRT_RESIZER_SETUP_SLACK_MARGIN")
@@ -196,7 +196,7 @@ class RepairTiming(OpenROAD.ResizerTimingPostGRT):
         if text.count(end) != 1:
             raise ValueError("no end for a last repair")
         with open(path, "w") as f:
-            f.write(text.replace(end, "\n" + LAST.replace("WORDS", " " + self.config["REPAIR_LAST_WORDS"]) * self.config["REPAIR_LAST"] + end))
+            f.write(text.replace(end, "\n" + LAST * self.config["REPAIR_LAST"] + end))
         return path
 
     def run(self, state_in, **kwargs):
