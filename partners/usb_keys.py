@@ -33,11 +33,11 @@ class Stall(Exception):
 class Host:
     """a low speed host controller with our chip at far end"""
 
-    def __init__(self):
-        c = self.chip = Chip()
+    def __init__(self, chip=None, name="usb_kbd"):
+        c = self.chip = chip or Chip()
         c.polynomial(0, 0x14)
         c.uio = ZERO
-        c.start("usb_kbd")
+        c.start(name)
         c.wait(60000)
         assert c.log[-1][1] & 1, "our keyboard did not turn on its pull up"
         c.uio = J
@@ -189,9 +189,8 @@ class Linux:
                 self.done(seq, 0, got)
 
 
-def main(text):
-    host = Host()
-    linux = Linux(host)
+def found(linux):
+    """a file of events, once linux has made a keyboard"""
     before, events, end = set(glob.glob("/dev/input/event*")), None, time.monotonic() + 30
     while events is None:
         assert time.monotonic() < end, "linux made no keyboard"
@@ -200,6 +199,13 @@ def main(text):
             events = os.open(path, os.O_RDWR | os.O_NONBLOCK)
     for _ in range(100):
         linux.step()
+    return events
+
+
+def main(text):
+    host = Host()
+    linux = Linux(host)
+    events = found(linux)
     codes = {code + i: letter for code, row in ROWS.items() for i, letter in enumerate(row)}
     typed = ""
 

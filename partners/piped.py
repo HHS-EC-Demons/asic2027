@@ -10,6 +10,7 @@ import sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path[:0] = [os.path.join(ROOT, "tools"), os.path.join(ROOT, "test")]
 import asm  # noqa: E402
+import join  # noqa: E402
 
 CLOCK = 1e12 / 60e6         # ps
 
@@ -93,17 +94,18 @@ class Chip:
         return self.frame([0x80], 3)[2]
 
     def start(self, name, *labels, **defs):
-        """loads a program and starts it at some of its labels, or at its top, PLANT="old > new" plants a fault in it"""
-        with open(os.path.join(ROOT, "programs", name + ".s")) as f:
-            text = f.read()
+        """loads a program or a plan and starts it at some of its labels, or at its top, PLANT="old > new" plants a fault in it"""
+        plan = os.path.exists(os.path.join(ROOT, "programs", name + ".txt"))
+        with open(os.path.join(ROOT, "programs", name + (".txt" if plan else ".s"))) as f:
+            text = join.source(join.plan(f.read())) if plan else f.read()
         if "PLANT" in os.environ:
             old, new = os.environ["PLANT"].split(" > ")
-            assert text.count(old) == 1, f"{old} stands {text.count(old)} times in {name}.s"
+            assert text.count(old) == 1, f"{old} stands {text.count(old)} times in {name}"
             text = text.replace(old, new)
         prog = asm.assemble(text, name, defs)
         self.send([0x10, 0, 0], [half for word in prog.code for half in (word & 0xFFFF, word >> 16)])
         for at, word in prog.data.items():
             self.write(at, [word])
-        for at in [prog.labels[one] for one in labels] or [0]:
+        for at in [prog.labels[one] for one in labels] or prog.starts.values() or [0]:
             self.send([0x60], [at])
         return prog
