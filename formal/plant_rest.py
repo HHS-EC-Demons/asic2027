@@ -53,7 +53,8 @@ def main(old, new):
                 made = [str(pathlib.Path(p).resolve()) for p in more]
                 words = ["python3", str(HERE.resolve() / script), *made, f"{tmp}/src"] + ["all"] * (script == "still.py")
                 out = subprocess.run(words, cwd=tmp, capture_output=True, text=True)
-            said = (out.stdout + out.stderr).strip().splitlines()[-1][:230]
+            lines = (out.stdout + out.stderr).strip().splitlines() or ["nothing at all"]
+            said = ([line for line in lines if line.startswith(("PROVED", "FAIL"))] or lines)[-1][:230]
             right = said.startswith("PROVED" if not text else "FAIL")
             missed += not right
             print(f"{'ok' if right else 'missed':7} {script:9} {name:36} {said}", flush=True)
