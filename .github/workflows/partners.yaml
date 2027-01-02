@@ -53,6 +53,10 @@ jobs:
           sudo modprobe -a vhci-hcd usbhid hid-generic evdev
           sudo $(which python3) partners/usb_keys.py "hello from our chip" && sudo dmesg | grep -i "usb\|hid\|input" | tail -20
 
+      - name: Linux takes an old ps/2 keyboard for a usb keyboard through our chip
+        if: ${{ !cancelled() }}
+        run: sudo $(which python3) partners/old_keyboard.py "An old keyboard says hello to Linux, 1987 to 2027!" && sudo dmesg | grep -i "input" | tail -3
+
       - name: Linux takes our chip for a ps/2 keyboard
         if: ${{ !cancelled() }}
         run: |
@@ -77,6 +81,7 @@ jobs:
           grep -q " 100% packet loss" planted.txt
           size="DEVICE 0x12 1 0x10 1 0 0 0"
           if sudo PLANT="$size 8 > $size 7" timeout 90 $(which python3) partners/usb_keys.py hello; then exit 1; fi
+          if sudo PLANT="0x1a04 > 0x1a05" timeout 300 $(which python3) partners/old_keyboard.py "a or b"; then exit 1; fi
           if sudo PLANT=$'pull x, 0 > pull x, 0\n xor x, 1' timeout 90 $(which python3) partners/ps2_keys.py hello; then exit 1; fi
           sudo dmesg | tail -12
 
