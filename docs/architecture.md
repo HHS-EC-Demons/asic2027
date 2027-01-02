@@ -229,6 +229,7 @@ All 15 UART and SPI rates of `bench/run.py` stay as on our source there, run 524
 
 ```
 gh workflow run test.yaml -f sets=test_spi -f layout=52412428710 -f corner=slow
+python3 tools/gates.py 52412428710          # names every run of this kind, with go after it starts them all
 ```
 
 No flash limit differs from our source. An older `flash_guess` with six guesses lost one step of our clock with slow and typical delays, 10.84 MHz in place of 11.49 for 9F and 05, since miso then moved within 3 ns before a rising edge.
