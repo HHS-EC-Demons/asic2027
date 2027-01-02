@@ -134,3 +134,15 @@ clock2 5283
 clock2 8097
 clock2 10371
 clock2 2696
+# a host took a turn while a clock of another chip had a next bit due
+839c5990d290b5aac2424315e7afaf6e924890627284cdf8aa10cde2cdd11afc 837
+whole1 895
+whole1 1638
+# a sample stood too near a next level change
+db86780581eaf96b28e1b967ddad882f26f1af0efc7fd0506983def40c628511 874
+# a second thread of ours took a clock too
+839c5990d290b5aac2424315e7afaf6e924890627284cdf8aa10cde2cdd11afc 730
+whole2 16194
+# each turn of a host counts in these
+whole1 1479
+whole2 2964
