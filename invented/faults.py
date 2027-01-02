@@ -24,8 +24,6 @@ RARE = [                            # few plays show these, each beside a rival 
     (40, "a clock of another chip waits for a host", "lines", "self.spare = 0          # an edge", "self.spare = 9          # an edge"),
     (40, "a level may begin as late as a host makes it", "lines", "self.spare = min(self.spare, most - off)", "pass"),
     (300, "a second thread takes no time of ours", "describe", "waits = 2 + 3 * ops // TURN", "pass"),
-    (40, "a second thread is never held up", "describe", "return clocks + (clocks + TURN) // (TURN - 1)", "return 3 * ops"),
-    (40, "a thread for our clock takes no time of ours", "describe", "waits += 1 + 3 * (ops + waits + 3) // m.code.T", "pass"),
     (40, "a sample stands too near a next level change", "lines", "return min(at, last - AFTER[self.speed()])", "return at"),
 ]
 FAULTS = [
