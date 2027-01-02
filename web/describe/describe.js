@@ -951,7 +951,10 @@ function reply(m) {
   if (m.boost) m.play(8);
   // a level takes 3 clocks to reach us on tape, ours takes 1 to reach a pad, and time stands
   // still for 8 more while our program leaves its tape
-  const total = c.tail + (a + m.turn * (b - a)) * c.t - 12, ahead = c.leadIn() + m.ahead, left = total - ahead;
+  const loose = 0.1 + s.error * (c.still()[1] + 1) + 2 / c.t; // bits by which an end of a request looks late to us
+  let aim = a + m.turn * (b - a);
+  if (a < b) aim = max(a, min(aim, b + 0.25 - loose));
+  const total = c.tail + aim * c.t - 12, ahead = c.leadIn() + m.ahead, left = total - ahead;
   if (left < 2) stop(`too fast, an answer is due ${fixed(total)} clocks after a last sample and our program needs ${ahead + 2}`);
   const n = ceil(left / WINDOW);
   m.set("p", round(left / n));
@@ -1092,7 +1095,8 @@ function hearReply(m, off) {
   let n = 1;
   if (!c.marked) m.op("mark uio0"); // play starts anew from here
   m.path.push({ kind: "turn", first: clocks ? c.T : (a * (1 - s.error) - 0.25) * c.t - off });
-  m.op(`rewind ${m.speed}`, "mode tape");
+  const play = [`rewind ${m.speed}`, "mode tape"];
+  m.op(...(c.marked ? play.reverse() : play)); // no time goes by on tape before we listen
   m.have.mode = "tape";
   if (clocks) {
     m.broken("broken");

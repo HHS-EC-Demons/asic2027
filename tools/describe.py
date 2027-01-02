@@ -931,7 +931,11 @@ def reply(m):
         m.play(8)
     # a level takes 3 clocks to reach us on tape, ours takes 1 to reach a pad, and time stands
     # still for 8 more while our program leaves its tape
-    total = c.tail + (a + m.turn * (b - a)) * c.t - 12
+    loose = 0.1 + s.error * (c.still()[1] + 1) + 2 / c.t    # bits by which an end of a request looks late to us
+    aim = a + m.turn * (b - a)
+    if a < b:
+        aim = max(a, min(aim, b + 0.25 - loose))
+    total = c.tail + aim * c.t - 12
     ahead = c.lead_in() + m.ahead
     left = total - ahead
     if left < 2:
@@ -1076,7 +1080,8 @@ def hear_reply(m, off):
     if not c.marked:
         m.op("mark uio0")           # play starts anew from here
     m.path.append(("turn", c.T if s.code == "clock" else (a * (1 - s.error) - 0.25) * c.t - off))
-    m.op(f"rewind {m.speed}", "mode tape")
+    play = [f"rewind {m.speed}", "mode tape"]
+    m.op(*(play[::-1] if c.marked else play))       # no time goes by on tape before we listen
     m.have["mode"] = "tape"
     if s.code == "clock":
         m.broken("broken")
