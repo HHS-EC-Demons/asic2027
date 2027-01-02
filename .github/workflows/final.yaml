@@ -1,0 +1,105 @@
+name: final
+
+# plays 1,000 protocols of a public lottery once, with chip, compiler, generator and judge of one commit, by rules in docs/invented.md
+# somebody types in a round which is still to come and this commit, and a word in place of a round is practice
+on:
+  workflow_dispatch:
+    inputs:
+      round:
+        description: number of a round of drand which comes out in 10 minutes to 5 hours, or a word for practice
+        required: true
+      commit:
+        description: a whole commit, all 40 digits
+        required: true
+  workflow_call:
+    inputs:
+      round:
+        type: string
+        required: true
+      commit:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency: final
+
+env:
+  ROUND: ${{ inputs.round }}
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 330
+    outputs:
+      seed: ${{ steps.seed.outputs.seed }}
+    steps:
+      - env:
+          COMMIT: ${{ inputs.commit }}
+        run: '[[ $COMMIT =~ ^[0-9a-f]{40}$ && $ROUND =~ ^[0-9a-z]+$ ]]'
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+      - id: seed
+        run: |
+          [[ $ROUND =~ [a-z] ]] || ROUND=round$ROUND
+          python3 invented/run.py due $ROUND
+          echo "seed=$ROUND" >> $GITHUB_OUTPUT
+          git log -1 --format="commit %H of %cI"
+          git ls-tree HEAD src tools invented
+      - run: invented/build.sh
+      - run: python3 invented/run.py again
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench
+          path: invented/obj/bench
+      - run: python3 invented/run.py wait ${{ steps.seed.outputs.seed }}     # so no part waits for this round
+
+  play:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: bench
+          path: invented/obj
+      - run: |
+          chmod +x invented/obj/bench
+          python3 -u invented/run.py play ${{ needs.build.outputs.seed }} 1000 --twice --part ${{ matrix.part }}/12 --out part${{ matrix.part }}.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: part${{ matrix.part }}
+          path: part*.json
+
+  table:
+    needs: play
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part*
+          merge-multiple: true
+      - run: |
+          cat part*.json > results.json
+          python3 invented/run.py table results.json --csv results.csv > table.md
+          cat table.md results.csv
+          head -c 60000 table.md >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: results
+          path: results.*
