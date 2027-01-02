@@ -12,6 +12,7 @@ repair setup margins of its own. A register may have both a long and a short
 path, and with one margin for both repairs it gets no delay cell even where
 slow silicon has time left. Hold repair runs once for each margin, largest
 first, so a delay cell only goes on a long path if no other place is left.
+RepairAgain does all of this once more after cells have moved.
 """
 import os
 import re
@@ -91,6 +92,12 @@ class RepairTiming(OpenROAD.ResizerTimingPostGRT):
 
     def get_script_path(self):
         return own_margin(self, super().get_script_path(), "GRT_RESIZER_SETUP_SLACK_MARGIN")
+
+
+@Step.factory.register()
+class RepairAgain(RepairTiming):
+    id = "Project.RepairAgain"
+    name = "Repair Timing Once More, From New Places and Routes"
 
 
 @Step.factory.register()
