@@ -1139,21 +1139,21 @@ def hear_reply(m, off):
 
 # ---- time ----
 def making(m, count):
-    """when a second thread has made each word of an answer, in clocks since its start, and how long all takes"""
-    made, clocks = collections.defaultdict(list), 0
+    """instructions a second thread has run once each word of an answer is made, and how many it runs in all"""
+    made, ops = collections.defaultdict(list), 0
 
     def walk(steps):
-        nonlocal clocks
+        nonlocal ops
         for step in steps:
             if step[0] == "op":
-                clocks += 3
+                ops += 1
             elif step[0] == "made":
-                made[step[1]].append(clocks)
+                made[step[1]].append(ops)
             elif step[0] == "loop":
                 for _ in range(m.s.words(step[1], count) - step[3]):
                     walk(step[2])
     walk(m.side)
-    return made, clocks
+    return made, ops
 
 
 def delays(m, count):
@@ -1174,18 +1174,31 @@ def delays(m, count):
 def timing(m, counts):
     """walks steps of frames with these counts in a row, raises Limit where our program comes late"""
     s, dense = m.s, m.code.density
-    now = {"behind": 0.0, "queue": 0, "worst": 0.0, "speed": m.speed, "line": 0.0, "start": 0.0}
+    now = {"behind": 0.0, "queue": 0, "worst": 0.0, "speed": m.speed, "line": 0.0, "start": 0.0,
+           "spawned": None, "job": 0, "bursts": 0}
     made, took, count, left = {}, 0, 0, None
 
-    def begin():
+    def begin(late=0.0):
         """instructions from here on, turns a host may take at our memory, and an instruction which may meet a next one"""
-        now.update(ops=0, turns=0, free=0)
+        now.update(late=late, ops=0, turns=0, free=0)
+
+    def side(ops):
+        """clocks a second thread takes at most, as each burst of ours may cost it one, and each turn of a host"""
+        clocks = 3 * ops + now["bursts"] + 1
+        return clocks + (clocks + TURN) // (TURN - 1)
 
     def spent():
-        """clocks since a last event, and how many of these went to a host"""
-        clocks, turns = now["behind"] + 5 + 3 * now["ops"] + now["turns"], now["turns"]
+        """clocks since a last event, and how many of these went to a host or to another thread of ours"""
+        ops, waits = now["ops"], now["turns"]
+        if now["spawned"] is not None and now["line"] < now["spawned"] + side(now["job"]):
+            waits = 2 + 3 * ops // TURN     # both threads may want one clock, and a turn may meet either
+        elif m.role == "controller" and s.code == "clock":
+            waits += 1 + 3 * (ops + waits + 3) // m.code.T      # a thread for our clock runs 3 instructions in each period
+        waits += now["late"]
+        clocks = now["behind"] + 5 + 3 * ops + waits
+        now["bursts"] += 1
         begin()
-        return clocks, turns
+        return clocks, waits
 
     def walk(steps):
         nonlocal left
@@ -1207,19 +1220,20 @@ def timing(m, counts):
                 if now["queue"] > 16:
                     now["behind"] += HOST
             elif kind == "spawn":           # a thread rests for 10 clocks, and a new one starts after up to 26
-                now["spawned"] = now["line"] + now["behind"] + 5 + 3 * now["ops"] + 26
+                now["spawned"] = now["line"] + now["behind"] + 5 + 3 * now["ops"] + now["turns"] + 26
                 now["ops"] += 3
+                now["job"], now["bursts"] = took, 0
             elif kind == "asked":
-                if took > now["line"] - now["start"]:
-                    raise Limit(f"too fast, an answer takes {took} clocks to make and a next request may come sooner")
+                if took and side(took) > now["line"] - now["start"]:
+                    raise Limit(f"too fast, an answer takes {side(took)} clocks to make and a next request may come sooner")
             elif kind == "need" and len(made[step[1]]) > now.get(step[1], 0):
-                due = now["spawned"] + made[step[1]][now[step[1]]]
+                due = now["spawned"] + side(made[step[1]][now[step[1]]])
                 now[step[1]] += 1
                 if due > now["line"]:
                     raise Limit(f"too fast, a word of an answer is due {due - now['line']:.0f} clocks before it is made")
             elif kind in ("hear", "rest"):
-                now["line"] += step[1] * (1 - s.error)
                 clocks = spent()[0] if kind == "hear" else now["behind"]
+                now["line"] += step[1] * (1 - s.error)
                 now["worst"] = max(now["worst"], clocks)
                 share = 1 / now["speed"]
                 if kind == "hear" and step[2] is not True:      # each change takes time of its own
@@ -1228,15 +1242,15 @@ def timing(m, counts):
             elif kind == "left":            # a next event is due so many clocks after one before
                 left = step[1]
             elif kind == "drive" or kind == "turn":
-                (clocks, turns), due = spent(), left if step[1] == "left" else step[1]
-                if due is not None and clocks - min(turns, m.code.spare) > due:
+                (clocks, waits), due = spent(), left if step[1] == "left" else step[1]
+                if due is not None and clocks - min(waits, m.code.spare) > due:
                     what = "an answer may come" if kind == "turn" else "a next bit is due"
                     raise Limit(f"too fast, {what} {due:.0f} clocks after one before and our program needs {clocks:.0f}")
                 now["behind"] = 0.0
                 if kind == "drive":
                     now["line"] += step[2]
                     if due is not None:         # a level which begins late still ends on time
-                        now["turns"] = max(0.0, clocks - max(due, step[2]))
+                        begin(max(0.0, clocks - max(due, step[2])))
             elif kind == "leave":           # what our program is behind would shift all that follows
                 if now["behind"] > 1:
                     raise Limit(f"too fast, our program is {now['behind']:.0f} clocks behind when an answer is due")
