@@ -111,7 +111,7 @@ class Mix(Talks):
         """a thread which ends leaves its mark only until its slot starts again"""
         while not self.over:
             self.late |= (await self.c.frame(8, read=3))[2]
-            await Timer(150, "us")
+            await Timer(40, "us")
 
     # ---- serial lines and ps/2 ----
     def prints(self):
