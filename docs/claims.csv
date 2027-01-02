@@ -91,6 +91,7 @@ invented.md,[313 tight protocols],53281420365,^near$,find,^(\d+) protocols$,
 invented.md,"Two of our chips also spoke [313 tight protocols](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53281420365) with each other",53281420365,^near$,passed,,313
 invented.md,[20 of 313],53279315064,^near$,sum,"languages learned, \d+ unknown, (\d+) wrong",
 invented.md,[20 of 313],53279315064,^near$,sum,"^\d+ of (\d+) languages learned, ",
+invented.md,"plants 28 faults in our compiler, one at a time, and each makes an old example",53282312313,^near$,count,"^fault (?!none).*, [1-9]\d* of \d+ protocols go wrong",
 protocols.md,get their names within 27.0 ms,52338996786,\(test_probe\),find,three devices on 8 wires after ([\d.]+) ms,
 protocols.md,"all 19 wires, all 8 queues, all 4 wires on chip and 381 of 512 instructions",52845017967,\(test_together\),find,^TOGETHER (\d+) instructions,
 protocols.md,All talk for 6.8 ms,52845017967,\(test_together\),find,"^TOGETHER \d+ instructions, ([\d.]+) ms",
