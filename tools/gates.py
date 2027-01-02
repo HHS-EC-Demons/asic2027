@@ -75,6 +75,14 @@ def jobs(run):
     return [line.split("\t") for line in out.splitlines()]
 
 
+def log_of(job):
+    """what one job printed, and nothing when GitHub has lost it"""
+    try:
+        return ask("api", f"repos/{REPO}/actions/jobs/{job}/logs", tries=4)
+    except RuntimeError:
+        return ""
+
+
 ENDED = set()
 
 
@@ -118,23 +126,23 @@ def go(layout, todo, file, most, branch):
 
 
 def table(todo, file):
-    print("| test | passed | failed | skipped | jobs left | run |\n|---|---|---|---|---|---|")
+    print("| test | passed | failed | skipped | jobs without result | run |\n|---|---|---|---|---|---|")
     runs = json.loads(file.read_text())
     for name, flow, *_ in todo:
         if name not in runs:
             continue
         run, rates, notes = runs[name][0], {}, []
         mine = jobs(run)
-        ended = [j for j in mine if j[2] == "completed"]
+        ended = [j for j in mine if j[2] == "completed" and j[3] != "cancelled"]
         with concurrent.futures.ThreadPoolExecutor(4) as pool:
-            logs = list(pool.map(lambda j: ask("api", f"repos/{REPO}/actions/jobs/{j[0]}/logs", tries=4), ended))
+            logs = list(pool.map(log_of, (j[0] for j in ended)))
         count = [0, 0, 0]
         for (_, job, _, end), log in zip(ended, logs):
             sums = re.findall(r"\*\* TESTS=\d+ PASS=(\d+) FAIL=(\d+) SKIP=(\d+)", log)
             if sums:
                 count = [a + int(b) for a, b in zip(count, sums[-1])]
-            elif end != "success":
-                notes.append(f"{job} ended with {end}")
+            elif end != "success" or not log:
+                notes.append(f"{job} ended with {end}" + ("" if log else " and has no log"))
             notes += [f"{case} failed" for case in re.findall(r"\*\* (\S+)\s+FAIL\s", log)]
             notes += re.findall(r"(?:LIMIT|REPLY|PROVED|HEALTHY|GRADE) .*", log)
             count[0] += log.count(" PROVED ")
