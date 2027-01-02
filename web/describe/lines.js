@@ -319,6 +319,16 @@ class Line {
     return this.ahead * (this.ahead > 0 && this.ahead < 17 ? 2 : 1);
   }
 
+  // clocks until a stream has to start, due is 0 right behind another bit
+  starts(due) {
+    return due === 0 ? this.ahead : due;
+  }
+
+  // fewest clocks n bits of a stream take
+  lasts(n) {
+    return n * this.t;
+  }
+
   delays() {
     this.b.set("p", this.T);
     this.b.set("q", max(2, half(this.T)));
@@ -1073,6 +1083,15 @@ class Clocked extends Line {
     this.tail = 0;
     this.hold = max(2, round(0.92 * this.T) - 3); // a last bit lasts so long, and 3 clocks go by on both ways
     this.watch = this.b.wired("tape", "clock");
+    this.flows = this.b.role === "device"; // a controller gives this clock, so its own words are never late
+  }
+
+  starts(due) {
+    return due === 0 ? this.soonest(2) : due;
+  }
+
+  lasts(n) {
+    return this.soonest(2 * n);
   }
 
   // fewest clocks so many halves of a clock take, a clock of another side strays a tenth at both ends

@@ -80,6 +80,7 @@ class Maker {
   }
 
   // a burst in tape time, which lasts so many clocks of a line
+  // quiet is true if its levels stay, or how many changes come in a clock
   hear(text, clocks, quiet = false, note = "") {
     this.line(text, note);
     this.path.push({ kind: "hear", clocks, quiet });
@@ -549,12 +550,12 @@ class Maker {
           say(c[1] + c[2], (reg) => this.op(f === held ? `mov ${reg}, y` : `ld ${reg}, ${this.sent.get(f)[k]}`), k ? 0 : at);
         });
       };
-      if (f.times && this.tight && this.code.flows && this.s.words(f)[0] && size(f)) {
+      if (f.times && this.tight && this.code.flows && !rest && this.s.words(f)[0] && size(f)) {
         const more = []; // fields right behind may belong to this stream too
         while (todo.length && !todo[0].times && size(todo[0]) === size(f)) more.push(todo.shift());
         const [next] = todo;
         if (next && !next.times && next.value === null && this.pieces(next).length === 1) held = next; // y holds this number before a stream ends
-        this.flow(f, cuts, more, held);
+        this.flow(f, cuts, more, held, due);
       } else if (f.times) this.loop(f, () => body(), due !== 0 || rest ? () => body(due) : null);
       else body(due);
       due = 0;
@@ -600,13 +601,13 @@ class Maker {
   }
 
   // words of a field go out as one stream, so there is no time between two of these in which a next one has to be loaded
-  flow(f, cuts, more, held) {
+  flow(f, cuts, more, held, due) {
     const n = cuts[0][1] + cuts[0][2], { code } = this, words = this.sent.get(f).map((place) => `ld io, ${place}`);
     const top = this.name("word"), on = this.name("on"), need = { kind: "need", field: f };
-    let last = { kind: "drive", first: null, clocks: cuts.length * n * code.t };
+    let last = { kind: "drive", first: null, clocks: code.lasts(cuts.length * n) };
     this.path.push(need);
     this.op(words[0]);
-    this.drive(`do ${n} stream { ${code.out} }`, code.ahead);
+    this.drive(`do ${n} stream { ${code.out} }`, code.starts(due));
     for (const word of [...words.slice(1), `jmp ${on}`]) this.line(word);
     this.lines.push(`${top}:`);
     for (const word of words) this.line(word);
@@ -617,7 +618,7 @@ class Maker {
       const numbers = this.pieces(g);
       numbers.forEach((c, k) => this.line(g.value === null ? `ld io, ${this.sent.get(g)[k]}` : `mov io, ${this.constant(g, c)}`));
       this.path.push({ kind: "need", field: g }, last);
-      last = { kind: "drive", first: null, clocks: numbers.length * n * code.t };
+      last = { kind: "drive", first: null, clocks: code.lasts(numbers.length * n) };
     }
     if (held) {
       this.line(`ld y, ${this.sent.get(held)[0]}`);
@@ -635,7 +636,7 @@ class Maker {
 
   // ---- what a device answers ----
   needs(f) {
-    if (!f.name) return new Set();
+    if (!f.name || this.tight && f.value !== null && !f.times) return new Set(); // a constant waits for nothing
     const names = namesIn(f.expr);
     if (f.times?.[0]) names.add(f.times[0]);
     return names;
@@ -938,7 +939,7 @@ function reply(m) {
       let late = 1; // a first of these edges comes after half a clock
       const early = m.tight === EARLY; // a last one comes on a pad, and wires change before
       for (const k of chunks(a - Number(early))) {
-        m.hear(`do ${k} { ${c.shift}: }`, c.soonest(2 * k - late));
+        m.hear(`do ${k} { ${c.shift}: }`, c.soonest(2 * k - late), m.tight && (2 * k + 1) / (k * c.t)); // only a clock runs on, and data may go back to rest
         late = 0;
       }
       m.wire({ ck: m.wired("uio", "clock"), out: c.talkOn });
@@ -1235,7 +1236,7 @@ function timing(m, counts) {
       const late = spent();
       worst = max(worst, late);
       let share = 1 / speed;
-      if (!quiet) share += (speed > 1 ? 3 : 2) * density; // each change takes time of its own
+      if (quiet !== true) share += (speed > 1 ? 3 : 2) * (quiet || density); // each change takes time of its own
       behind = max(0, late - clocks * (1 - s.error) * (1 - share));
     },
     drive({ first, clocks }) {
