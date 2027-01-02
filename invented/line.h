@@ -6,6 +6,7 @@
 #include <deque>
 #include <functional>
 #include "Vchip.h"
+#include "Vchip___024root.h"
 #include "model.h"
 #include "verilated.h"
 
@@ -26,9 +27,20 @@ struct Random {
   }
 };
 
+// names inside our chip, see inside.vlt
+#define INSIDE(part, name) top->rootp->tt_um_hhs_asic2027__DOT__u_##part##__DOT__##name
+
+// fewest clocks between two requests of a rival host, which is 9 clocks of our spi port, or 0 for a plain host
+inline int apart() {
+  static const int clocks = getenv("TURNS") ? atoi(getenv("TURNS")) : 0;
+  return clocks;
+}
+
 // a host on our spi port, a word goes in once queue 0 is empty, and queue 1 is read all the time
 struct Host {
-  enum { HALF = 4, SCK = 0x80, MOSI = 0x40, CS = 0x20 };
+  enum { SCK = 0x80, MOSI = 0x40, CS = 0x20 };
+  const int HALF = apart() ? apart() / 18 : 4;
+  int some = -1;        // queues with a word, if a host looks at these before it sends a frame
   std::deque<uint16_t> give;
   std::deque<vector<uint16_t>> first;   // whole frames which go before all else
   vector<uint16_t> got;
@@ -72,7 +84,11 @@ struct Host {
   uint8_t step(int miso) {
     if (!on) {
       if (rest-- > 0) return CS;
-      start(!first.empty() ? 3 : empty && !give.empty() ? 2 : !give.empty() && task == 1 ? 0 : 1);
+      if (some < 0) start(!first.empty() ? 3 : empty && !give.empty() ? 2 : !give.empty() && task == 1 ? 0 : 1);
+      else if (!first.empty()) start(3);
+      else if (some & 2) start(1);
+      else if (!give.empty() && !(some & 1)) start(2);
+      else return rest = 0, CS;
     }
     uint8_t ui = tx[at] ? MOSI : 0;
     if (phase >= HALF) ui |= SCK;
@@ -84,7 +100,7 @@ struct Host {
           uint32_t v = word(rx.size() - 24);
           if (v >> 16 & 1) {
             got.push_back(v);
-            if (give.empty() && first.empty()) {
+            if (some < 0 ? give.empty() && first.empty() : some & 2) {
               bits(tx, 0, 24);      // another word may be there
               return ui;
             }
@@ -125,7 +141,28 @@ struct World {
   void clock(uint8_t ui, uint8_t uio) {
     top->ui_in = ui, top->uio_in = uio;
     top->clk = 1, top->eval();
+    if (apart()) rival();
     top->clk = 0, top->eval();
+  }
+
+  // a host asks for memory on a clock where our chip uses it, as often as its port allows, or for some of these chances
+  Random dice{1};
+  double eager = 1;
+  long ticks = 0, asked = 0, met = 0;   // clocks so far, when a last request began, and how many met our chip
+  bool asks = false, waits = false;
+  void rival() {
+    ticks++;
+    if (waits && !INSIDE(core, h_waits)) fail("a rival host has no turn");
+    waits = false;
+    bool real = INSIDE(host, h_dmem_rd) | INSIDE(host, h_dmem_wr) | INSIDE(host, h_push) | INSIDE(host, h_pull);
+    if (real && !asks) asked = ticks;
+    asks = real;
+    host.some = INSIDE(core, s_some);
+    if (real || host.on || ticks - asked < apart() || !INSIDE(core, x_mem) || dice.part() >= eager) return;
+    INSIDE(host, h_dmem_rd) = 1;
+    top->eval();
+    asks = waits = true;
+    asked = ticks, met++;
   }
 
   void resolve() {

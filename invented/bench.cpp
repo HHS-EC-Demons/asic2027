@@ -415,6 +415,8 @@ string play(const Task &t, const string &text, int role, long &clocks) {
   auto top = std::make_unique<Vchip>();
   Sheet s(text);
   Play p(s, top.get(), t.seed * 2 + role);
+  p.w.dice.s = ~(t.seed * 2 + role);
+  p.w.eager = 1.0 / (1 << p.w.dice.below(3));
   p.w.end = 1l << 60;
   p.w.reset();
   p.w.load({[&] {
