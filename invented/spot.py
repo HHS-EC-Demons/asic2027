@@ -25,7 +25,7 @@ SOME = [int(k) for k in sys.argv[4].split(",")]
 
 @lru_cache(None)
 def maker(k):
-    return faults.compiler(*faults.RARE[k][1:])
+    return faults.compiler(*faults.RARE[k][2:])
 
 
 def write(maker, text, role):
@@ -74,4 +74,4 @@ if __name__ == "__main__":
     print(len(jobs), "programs change", flush=True)
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         for k, seed, i, role, n, why in pool.map(plays, jobs):
-            print("spot", faults.RARE[k][0], "|", seed, i, role, n, "of", PLAYS, why, flush=True)
+            print("spot", faults.RARE[k][1], "|", seed, i, role, n, "of", PLAYS, why, flush=True)
