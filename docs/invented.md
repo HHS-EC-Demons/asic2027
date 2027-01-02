@@ -61,6 +61,50 @@ With a later compiler two of our chips speak all 1,000 of our first draw with ea
 
 After our first result we also started [a draw](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52323931295) from round 35223202 and [a draw for names](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52325998070) from round 35223432. We stopped both on December 28, 2026, 15:57 UTC without reading a result, so neither counts.
 
+## Programs for tight times
+
+We have four draws of 1,000 by now, two above, [one learned by ear](learn.md) and [one on real boards](board.md#result-of-this-draw). Our compiler as of December 31, 2026 stops for 180 of all 4,000, each time for lack of time. So now our compiler writes a second kind of program, and only where a simple one is too slow. Our chip stays as made.
+
+| Repair | What such a program does | Gains of 180 |
+|---|---|---|
+| samples | counts each clock from a sample to a next level change, instead of a share of a bit | 27 |
+| characters | mixes two delays within a UART character, where a bit is no whole number of clocks | 9 |
+| check | compares a check with `ismatch` while its bits come in, so nothing is left to do after a last one | 14 |
+| landing | leaves our tape before a last bit of a request, and an answer starts from pads | 10 |
+| stream | sends words of a field as one stream, and loads a next word while one goes out | 8 |
+| mark | starts our tape at an end of a frame, before our wire is free | 4 |
+| levels | mixes two delays in long levels, so a level of 60 bits ends where it should | 7 |
+| pulses | loads a next number beside a last mark, and keeps a loop over bits free of jumps | 15 |
+| clocks | behind a clock, prepares constants early and sends words as one stream while a clock waits | 6 |
+
+Each row counts protocols which gained programs for both sides once this repair came on top of all above. 100 of 180 have both now, 80 still stop, and all others keep each program word for word. None of our draws is blind for us any more, so 947 and 962 stay our counts for protocols nobody had seen.
+
+Of 80 which still stop, 42 need a next bit before our chip has one ready, 39 of these behind a clock of another chip. In 16 no sample fits between two level changes, in 15 an answer is due before our program has caught up, in 5 a long level would end too far off, and in 2 our program falls behind with each frame.
+
+How near may a sample stand to a level change? [`margin.py`](../invented/margin.py) measures this on our Verilog, with programs which have fallen behind and hear from tape.
+
+| Speed of our tape | Clocks before a sample | Clocks after a sample |
+|---|---|---|
+| 1 | 1 | 1 |
+| 2 | 1 | 3 |
+| 4 | 1 | 5 |
+| 8 | 1 | 9 |
+
+At each speed 4,000 plays of 96 bits went well, for each of our three ways to hear one. With one clock less after a sample [4 to 333 of 4,000](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53259097293) went wrong at speeds 2, 4 and 8.
+
+Tight programs had practice of their own, on all 180 from above and on two new seeds each time. `--tight` leaves out each protocol a simple program can speak. With `--worst`, for one seed of two, each level change strays as far as allowed. Each wrong play led to a repair.
+
+| Practice with | Protocols | Works | Stopped | Wrong |
+|---|---|---|---|---|
+| [three repairs](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53158832895) | 1,853 | 380 | 1,396 | 77 |
+| [seven repairs and measured distances](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53179499396) | 2,496 | 1,138 | 1,345 | 13 |
+| [a host's turn counted too](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53238653706) | 2,416 | 1,078 | 1,333 | 5 |
+| [eight repairs](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53248465556) | 2,403 | 1,251 | 1,152 | 0 |
+
+[`faults.py`](../invented/faults.py) plants 28 faults in our compiler, one at a time, and each makes an old example [go wrong](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53259097293).
+
+Our learner gains from this too. We drew 130 languages from a new seed where our older compiler stops. [In simulation](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53256173174) our chip heard all 130 and now speaks 121 on both sides and 6 on one side, and our learner gave up on 3.
+
 ## Rules of our second draw
 
 We repaired our compiler after our first result, so 947 said nothing about our newest one. These rules were in [our repo](https://github.com/HHS-EC-Demons/asic2027/commit/a7b95a93) 49 minutes before their lottery number existed.
