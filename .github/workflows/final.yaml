@@ -64,7 +64,7 @@ jobs:
       fail-fast: false
       max-parallel: 8
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -75,7 +75,7 @@ jobs:
           path: invented/obj
       - run: |
           chmod +x invented/obj/bench
-          python3 -u invented/run.py play ${{ needs.build.outputs.seed }} 1000 --twice --part ${{ matrix.part }}/12 --out part${{ matrix.part }}.json
+          python3 -u invented/run.py play ${{ needs.build.outputs.seed }} 1000 --twice --part ${{ matrix.part }}/16 --out part${{ matrix.part }}.json
       - uses: actions/upload-artifact@v7
         with:
           name: part${{ matrix.part }}
