@@ -44,6 +44,7 @@ class Line:
     turned = False          # io holds inverted bits, both ways
     ends = False            # a pause ends a broken frame
     flows = False           # words may go out as one stream
+    chains = False          # a next number is loaded before a last bit has ended
     off = {}
     held = "io"             # where bits wait which have to come in
     marked = False          # our tape starts at an end of a frame, before a wire is free
@@ -724,6 +725,7 @@ class Pulse(Line):
         self.span = min(m0 + s0, m1 + s1) * t       # every bit may be a short one
         self.uneven = not s.stop
         self.tail = self.ahead = 0
+        self.chains = max(self.sends) <= LONGEST
 
     def still(self):
         s = self.s
@@ -894,6 +896,44 @@ class Pulse(Line):
             b.line(f"dec x, {top}")
         b.lose("p", "x", "y", *(["q"] if marks else []))
         self.space, self.left = min(left), max(left)
+
+    def bits(self, n, load):
+        """n bits of y go out, x counts all but a last one, and `load` gets a next number while a last mark stands"""
+        b, (m0, s0, m1, s1) = self.b, self.sends
+        near = int(s1 < s0)             # code for a bit with a shorter space comes last, so it needs no jump
+        ways = ((m1, s1), (m0, s0))[::-1 if near else 1]
+
+        def each(then, on, top=""):
+            way = b.name("bit")
+            b.op(f"{'bset' if near else 'bclr'} y, {0 if self.s.low_first else n - 1}, {way}")
+            path = b.path
+            for k, (mark, space) in enumerate(ways):
+                b.path = list(path)     # both ways take equal steps
+                b.lines += [f"{way}:"] if k else []
+                if m0 != m1:
+                    b.op(f"mov q, {mark}")
+                b.line(f"do 1 {{ p: {self.mark} }}")
+                b.path.append(("drive", "left", min(s0, s1)))
+                b.op(f"mov p, {space}")
+                then()
+                b.drive(f"do 1 {{ q: {self.rest} }}", min(m0, m1))
+                if top:
+                    b.op(f"dec x, {top}")
+                if not k:
+                    b.line(f"jmp {on}")
+            self.space = min(ways[0][1] - 3, ways[1][1])        # this jump counts here
+            b.path.append(("left", self.space))
+            b.lines.append(f"{on}:")
+        if m0 == m1:
+            b.set("q", m0)
+        if n > 1:
+            top, path = b.name("bit"), b.path
+            b.lines.append(f"{top}:")
+            b.path = []
+            each(lambda: b.op("shr y, 1" if self.s.low_first else "shl y, 1"), b.name("on"), top)
+            b.path = path + b.path * (n - 1)
+        each(load, b.name("on"))
+        self.left = max(s0, s1)
 
     def mark_out(self, clocks, load=True):
         """p clocks after last event a mark starts and lasts so long"""
