@@ -26,6 +26,18 @@ async def spi_controller(dut, mode, half):
     await controller(dut, mode, half)
 
 
+async def cut(c, bits):
+    """a frame which ends too soon must not disturb next frame"""
+    c.set_uio(0, 0)
+    for _ in range(bits):
+        await c.cycles(40)
+        c.set_uio(3, 1)
+        await c.cycles(40)
+        c.set_uio(3, 0)
+    c.set_uio(0, 1)
+    await c.cycles(100)
+
+
 @cocotb.test()
 @cocotb.parametrize(half_ns=[500, 200])
 async def spi_target(dut, half_ns):
@@ -37,17 +49,29 @@ async def spi_target(dut, half_ns):
     assert await c.read(4, 5) == [0x44, 0xAA, 0xBB, 0xCC, 0x48]
     got = await spi.transfer(c, [0x80 | 6, 0, 0, 0, 0], half_ns)
     assert got[1:] == [0xBB, 0xCC, 0x48, 0x49]
-    # a frame cut short inside a byte must not disturb next frame
-    c.set_uio(0, 0)
-    for _ in range(5):
-        await c.cycles(40)
-        c.set_uio(3, 1)
-        await c.cycles(40)
-        c.set_uio(3, 0)
-    c.set_uio(0, 1)
-    await c.cycles(100)
+    await cut(c, 5)
     got = await spi.transfer(c, [0x80 | 14, 0, 0, 0], half_ns)
     assert got[1:] == [0x4E, 0x4F, 0x40]
+
+
+@cocotb.test()
+@cocotb.parametrize(half_ns=[500, 190])
+async def looks_into_memory(dut, half_ns):
+    c = await fresh(dut)
+    c.set_uio(3, 0)
+    await c.run("spi_look", AT=300)
+    words = [0x8001, 0xFFFF, 0, 0x5AA5, 0x1234, 0xC33C]
+    await c.write(300, words)
+    for first, n in (0, 6), (3, 1), (5, 1):
+        got = await spi.transfer(c, [first] + [0xFF] * 2 * n, half_ns)
+        assert [a << 8 | b for a, b in zip(got[1::2], got[2::2])] == words[first:first + n]
+        await cut(c, 11)
+        await cut(c, 5)
+    await c.write(301, [0xA55A])        # a new word shows in a next frame
+    assert (await spi.transfer(c, [1, 0, 0], half_ns))[1:] == [0xA5, 0x5A]
+    assert await c.read(300, 6) == [0x8001, 0xA55A, 0, 0x5AA5, 0x1234, 0xC33C]
+    s = await c.status()
+    assert s["late"] == 0 and s["alive"] == 1
 
 
 @cocotb.test()
