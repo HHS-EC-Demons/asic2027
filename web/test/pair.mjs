@@ -1,6 +1,7 @@
 // two chips of a built site talk without a browser, every message has to arrive and every level has to change where our page draws it
 import { join } from "node:path";
 import { change, CODES, EXAMPLE } from "../choices.js";
+import * as lottery from "../describe/lottery.js";
 import { Sheet } from "../describe/sheet.js";
 import { converse } from "../pair.js";
 import { Levels } from "../trace.js";
@@ -8,6 +9,7 @@ import { Levels } from "../trace.js";
 const { default: create } = await import(join(import.meta.dirname, "../../site/core.js"));
 const cores = [await create(), await create()];
 const [part = "talk", ...rest] = process.argv.slice(2); // talk <first language> <seconds>, or flip <codes>
+const DRAW = "f0ebcb8c1cecf41385ffd8e2b34037549fad5b035d2374b947ac23c2adcc5cb6", TIGHT = [201, 272, 859, 922]; // one in code uart, three with long levels
 const count = { languages: 0, limits: 0, messages: 0, levels: 0 };
 let bad = 0;
 const fault = (text) => {
@@ -92,6 +94,13 @@ if (part === "flip") {
   await talk("a long request", { text: long });
   // this device takes 35 bits by its own clock, which is 5 percent slow
   await talk("an answer at its last moment", { draw: "test 53", seed: 53 });
+  // bits of a tight program have two lengths, and learned lines get simple programs only
+  for (const n of TIGHT) {
+    const text = lottery.text(lottery.draw(DRAW, n)), { limits } = count;
+    await talk(`language ${n} of our first draw`, { text });
+    await talk(`learned language ${n}`, { text, learned: `${text}\n` });
+    if (count.limits !== limits + 1) fault(`language ${n} has no tight program, or also one for learned lines`);
+  }
   for (let i = first; performance.now() < seconds * 1000; i++) await talk(`language ${i}`, { draw: `test ${i}`, seed: i });
   console.log(`${count.languages} languages with ${count.messages} messages and ${count.levels} level changes, ${count.limits} beyond our chip`);
 }
