@@ -557,9 +557,15 @@ class Manchester(Halves):
     def lead(self, window):
         b, bits = self.b, self.s.lead
         b.mode(*self.rx("limit"))
-        b.set("q", round(self.t / 2))
+        first, last = round(self.t / 4), round(self.t / 2)
+        if b.tight and not self.late:       # so soon that our tape may play on to a middle at this speed
+            first, last = min(first, floor(self.t / 2 * (1 - self.s.error) - 0.1 * self.t) - AFTER[self.pace]), first + last
+            last -= first
+            if first < 2:
+                raise Limit("too fast, a middle of a first bit comes too soon after its start")
+        b.set("q", last)
         if not self.late:
-            b.set("p", round(self.t / 4))
+            b.set("p", first)
             b.hear("do 1 { p: ; edge: get }", self.t / 2)
             self.heard(1)
             b.must("y", bits[0])

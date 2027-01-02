@@ -621,9 +621,16 @@ class Manchester extends Halves {
   lead() {
     const { b } = this, bits = this.s.lead;
     b.mode(...this.rx(["limit"]));
-    b.set("q", round(this.t / 2));
+    let first = round(this.t / 4), last = round(this.t / 2);
+    if (b.tight && !this.late) { // so soon that our tape may play on to a middle at this speed
+      const ends = first + last;
+      first = min(first, floor((this.t / 2) * (1 - this.s.error) - 0.1 * this.t) - AFTER.get(this.pace));
+      last = ends - first;
+      if (first < 2) stop("too fast, a middle of a first bit comes too soon after its start");
+    }
+    b.set("q", last);
     if (!this.late) {
-      b.set("p", round(this.t / 4));
+      b.set("p", first);
       b.hear("do 1 { p: ; edge: get }", this.t / 2);
       this.heard(1);
       b.must("y", bits[0]);
