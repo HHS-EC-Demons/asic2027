@@ -1,0 +1,83 @@
+name: use
+
+# our repair steps in two small projects of Tiny Tapeout, one with a memory and one without, as our page on layout tells others
+on:
+  push:
+    branches: [swift]
+    paths:
+      - .github/workflows/use.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  use:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    env:
+      PDK: ihp-sg13cmos5l
+      # lines of our page on layout, word for word
+      LINES: |
+        "meta": {"flow": "Classic", "substituting_steps": {"OpenROAD.CTS": "Project.ClockTree", "OpenROAD.ResizerTimingPostGRT": "Project.RepairTiming"}},
+        "CLOCK_MAX_FANOUT": 16, "REPAIR_HOLD_SETUP_MARGIN": [2.0, 0.8], "REPAIR_LAST": 2, "REPAIR_MEMORY_SHARE": 0.33
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: lay
+          path: ours
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/ttihp-cmos5l-sram-example
+          ref: 15ac9bc8560384d1ca7b24e5df0b7b82357d98db
+          path: memory
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/ttihp-verilog-template
+          ref: 3b87b05b738e62103995470f655c4d218d6407fb
+          path: plain
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: main
+          path: tt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: tt/requirements.txt
+      - run: pip install -q -r tt/requirements.txt librelane==3.1.0
+      - name: lay out
+        run: |
+          cp -r memory memory_all
+          cat > lines.py <<'P'
+          # adds lines of our page to a project's own settings, or with all each setting and changed step of ours
+          import json, os, re, sys
+          own = json.loads("{" + os.environ["LINES"] + "}")
+          if sys.argv[2:] == ["all"]:
+              ours = json.load(open("ours/src/config.json"))
+              own = {k: v for k, v in ours.items() if re.match("REPAIR_|CLOCK_MAX|IMPROVE|RUN_POST_GRT|MAX_FANOUT", k)}
+              steps = ours["meta"]["substituting_steps"]
+              own["meta"] = {"flow": "Classic", "substituting_steps": {k: v for k, v in steps.items() if k.startswith("OpenROAD.")}}
+          path = f"{sys.argv[1]}/src/config.json"
+          config = json.load(open(path))
+          # steps a project swapped before stay, as somebody who adds ours by hand would keep them
+          before = config.get("meta", {}).get("substituting_steps", {})
+          own["meta"]["substituting_steps"] = before | own["meta"]["substituting_steps"]
+          json.dump(config | own, open(path, "w"), indent=2)
+          print(sys.argv[1:], json.dumps(own))
+          P
+          python3 lines.py memory; python3 lines.py plain; python3 lines.py memory_all all
+          for p in memory plain memory_all; do
+            cp ours/librelane_plugin_repair.py $p/ && cp -r tt $p/tt && git -C $p init -q 2> /dev/null
+            echo "== $p from $(date -u +%T)"
+            if (cd $p && ./tt/tt_tool.py --create-user-config --pdk $PDK && ./tt/tt_tool.py --harden --pdk $PDK) > $p.log 2>&1; then echo "$p is laid out"; else echo "$p failed"; tail -60 $p.log; bad=1; continue; fi
+            ls $p/runs/wokwi | grep -E "project|cts|resizer|repair" | paste -sd' ' -
+            echo "$p repairs of edges in our last step $(grep -c 'repair_design' $p/runs/wokwi/*-project-repairtiming/*.log)"
+            jq -r '"'$p' wiring errors \(.route__drc_errors), antenna errors \(.route__antenna_violation__count), cells \(.design__instance__count__stdcell), setup \(.timing__setup__ws), hold \(.timing__hold__ws), pins past an edge limit \(.design__max_slew_violation__count)"' $p/runs/wokwi/final/metrics.json
+          done
+          exit ${bad:-0}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: use
+          path: '*.log'
