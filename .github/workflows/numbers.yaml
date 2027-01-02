@@ -1,11 +1,16 @@
 name: numbers
 
-# prints numbers of finished layouts, so tools/claims.py can compare our docs with these
+# prints numbers of finished layouts, so tools/claims.py can compare our docs with these, or says whether two layouts are one chip
 on:
   push:
     branches: [bus]
     paths: [.github/workflows/numbers.yaml]
   workflow_dispatch:
+    inputs:
+      layout:
+        description: run of a finished layout to compare, or none to print numbers
+      other:
+        description: run of another layout
 
 permissions:
   actions: read
@@ -13,6 +18,7 @@ permissions:
 
 jobs:
   layout:
+    if: ${{ !inputs.layout }}
     name: ${{ matrix.slots }} slots, run ${{ matrix.run }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
@@ -31,3 +37,17 @@ jobs:
       - uses: actions/checkout@v7
       - run: gh run download ${{ matrix.run }} -n GDS_logs -D made
       - run: python3 .github/numbers.py made/runs/wokwi
+
+  same:
+    if: inputs.layout
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ONE: ${{ inputs.layout }}
+      TWO: ${{ inputs.other }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: gh run download "$ONE" -n tt_submission -D one && gh run download "$TWO" -n tt_submission -D two
+      - run: python3 .github/same.py one two
