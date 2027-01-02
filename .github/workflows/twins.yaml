@@ -1,0 +1,36 @@
+name: twins
+
+# gates of a finished layout against our Hardcaml, and the same with planted faults
+on:
+  push:
+    branches: [swift]
+    paths:
+      - .github/workflows/twins.yaml
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  twins:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 340
+    env:
+      RUN: '53270850816'
+      TWIN: '53299637289'
+      PDK: 597570eec556a473d1eedb22c055545d4522f442
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          git fetch -q --depth 1 origin lay
+          git checkout -q FETCH_HEAD -- src formal
+          gh run download $TWIN -n twin -D twin
+          gh run download $RUN -n GDS_logs -D made
+          curl -sSfL --retry 5 --retry-all-errors -O https://raw.githubusercontent.com/IHP-GmbH/ihp-sg13cmos5l/$PDK/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
+          ls -l twin made/runs/wokwi/final/pnl
+      - run: python3 solid/twins.py twin/14.v made/runs/wokwi/final/pnl/*.v *.lib
