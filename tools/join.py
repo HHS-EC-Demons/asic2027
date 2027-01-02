@@ -29,7 +29,9 @@ def rewire(text, swaps):
 
 
 def plan(text):
-    """a program in each line, then what to change in it, such as uio0=uo3 queue0=2 BOX=70"""
+    """a program in each line, then what to change in it, such as uio0=uo3 queue0=2 BOX=70
+
+    threads=2 says how many a program takes at most, where its constants rule a fork out"""
     out = []
     for no, line in enumerate(text.splitlines(), 1):
         name, *changes = line.split("#")[0].split() or [""]
@@ -40,7 +42,7 @@ def plan(text):
                 swaps[k] = v
             elif re.fullmatch("queue[0-7]", k) and re.fullmatch("[0-7]", v):
                 swaps[int(k[5:])] = int(v)
-            elif re.fullmatch(r"[A-Z]\w*", k) and v.isdigit():
+            elif re.fullmatch(r"[A-Z]\w*|threads", k) and v.isdigit():
                 own[k] = int(v)
             else:
                 raise asm.AsmError(f"line {no}, cannot read {change}, write a change such as uio0=uo3, queue0=2 or BOX=70")
@@ -121,6 +123,7 @@ def clash(parts, placed, used):
     """what two programs both want, and a change which helps"""
     names = [name for name, *_ in parts]
     words = [u["words"] | u["tables"] for u in used]
+    pages = range(256, 256 + 16 * min(sum(u["threads"] for u in used), asm.SLOTS))      # a new thread takes a lowest free slot
 
     def swap(k, thing, ways, some):
         """names a free wire or queue, and this one by what program k calls it before any change"""
@@ -156,7 +159,7 @@ def clash(parts, placed, used):
                 if q in b["pushes"] | b["pulls"]:
                     return (f"{names[i]} uses data word {n}, which is memory of queue {q} of {names[k]}, " +
                             swap(k, q, ("pushes", "pulls"), range(8)))
-                if 256 <= n < 480 and b["pages"]:
+                if n in pages and b["pages"]:
                     return f"{names[i]} uses data word {n}, where {names[k]} may keep a private page, {move(i, n)}"
     if sum(u["threads"] for u in used) > asm.SLOTS:
         return f"these take up to {sum(u['threads'] for u in used)} threads and a chip has {asm.SLOTS}, so leave one program out"
@@ -166,6 +169,8 @@ def join(parts, defs=None):
     """programs with their addresses and what each takes, or an error which names a first clash"""
     placed = place(parts, defs)
     used = [takes(prog, text) for _, prog, text in placed]
+    for (*_, own), u in zip(parts, used):
+        u["threads"] = own.get("threads", u["threads"])
     wrong = clash(parts, placed, used)
     if wrong:
         raise asm.AsmError(wrong)

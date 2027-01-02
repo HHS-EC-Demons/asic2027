@@ -114,11 +114,16 @@ async def clashes(dut):
             old = m[1].split("=")[0] + "="
             lines[-1] = " ".join([w for w in lines[-1].split() if not w.startswith(old)] + [m[1]])
         assert e is None or "write" not in e, e
+    most = "; uart_tx; uart_rx; uart_rx ui0=ui1 queue1=2"
+    assert error(("flash_guess threads=11" + most).replace("; ", "\n")) is None
+    # a thread takes a lowest free slot, so pages of slots behind three threads stay free
+    box = "jtag_host uio2=uio4 uio3=uio5\nps2_device queue0=2 queue1=3 BOX="
+    assert "may keep a private page" in error(box + "303") and error(box + "304") is None
     for plan, says in {
         "quadrature; swd_target": "both use data word 0, write LO= and a free word",
         "audio_ctrl; nec_rx queue1=3": "nec_rx may keep a private page, write OUT= and a free word",
         "nine; uart_tx": "uart_tx has 10 instructions, at most 0 fit",
-        "flash_guess; uart_tx; uart_rx; uart_rx ui0=ui1 queue1=2": "up to 15 threads and a chip has 14",
+        "flash_guess" + most: "up to 15 threads and a chip has 14",
         "ps2_device uio2=uio6": "its wires have to stay",
         "nope": "programs holds no nope.s",
         "uart_tx queue0=9": "line 1, cannot read queue0=9",
