@@ -272,6 +272,7 @@ class Ears:
         got = self.port.read(size, self.port.wait)
         if len(got) < size:
             raise line.Lost(f"our bridge gave {len(got)} of {size} bytes")
+        return got
 
     # ---- our chip listens ----
     def hear(self, reels):
@@ -393,10 +394,14 @@ class Ears:
     # ---- our chip speaks ----
     def examine(self, judge, talk, learned, role, program=None):
         """why our chip fails on one side of a language, nothing if all is right"""
+        known = {k: talk[k] for k in ("text", "name", "scale")}
+        return self.runs(judge, judge.ask("examine", learned=learned, role=role, program=program, **known))["why"]
+
+    def runs(self, judge, q):
+        """plays what our judge asks for, one run after another, until it says why our chip fails or that all is right"""
         b = self.b
-        q = judge.ask("examine", learned=learned, role=role, program=program, **{k: talk[k] for k in ("text", "name", "scale")})
         if "why" in q:
-            return q["why"]
+            return q
         b.reset()
         for i, source in enumerate(q["hear"]):
             b.hear(f"uio{i}", source)
@@ -412,7 +417,7 @@ class Ears:
         while "why" not in q:
             seen, words = self.once(q, data, poly)
             q = judge.ask("next", seen=seen, words=words)
-        return q["why"]
+        return q
 
     def once(self, q, data, poly):
         """one run, gives what our recorder heard and words for a host

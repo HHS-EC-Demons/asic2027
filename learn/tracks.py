@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """strangers and exams for our player on an fpga board, and a judge of what our recorder heard there
 
-usage tracks.py serve                       a line of json for each question of board/ears.py
+usage tracks.py serve                       a line of json for each question of board/ears.py and board/tight.py
       tracks.py paper seed count [part/parts]     how many languages our learner gets from such talks, without any chip
       tracks.py paper again               languages of learn/again.txt, which our learner has to get
 this process alone knows a true language, and our learner is another one which gets words of our tape and nothing else
 """
 
+import hashlib
 import json
 import multiprocessing
 import os
@@ -391,10 +392,10 @@ class Exam:
         return out
 
     def words(self, some, got):
-        """raises Wrong if a host got other words than it should"""
+        """raises Wrong if a host got other words than it should, or Short if only some are missing"""
         due = [w for i in some for w in self.turns[i].expects]
         if got[:len(due)] != due or not self.free and len(got) != len(due):
-            raise Wrong(f"a host got {got} in place of {due}")
+            raise (Short if got == due[:len(got)] else Wrong)(f"a host got {got} in place of {due}")
 
     def asks(self, track, clocks, some, **more):
         """one run for our bench"""
@@ -568,7 +569,12 @@ class Exam:
         return None if same else placed
 
 
-# ---- questions of board/ears.py ----
+# ---- questions of board/ears.py and board/tight.py ----
+def summed(prog, poly):
+    """a short sum of a program with its data words and its polynomial"""
+    return hashlib.sha256(repr((prog.code, sorted(prog.data.items()), poly)).encode()).hexdigest()[:8]
+
+
 class Server:
     exam = None
 
@@ -593,7 +599,14 @@ class Server:
         hear, mark = exam.wires()
         self.exam = exam.run()
         return {"code": prog.code, "data": sorted({**dict(enumerate(exam.image)), **prog.data}.items()), "poly": poly, "hear": hear,
-                "mark": mark, "idle": Track(exam.t, exam.plays).start(), **next(self.exam)}
+                "mark": mark, "idle": Track(exam.t, exam.plays).start(), "sum": summed(prog, poly), "exchanges": len(exam.turns),
+                "passed": sum(len(t.gives) + len(t.expects) for t in exam.turns), **next(self.exam)}
+
+    def tight(self, seed, n, role, salt):
+        """an exam for a program of true lines, whose stranger has a clock as far off as this protocol allows"""
+        text, name = run.draw.text(run.draw.draw(seed, n)), f"{seed}/{n}/{salt}"
+        scale = 1 + random.Random(f"{name}/{role}/scale").choice((-1, 1)) * Sheet(text).error
+        return self.examine(text, name, scale, text, role)
 
     def next(self, seen, words):
         try:
@@ -601,7 +614,7 @@ class Server:
         except StopIteration:
             return {"why": ""}
         except Wrong as e:
-            return {"why": str(e)}
+            return {"why": str(e), "missing": isinstance(e, Short)}
 
     def controls(self, name, learned):
         """changed copies of learned lines, each has to fail"""
