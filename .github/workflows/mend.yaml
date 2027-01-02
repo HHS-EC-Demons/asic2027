@@ -46,9 +46,9 @@ jobs:
           ls $PDK_ROOT
           .github/mend.sh <<'W'
           once_third Project.RepairTiming 41 REPAIR_LAST=1 REPAIR_MACRO_SHARE=0.33
-          twice Project.RepairTiming 41 REPAIR_LAST=2
           twice_half Project.RepairTiming 41 REPAIR_LAST=2 REPAIR_MACRO_SHARE=0.5
-          twice_third Project.RepairTiming 41 REPAIR_LAST=2 REPAIR_MACRO_SHARE=0.33
+          stay_third Project.RepairTiming 41 REPAIR_STAY=true REPAIR_MACRO_SHARE=0.33
+          stay_third_once Project.RepairTiming 41 REPAIR_STAY=true REPAIR_LAST=1 REPAIR_MACRO_SHARE=0.33
           W
       - uses: actions/upload-artifact@v7
         if: always()
