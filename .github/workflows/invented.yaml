@@ -7,6 +7,7 @@ on:
     paths:
       - invented/plan
       - .github/workflows/invented.yaml
+  workflow_call:
 
 jobs:
   build:
@@ -67,7 +68,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     env:
-      OLDER: 1d13df131fa127862b06e8bb7fece29e86ee3005
+      OLDER: e17227576ac0f99c4e6a0c3b58c62be9e3a6321e
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -84,6 +85,8 @@ jobs:
           mkdir older && git archive FETCH_HEAD tools | tar -x -C older
           cat part*.json > results.json
           python3 -u invented/before.py results.json older/tools
+      - if: ${{ !cancelled() }}         # and how many programs stay word for word, without any play
+        run: python3 -u invented/before.py older/tools $(sed -n 's/^\([0-9a-f]\{64\}\) .*/\1:1000/p' invented/plan) whole1:2000 whole2:30000:fast
 
   table:
     needs: play
