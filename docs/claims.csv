@@ -733,3 +733,4 @@ architecture.md,"our placer does not pull registers of a slot together | 12 | 1,
 architecture.md,and cells move once more for shorter wires | 6 | 294 |,53253976661,^try \(e0d88180,find,^TRY 61b RESULT over \[(\d+),
 architecture.md,"One layout with an overflow of 2,458",53159480931,^try,find,^Total\s+583303\s.* / (\d+)\s*$,
 architecture.md,still had 231 wiring violations,53162443496,^try,find,Number of violations = (\d+)\.\s*$,
+protocols.md,"100 ppm off with 7 ns of jitter, 8% off without",53335782312,\(test_eth\),find,"^OFF hears a sender up to (\d+) ppm faster, hears a sender up to (\d+) ppm slower",0.0001

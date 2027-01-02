@@ -173,7 +173,7 @@ Chip does bit stuffing, checksums, line coding and clock recovery itself.
 | USB low speed | host | `usb_host` | 1.5 Mbit/s, 1.5% off | `test_usb_host` |
 | USB full speed | keyboard | `usb_fs_kbd` | 12 Mbit/s, 0.25% off | `test_usb_fs` |
 | USB full speed | listener | `usb_sniff` | 12 Mbit/s, 0.25% off | `test_usb_sniff` |
-| 10BASE-T Ethernet, answers ARP and ping, sends again after a crash | node on a shared link, or both ways at once | `eth` | 10 Mbit/s, 100 ppm off | `test_eth` |
+| 10BASE-T Ethernet, answers ARP and ping, sends again after a crash | node on a shared link, or both ways at once | `eth` | 10 Mbit/s, 100 ppm off with 7 ns of jitter, 8% off without | `test_eth` |
 | HDLC, NRZ and NRZI | both | `hdlc` | 64 kbit/s to 1 Mbit/s | `test_hdlc` |
 | Manchester, plain and differential, finds rate | both | `manch` | 50 kbit/s to 1 Mbit/s 10% off, sends to 5 Mbit/s | `test_manch` |
 | S/PDIF | both | `spdif` | 48 kHz, 0.2% off | `test_spdif` |
