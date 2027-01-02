@@ -32,6 +32,9 @@ FAULTS = [
     ("thread.v", "sum_m[6] | (&sum_m[5:0] & sum_l[6])", "sum_m[6]"),
     ("thread.v", "(far & ~event_now) ? ago : more", "more"),
     ("thread.v", "re_p ? 8'd1 : step", "step"),
+    ("thread.v", "more_l[8] ? more_h : ago[16:8]", "ago[16:8]"),
+    ("tape.v", "((|(left[7:0] & by)) & (|(left[7:0] & below)))", "(|(left[7:0] & by))"),
+    ("tape.v", "~fin ? by : ~more ? now1 :", "~fin ? by :"),
 ]
 
 

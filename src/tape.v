@@ -116,16 +116,22 @@ module tape (
   wire fetch = ~live & more & ~ev & ~get & ~rec;
   wire drop = live & hold & on;
 
-  wire [16:0] len = ~more ? dt : e[11] ? {e[10:0], 6'd0} : {6'd0, e[10:0]};
-  wire signed [17:0] left = $signed({1'b0, len}) - $signed({1'b0, off});
-  wire [7:0] by = 8'd1 << k;
-  wire fin = (left <= $signed({10'd0, by}));
+  // clocks left until a next change, or until now
+  wire [16:0] len = e[11] ? {e[10:0], 6'd0} : {6'd0, e[10:0]};
+  wire [17:0] left_on = {1'b0, len} - {1'b0, off}, left_up = {1'b0, dt} - {1'b0, off};
+  wire [17:0] left = more ? left_on : left_up;
+  wire [7:0] by = 8'd1 << k, below = by - 8'd1;
+  // at most `by`, which takes no sum since `by` is one bit
+  wire fin = left[17] | ~((|left[16:8]) | (|(left[7:0] & ~(by | below))) |
+                          ((|(left[7:0] & by)) & (|(left[7:0] & below))));
   wire go = ~live & ~hold & (~more | ev);
-  wire [7:0] add = left[17] ? 8'd0 : fin ? left[7:0] : by;
+  // a step that gets to now takes one clock more
+  wire [7:0] now1 = left_up[17] ? 8'd1 : dt[7:0] - off[7:0] + 8'd1;
+  wire [7:0] add = ~fin ? by : ~more ? now1 : left[17] ? 8'd0 : left[7:0];
   wire catch_up = go & fin & ~more;
   wire turn = (fresh & (live | catch_up)) | (go & fin & more & turns & (rd == first));
   assign moves = ~back & ~drop & (live | go);
-  assign tn_step = (back | drop) ? 8'd0 : live ? 8'd1 : go ? add + {7'd0, catch_up} : 8'd0;
+  assign tn_step = (back | drop) ? 8'd0 : live ? 8'd1 : go ? add : 8'd0;
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
