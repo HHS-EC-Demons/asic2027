@@ -188,7 +188,8 @@ lappend hold_args -hold_margin $::env(REPAIR_LAST_HOLD_MARGIN)
     def run(self, state_in, **kwargs):
         if self.config["REPAIR_LAST"]:
             more_loads(self)
-            below_limits(self)
+            if self.config["MACROS"]:
+                below_limits(self)
         return super().run(state_in, **kwargs)
 
 
