@@ -73,6 +73,7 @@ module tape (
   wire [16:0] dt1 = (&dt) ? dt : dt + 17'd1;
   wire [11:0] dt_c = |dt1[16:11] ? {1'b1, dt1[16:6]} : {1'b0, dt1[10:0]};
   wire [8:0] wr1 = wr + 9'd1;
+  (* keep *)wire dt_moves = on | mark | ~&dt;
   assign ok = marked & (wr1 != mptr);  // gone after 511 changes, so one more on this clock does no harm
   wire loses = rec & ~live & (wr1 == rd);
 
@@ -126,6 +127,8 @@ module tape (
   wire turn = (fresh & (live | catch_up)) | (go & fin & more & turns & (rd == first));
   assign moves = ~back & ~drop & (live | go);
   assign tn_step = (back | drop) ? 8'd0 : live ? 8'd1 : go ? add + {7'd0, catch_up} : 8'd0;
+
+  (* keep *)wire tn_moves = ~live | (&tn[3:0]);  // upper bits
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin

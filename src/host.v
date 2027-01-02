@@ -84,6 +84,10 @@ module host (
   end
 
   reg good;
+  // nothing below moves while a host is quiet
+  wire asks = h_imem | h_dmem_rd | h_dmem_wr | h_push | h_pull | h_start | h_stop | h_reg | h_poly;
+  (* keep *)wire busy = ~cs_s[1] | asks | h_done | h_irq_clr | (|ph) | (|cnt) | miso;
+
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       ph <= 2'd0;

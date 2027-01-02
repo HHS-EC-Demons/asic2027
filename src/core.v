@@ -54,6 +54,7 @@ module core #(
   always @(posedge clk or negedge rst_n)
     if (!rst_n) now <= 16'd0;
     else now <= now + 16'd1;
+  (* keep *)wire now_moves = &now[3:0];  // upper bits do, as names like this say for finished gates
 
   wire [15:0] tn;
   wire [7:0] t_step;
@@ -78,6 +79,7 @@ module core #(
   end
 
   wire [N-1:0] load;
+  wire near;
   wire [N-1:0] fill;     // slots taken by a copy still on its way
   wire load_fresh, load_tape, fill_lag;
   wire [N*4-1:0] f_idx;
@@ -130,6 +132,7 @@ module core #(
           .t_wide    (t_wide),
           .t_was     (t_was),
           .act       (act[g]),
+          .near      (near),
           .load      (load[g]),
           .load_fresh(load_fresh),
           .load_x    (load_fresh ? 4'd0 : f_idx[g*4+:4]),
@@ -529,6 +532,7 @@ module core #(
     else {spare, took, freed} <= {f_free + 5'd1, h_took, f_free >= spare};
   assign f_ok = ~took & (spare >= f_n);
   assign load = (do_fork | do_spawn | h_took) ? f_sel : {N{1'b0}};
+  assign near = h_start | (x_v & (y_fork | y_spawn));
   assign load_fresh = ~(do_fork | do_spawn);
   assign load_tape = ~load_fresh & taped[x_tid];
   assign load_root = do_fork ? roots[x_tid*4+:4] : new_root;
@@ -556,6 +560,7 @@ module core #(
   wire [2:0] hq = h_id[2:0];
   wire hp_ok = h_push & s_room[hq] & h_mem, hl_ok = h_pull & s_some[hq] & h_mem;
   wire q_w = x_push | hp_ok, q_r = x_pull | hl_ok;
+  (* keep *)wire ends_move = x_v | h_push | h_pull;
   wire [2:0] q_n = x_mem ? qn : hq;
   wire [3:0] q_p = q_w ? wp[q_n][3:0] : rp[q_n][3:0];
   wire [8:0] qa = {2'b01, q_n, q_p};
@@ -623,6 +628,7 @@ module core #(
       .q      (t_q)
   );
   assign s_tape[10:9] = {t_live, t_ok};
+  (* keep *)wire levels_move = |alive;
 
   // ---- write back ----
   wire x_wr = (is_alu & ~is_st) | is_dec | y_pull | y_jal | y_fork;
