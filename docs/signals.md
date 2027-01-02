@@ -644,6 +644,24 @@ Our generator now makes reads as well, which it calls `reads`, where a master lo
 
 We practiced on seeds of our own, with random bits in memory. All 384 cases of `reads` get a right name in [run 53051684673](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53051684673), and of 1,152 cases with all twelve kinds of traffic 1,130 get a right name, 22 none and none a wrong one in [run 53054267098](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53054267098). Both counts belong to 23d8ea45. Commit 58235dbc gives 1,130 right names, 21 missing ones and 1 wrong one on 1,152 cases from other seeds, [run 53122803667](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53122803667). A uart at 1 Mbaud beside a wire with noise passes for i2c there, and on our C copy a9a14c1 and 23d8ea45 give this case a name of i2c too, while adecd80 names a uart.
 
+### Third public lottery
+
+Since our second lottery we changed our program, and our chip got a faster host port and shorter paths, so a third lottery draws cases nobody has played. We pushed these rules before this lottery drew a number, and we publish a first result, whatever comes out.
+
+| Part | Fixed before |
+|---|---|
+| Chip | `src` at commit 7239c9c1 |
+| Program | `programs/nine.s` at commit 58235dbc |
+| Generator and judge | `signals` at commit 7239c9c1 |
+| Lottery | [drand](https://drand.love) quicknet, round 35368012, due January 2, 2027, 16:30:00 UTC |
+| Seeds | first eight hex digits of `randomness` in this round are a first seed, and 239 next ones follow |
+| Cases | 11,520, which are 240 seeds for each of nine protocols, for two more kinds of uart as in our second lottery and for i2c with reads, from rest and in mid traffic, with still and with noisy free wires |
+| Memory | random bits in all 512 data words before each case |
+
+```
+gh workflow run blind.yaml -f first=round35368012 -f count=240 -f kinds=uart,spi,i2c,usb,eth,jtag,swd,ps2,can,text,pairs,reads -f worn=yes
+```
+
 ## Traffic of our own tests
 
 Tests of our library hold traffic of every other protocol we have a program for, so wires of each test go to uio0 to uio3 in a random order, again and again for 40 ms, and only our nine protocols should get a name.

@@ -220,7 +220,7 @@ python3 learn/run.py paper mine 5 --out part.json # a model listens, no Verilog
 | Generator | `invented/draw.py` at commit 3a8c30cc |
 | Models and judge of an exam | `invented` at commit aaf699fe |
 | Talk, recorder, learner and exam | `learn` at commit d9b655d7 |
-| Lottery | [drand](https://drand.love) quicknet, round 35291212, due on 2026-12-31 at 00:30:00 UTC and named 40 minutes before |
+| Lottery | [drand](https://drand.love) quicknet, round 35291212, due on 2026-12-31 at 00:30:00 UTC and named [41 minutes before](draws.md) |
 
 A run on GitHub is pushed before this round is out, and its parts sleep until then. `invented/draw.py` turns this number into 1,000 descriptions, and nobody reads or edits a recording, a learned description or a program. We run this draw once and publish its first result, whatever comes out, with a line for each protocol. Only a part on a lost machine of GitHub runs again, with this same number, and a first complete result of a part counts. A learner gets 300 seconds for a protocol, a simulation 2.5 hours and a part 4.5 hours, and a protocol without a result by then is broken. Repairs after this result count only in another draw from a later round, told as such.
 

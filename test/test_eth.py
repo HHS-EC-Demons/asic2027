@@ -8,7 +8,7 @@ from cocotb.utils import get_sim_time
 
 import eth
 import ping
-from chip import asm, fresh, program
+from chip import GATES, asm, fresh, program
 
 SENDING, LOST, REPLIES, CRASHES, DROPPED, FULL = 200, 202, 203, 209, 210, 211
 OLDER = 500     # behind our program
@@ -38,8 +38,8 @@ async def give(c, frame):
     await c.push(0, [len(frame)])
 
 
-async def take(c, n):
-    at, size = await c.drain(1, 2, 300)
+async def take(c, n, tries=300):
+    at, size = await c.drain(1, 2, tries)
     assert size == n
     size = (n + 1) // 2
     first = min(size, 512 - at)     # rest wraps around
@@ -308,3 +308,23 @@ async def answers_on_a_shared_link(dut, seed):
     assert t.crashes == len(broken) == (await c.read(CRASHES))[0] > 0
     assert (await c.status())["late"] == 0
     dut._log.info(f"SHARED {len(heard)} answers after {len(broken)} crashes")
+
+
+@cocotb.test(timeout_time=20, timeout_unit="ms", skip=GATES)
+async def hears_a_clock_far_off(dut):
+    """a contest answer names a demo board whose clock was 92 ppm off, so how far off may a sender be"""
+    c = await begin(dut, "hear")
+    most = {"faster": 0, "slower": 0}
+    for name, way in ("faster", -1), ("slower", 1):
+        for ppm in (1000, 5000, 10000, 20000, 40000, 80000):
+            t = eth.Talker(lambda v: c.set_ui(0, v), way * ppm / 1e6)
+            try:
+                for n in (60, 301):
+                    body = some(n, ppm)
+                    await t.send(eth.packet(body))
+                    assert await take(c, n, 40) == body
+            except AssertionError:
+                break
+            most[name] = ppm
+    print("OFF " + ", ".join(f"hears a sender up to {ppm} ppm {name}" for name, ppm in most.items()))
+    assert min(most.values()) >= 1000

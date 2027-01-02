@@ -34,6 +34,8 @@ jobs:
       - uses: ./.github/actions/board
       - run: python3 demoboard/pack.py small
       - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: demoboard/fpga/build.sh
       - name: our source with 2 threads
         run: |
