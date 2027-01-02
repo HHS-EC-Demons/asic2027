@@ -17,10 +17,10 @@ jq -r '.metrics|to_entries[]|select(.key|test("^timing__(setup|hold)__ws__corner
 grep -E "Completing 100% with|elapsed time" harden.log | tail -4
 net=$(jq -r .nl "$at/state_out.json")
 spef=$(jq -r '.spef // {} | to_entries[0].value // empty | if type == "array" then .[0] else . end' "$at/state_out.json")
-if [ -n "$spef" ]; then wires="-e NET=$net -e SPEF=$spef"; else wires="-e ODB=$(jq -r .odb "$at/state_out.json")"; fi
+if [ -n "$spef" ]; then tool=sta wires="-e NET=$net -e SPEF=$spef"; else tool=openroad wires="-e ODB=$(jq -r .odb "$at/state_out.json")"; fi
 ram="$ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x"
 docker run --rm -v "$PWD:$PWD" -w "$PWD" -v /home/runner:/home/runner \
   -e LIBS="$ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_slow_1p08V_125C.lib ${ram}32_c2_bm_bist_slow_1p08V_125C.lib ${ram}16_c2_bm_bist_slow_1p08V_125C.lib" \
   $wires -e SDC="$(jq -r .sdc "$at/state_out.json")" -e MOST="${2:-4}" -e OUT=paths.json \
-  ghcr.io/librelane/librelane:3.1.0 openroad -no_splash -exit solid/paths.tcl
+  ghcr.io/librelane/librelane:3.1.0 $tool -no_splash -exit solid/paths.tcl
 python3 solid/paths.py paths.json "$net" "${2:-4}"
