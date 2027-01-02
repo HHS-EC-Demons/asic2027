@@ -203,11 +203,13 @@ export async function converse(cores, { draw, text = drawn(draw), learned = text
   if (draw) tell({ text });
   const s = new Sheet(text), own = new Sheet(learned), roll = dice(seed), least = longest(s) / WATCHED;
   tell({ sheet: about(s) });
-  const sides = [write(spoiled, "controller"), write(text, "device")];
+  // learned lines are never exact, so both chips then keep simple programs, which have time to spare
+  const taught = learned !== text, tries = taught ? [0] : undefined;
+  const sides = [write(spoiled, "controller", tries), write(text, "device", tries)];
   tell({ programs: sides.map((side) => ({ text: side.text, size: side.prog.code.length })) });
   if (least > 1) throw new Error(`One exchange takes ${Math.round(longest(s) / 6e4)} ms, too long to watch here. Take a rate of ${Math.ceil(s.rate * least / 1000) * 1000} or more, then press Run.`);
   await pause?.();
-  const taught = learned !== text, slow = s.error * (roll() < 0.5 ? 1 : -1);
+  const slow = s.error * (roll() < 0.5 ? 1 : -1);
   const pair = new Pair(cores, s, taught ? 1 - 1 / (2 - scale) : slow, noise), [one, two] = pair.sims;
   const memory = Array.from({ length: PLACES }, () => Math.floor(roll() * 65536));
   const readings = taught && both(s, own, scale);

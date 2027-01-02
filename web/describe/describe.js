@@ -11,7 +11,7 @@ const TAPE = 480; // changes our tape holds, less a few
 const HOST = 260; // clocks a host takes for a word once a queue is full
 const ACTS = { "+": "add", "-": "sub", "^": "xor" };
 // a device with a clock leaves its tape one edge before its answer, or before a last bit of a request
-const EARLY = 2, LAND = 3;
+const EARLY = 2, LAND = 3, TRIES = [0, 1, EARLY, LAND];
 
 const { ceil, floor, max, min } = Math;
 const stop = (text) => {
@@ -1283,15 +1283,15 @@ function timing(m, counts) {
 }
 
 // a program for one role, and a polynomial for a host to load, a tight one only if no simpler one will do
-export function write(text, role) {
+export function write(text, role, tries = TRIES) {
   const s = new Sheet(text);
   if (role !== "controller" && role !== "device") throw new Mistake(`role ${role} is unknown, use controller or device`);
   const answers = role === "device" && s.reply.length > 0;
   const room = answers ? s.after[1] - s.after[0] : 0;
   const turns = room ? [0.5, 0.8, 1 - 0.25 / room, 1 - 0.1 / room, 1] : [0.5]; // an edge strays by 0.1 bits
   const helps = answers && s.reply.some((f) => f.times) ? [false, true] : [false];
-  const tries = [0, 1, ...(answers && s.code === "clock" && s.after[0] > 1 ? [EARLY] : []), LAND];
-  const ways = tries.flatMap((tight) => helps.flatMap((helped) => [false, true].flatMap((boost) => turns.flatMap((turn) => (
+  const early = answers && s.code === "clock" && s.after[0] > 1;
+  const ways = tries.filter((tight) => tight !== EARLY || early).flatMap((tight) => helps.flatMap((helped) => [false, true].flatMap((boost) => turns.flatMap((turn) => (
     (answers ? [12, 20, 30] : [12]).map((ahead) => ({ tight, helped, boost, turn, ahead })))))));
   let why = null;
   for (const way of ways) {
