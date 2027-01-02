@@ -58,9 +58,9 @@ class Planted(tight.Wires):
         return super().asked(some)
 
 
-def marked(play, n, side, judge, crowd=False):
-    play.wires.side, play.wires.fault = (n, side), None if crowd else faults.pop((n, side), None)
-    return once(play, n, side, judge, crowd)
+def marked(play, n, side, judge, **control):
+    play.wires.side, play.wires.fault = (n, side), None if control else faults.pop((n, side), None)
+    return once(play, n, side, judge, **control)
 
 
 tight.Wires, tight.Play.once = Planted, marked
