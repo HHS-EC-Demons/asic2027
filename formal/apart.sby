@@ -1,0 +1,28 @@
+# how close two requests of a host for data memory can come, host.v and host_props.svh are as they are
+[tasks]
+prove always
+faster always
+cover
+
+[options]
+always: mode prove
+always: depth 16
+cover: mode cover
+cover: depth 190
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+faster: read -define GAP=3
+read -formal -sv host.v
+prep -top host
+
+[file host_props.svh]
+`include "port_props.svh"
+`include "apart_props.svh"
+
+[files]
+port_props.svh host_props.svh
+apart_props.svh
+../src/host.v
