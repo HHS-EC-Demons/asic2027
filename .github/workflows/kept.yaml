@@ -1,0 +1,23 @@
+name: kept
+
+# our gate proof knows rules of registers that know something sooner, and sees broken ones
+on:
+  push:
+    branches: [swift]
+    paths:
+      - .github/workflows/kept.yaml
+      - solid/kept.py
+
+jobs:
+  kept:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          git fetch -q --depth 1 origin swift3
+          git checkout -q FETCH_HEAD -- src formal
+          python3 solid/kept.py
