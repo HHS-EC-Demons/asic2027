@@ -13,7 +13,7 @@ Other people recorded these signals from real devices with logic analyzers, and 
 | [recordings of 81 strangers](#fresh-recordings), played once after our program was final | 308 | 169 | 131 | 8 |
 | [other traffic of 52 strangers](#fresh-recordings), where no name is right | 240 | | 236 | 4 |
 
-We tuned commit a9a14c1 on these sets with older counts, and now 234 recordings of real devices, 207 of strangers and 8,541 cases of our first lottery get a right name, so [round four](#round-four) puts both versions side by side with each loss. Its successor 23d8ea45 repairs [two reads of unset words](#round-five), and one of these two could give reads of an i2c sensor a wrong name.
+We tuned commit a9a14c1 on these sets with older counts, and now 234 recordings of real devices, 207 of strangers and 8,541 cases of our first lottery get a right name, so [round four](#round-four) puts both versions side by side with each loss. Its successor 23d8ea45 repairs [two reads of unset words](#round-five), and one of these two could give reads of an i2c sensor a wrong name. Our final commit 58235dbc then loses fewer words after a name, and [round five](#round-five) counts all sets again with it.
 
 ## Nine protocols
 
@@ -620,6 +620,24 @@ A rehearsal with bytes of our first board visit then lost 7 of 42 bytes sent aft
 
 So a sender which rests gains, and one which never rests pays for this, since our chip spends 255 tries first. Most serial lines rest, so we kept this. All 336 names are right with each program and come at equal times. In 10 cases with text up to 6 wrong letters came before a first right one.
 
+Each older set played again with 58235dbc, and since we knew all of these cases by then, none of these counts is a blind one.
+
+| we played | cases | right, wrong, no name with a9a14c1 | with 58235dbc | middle time with a9a14c1 | with 58235dbc | runs |
+|---|---|---|---|---|---|---|
+| [recordings of real devices](#nine-protocols) | 320 | 234, 0, 86 | 234, 0, 86 | 1.86 ms | 1.85 ms | [52797928414](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52797928414) and [53122958359](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53122958359) |
+| [recordings of other protocols](#other-traffic) | 147 | 0, 0, 147 | 0, 0, 147 |  |  | [52797928414](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52797928414) and [53122958359](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53122958359) |
+| [recordings below our sample rate](#recordings-below-our-sample-rate) | 59 | 21, 1, 37 | 20, 1, 38 | 9.34 ms | 7.99 ms | [52797928414](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52797928414) and [53122958359](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53122958359) |
+| [recordings of 81 strangers](#fresh-recordings) | 308 | 207, 1, 100 | 208, 1, 99 | 9.57 ms | 10.3 ms | [52889876675](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52889876675) and [53122961174](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53122961174) |
+| other traffic of 52 strangers | 240 | 0, 3, 237 | 0, 3, 237 |  |  | [52889876675](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52889876675) and [53122961174](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53122961174) |
+| recordings of 7 strangers below our sample rate | 18 | 12, 2, 4 | 13, 2, 3 | 170 ms | 113 ms | [52889876675](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52889876675) and [53122961174](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53122961174) |
+| [an earlier blind test](#made-traffic) | 864 | 851, 0, 13 | 851, 0, 13 | 1.5 ms | 1.49 ms | [52830023474](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52830023474) and [53147407202](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53147407202) |
+| [devices drawn by a public lottery](#larger-blind-test) | 8,640 | 8,541, 1, 98 | 8,535, 1, 104 | 1.38 ms | 1.38 ms | [52838832787](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52838832787) and [53147381645](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53147381645) |
+| [devices drawn by a second public lottery](#second-public-lottery) | 10,560 | 10,282, 0, 278 | 10,275, 0, 285 | 1.77 ms | 1.76 ms | [52860180058](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52860180058) and [53147398695](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53147398695) |
+| uarts with text or two fixed bits, from seeds of our first lottery | 1,920 | 1,759, 0, 161 | 1,763, 0, 157 | 4.17 ms | 4.16 ms | [52983827753](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52983827753) and [53147390079](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53147390079) |
+| [traffic of our own tests](#traffic-of-our-own-tests) | 753 | 161, 7, 585 | 160, 8, 585 |  |  | [52908916077](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52908916077) and [53123005495](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53123005495) |
+
+Over both lotteries 18 cases gain a name and 31 lose one, and we did not look for a cause of each.
+
 Our generator now makes reads as well, which it calls `reads`, where a master looks for devices, sets registers and reads one to six bytes, with and without a stop before a read. With `--worn` memory of our chip holds random bits before each case, as after power on.
 
 We practiced on seeds of our own, with random bits in memory. All 384 cases of `reads` get a right name in [run 53051684673](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53051684673), and of 1,152 cases with all twelve kinds of traffic 1,130 get a right name, 22 none and none a wrong one in [run 53054267098](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53054267098). Both counts belong to 23d8ea45. Commit 58235dbc gives 1,130 right names, 21 missing ones and 1 wrong one on 1,152 cases from other seeds, [run 53122803667](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53122803667). A uart at 1 Mbaud beside a wire with noise passes for i2c there, and on our C copy a9a14c1 and 23d8ea45 give this case a name of i2c too, while adecd80 names a uart.
@@ -730,3 +748,10 @@ Each table comes from one of these files, which name every recording, wire order
 | [others_fourth.csv](signals/others_fourth.csv) | same traffic by nine.s of round four | [52908916077](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52908916077) |
 | [slow_third.csv](signals/slow_third.csv) | slow uarts and debug ports by nine.s of round three | [52830340781](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52830340781) |
 | [slow_fourth.csv](signals/slow_fourth.csv) | same slow traffic by nine.s of round four | [52830340781](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52830340781) |
+| [nine_fifth.csv](signals/nine_fifth.csv) | fifth round of nine.s, commit 58235dbc, which plays in all files below | [53122958359](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53122958359) |
+| [fresh_fifth.csv](signals/fresh_fifth.csv) | recordings by strangers | [53122961174](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53122961174) |
+| [blind_fifth.csv](signals/blind_fifth.csv) | cases of blind.csv | [53147407202](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53147407202) |
+| [blind_lottery_fifth.csv](signals/blind_lottery_fifth.csv) | cases of blind_lottery.csv | [53147381645](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53147381645) |
+| [second_lottery_fifth.csv](signals/second_lottery_fifth.csv) | cases of second_lottery.csv | [53147398695](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53147398695) |
+| [pairs_fifth.csv](signals/pairs_fifth.csv) | cases of pairs_fourth.csv | [53147390079](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53147390079) |
+| [others_fifth.csv](signals/others_fifth.csv) | traffic of our own tests | [53123005495](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53123005495) |
