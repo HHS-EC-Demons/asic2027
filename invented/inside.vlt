@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: Apache-2.0
+`verilator_config
+// a rival host of line.h looks at these, and asks for memory itself
+public_flat_rw -module "host" -var "h_dmem_rd"
+public_flat_rd -module "host" -var "h_dmem_wr"
+public_flat_rd -module "host" -var "h_push"
+public_flat_rd -module "host" -var "h_pull"
+public_flat_rd -module "core" -var "x_mem"
+public_flat_rd -module "core" -var "h_waits"
+public_flat_rd -module "core" -var "s_some"

@@ -11,7 +11,7 @@ docker run --rm -u "$(id -u)" -v "$PWD:/work" -w /work $IMAGE \
   --cc --prefix Vchip --Mdir $OBJ --top-module tt_um_hhs_asic2027 \
   --flatten -O3 --no-timing --noassert --x-assign fast --x-initial fast \
   --timescale 1ns/1ps -Wno-fatal -Wno-lint -Wno-STMTDLY -Wno-TIMESCALEMOD \
-  -DSIM -DFUNCTIONAL src/*.v test/sram_model/*.v
+  -DSIM -DFUNCTIONAL invented/inside.vlt src/*.v test/sram_model/*.v
 docker run --rm -u "$(id -u)" -v "$PWD:/work" --entrypoint cp $IMAGE \
   -r /usr/local/share/verilator/include /work/$OBJ/include
 
