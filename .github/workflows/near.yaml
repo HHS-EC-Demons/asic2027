@@ -1,0 +1,22 @@
+name: near
+on:
+  push:
+    branches: [turns]
+    paths: [.github/workflows/near.yaml]
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: git fetch -q --depth 1 origin link && git checkout -q FETCH_HEAD -- src && git log -1 --format=%h FETCH_HEAD
+      - run: invented/build.sh
+      - run: python3 invented/run.py again
+      - run: |
+          F=f0ebcb8c1cecf41385ffd8e2b34037549fad5b035d2374b947ac23c2adcc5cb6
+          time python3 -u invented/trial.py 1 1 10 36 $F:1000:tight
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: bench
+          path: invented/obj/bench
