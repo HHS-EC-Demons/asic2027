@@ -153,7 +153,7 @@ struct World {
   bool asks = false, waits = false;
   vector<int> places;                   // instructions which use memory, one of these is its aim
   int aim = -1, missed = 0;
-  long until = 0;                       // it asks up to this clock
+  long eager = 0;                       // it asks up to this clock
   void rival() {
     ticks++;
     if (waits && !INSIDE(core, h_waits)) fail("a rival host has no turn");
@@ -165,9 +165,9 @@ struct World {
     if (!INSIDE(core, x_mem)) return;
     int at = INSIDE(core, x_pc);
     if (std::find(places.begin(), places.end(), at) == places.end()) places.push_back(at);
-    if (aim < 0 || until && ticks > until || ++missed > 64) until = 0, missed = 0, aim = places[dice.below(places.size())];
-    if (!until && at == aim) until = ticks + 3 * apart();
-    if (real || host.on || ticks - asked < apart() || !always && !until) return;
+    if (aim < 0 || eager && ticks > eager || ++missed > 64) eager = 0, missed = 0, aim = places[dice.below(places.size())];
+    if (!eager && at == aim) eager = ticks + 3 * apart();
+    if (real || host.on || ticks - asked < apart() || !always && !eager) return;
     INSIDE(host, h_dmem_rd) = 1;
     top->eval();
     asks = waits = true;
