@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """what our compiler makes of a description"""
 
+import os
 from functools import lru_cache
 from threading import Lock
 
@@ -37,13 +38,18 @@ def noted(self, bits, live=False):
 lines.Line.quiet = noted
 
 
+def tries():
+    """real pins give an edge one clock early or late, so learned lines get no tight program, unless a test sets TIGHT"""
+    return describe.TRIES if os.environ.get("TIGHT") else (0,)
+
+
 @lru_cache(4)
 def made(text, role):
     """what our compiler cannot do, where in its window an answer comes, silence before a frame, most silence within and what a last bit goes on"""
     with one:
         Maker.turn, Maker.rest, Maker.inside, Maker.tail, stop = 0.5, None, 0, 0, ""
         try:
-            describe.write(text, role)
+            describe.write(text, role, tries())
         except Limit as e:
             stop = str(e)
         return stop, Maker.turn, Maker.rest, Maker.inside, Maker.tail

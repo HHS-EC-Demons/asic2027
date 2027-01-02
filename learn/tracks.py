@@ -24,7 +24,7 @@ import talk                                                         # noqa: E402
 from bits import CLK, Wrong, answer, encode, shapes, unit           # noqa: E402
 from exam import BROKEN, GOOD, SILENT, Pair, hurt, plan             # noqa: E402
 from lines import Limit                                             # noqa: E402
-from ours import limits                                             # noqa: E402
+from ours import limits, tries                                      # noqa: E402
 from sheet import Mistake, Sheet                                    # noqa: E402
 
 if "paper" in sys.argv:                 # only our bench has this file
@@ -585,11 +585,11 @@ class Server:
         parts = reels(side, host)
         return {"n": n, "text": text, "name": name, "scale": side.scale, "stopped": limits(text), "exchanges": len(side.ends), "reels": parts}
 
-    def examine(self, text, name, scale, learned, role, program=None):
+    def examine(self, text, name, scale, learned, role, program=None, some=None):
         """an exam for one side, with a program of other lines as a control"""
         try:
             exam = Exam(text, learned, scale, name, role)
-            _, prog, poly = describe.write(program or learned, role)
+            _, prog, poly = describe.write(program or learned, role, some or tries())
         except Wrong as e:
             return {"why": f"without a run, {e}"}
         except Limit as e:
@@ -606,7 +606,7 @@ class Server:
         """an exam for a program of true lines, whose stranger has a clock as far off as this protocol allows"""
         text, name = run.draw.text(run.draw.draw(seed, n)), f"{seed}/{n}/{salt}"
         scale = 1 + random.Random(f"{name}/{role}/scale").choice((-1, 1)) * Sheet(text).error
-        return self.examine(text, name, scale, text, role)
+        return self.examine(text, name, scale, text, role, some=describe.TRIES)
 
     def next(self, seen, words):
         try:

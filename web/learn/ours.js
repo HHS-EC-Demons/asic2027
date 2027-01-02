@@ -26,13 +26,15 @@ Line.quiet = function (bits, live) {
 const KNOWN = new Map();
 
 // what our compiler cannot do, where in its window an answer comes, silence before a frame, most silence within and what a last bit goes on
+//
+// learned lines are never exact, so our chip gets no tight program for them
 function made(text, role) {
   const key = `${role} ${text}`;
   if (!KNOWN.has(key)) {
     let stop = "";
     [turn, rest, inner, tail] = [0.5, null, 0, 0];
     try {
-      write(text, role);
+      write(text, role, [0]);
     } catch (e) {
       if (!(e instanceof Limit)) throw e;
       stop = e.message;

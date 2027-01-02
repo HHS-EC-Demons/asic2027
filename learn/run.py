@@ -31,7 +31,7 @@ import exam                         # noqa: E402
 import talk                         # noqa: E402
 from bits import Wrong              # noqa: E402
 from lines import Limit             # noqa: E402
-from ours import ROLES, limits      # noqa: E402
+from ours import ROLES, limits, tries       # noqa: E402
 from sheet import Mistake, Sheet    # noqa: E402
 
 rules = importlib.util.spec_from_file_location("lottery", os.path.join(HERE, "..", "invented", "run.py"))
@@ -94,7 +94,7 @@ def loads(prog, *polys):
 
 def program(text, role):
     """frames which load a program for one role"""
-    _, prog, poly = describe.write(text, role)
+    _, prog, poly = describe.write(text, role, tries())
     return loads(prog, poly)
 
 
@@ -235,8 +235,7 @@ def tight(text):
 
 
 def play(a):
-    if a.pins:
-        os.environ["PINS"] = "1"
+    os.environ.update({"PINS": "1"} if a.pins else {}, **({"TIGHT": "1"} if a.tight else {}))
     rows = [r for word in a.seed.split(",") for r in round_of(a, lottery.value(word))]
     with open(a.out, "w") as f:
         for r in rows:
@@ -398,7 +397,7 @@ def main():
         one.add_argument("--out", default="part.json")
         one.add_argument("--only", help="numbers with commas between")
         one.add_argument("--least", type=int, default=0, help="leaves out slower rates")
-        one.add_argument("--tight", action="store_true", help="only languages where a simple program stops and a tight one does not")
+        one.add_argument("--tight", action="store_true", help="only languages where a simple program stops, and our chip plays tight ones")
         one.add_argument("--pins", action="store_true", help="each edge comes to our chip up to one clock early or late")
         one.add_argument("--runs", type=int, help="how many run side by side")
     two = sub.add_parser("table")
