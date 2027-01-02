@@ -13,10 +13,14 @@ jobs:
     timeout-minutes: 240
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 3
       matrix:
         try:
-          - { at: e0d88180, stop: all-flat, tree: 16, density: 58 59 60 61 }
+          - { at: e0d88180, stop: all-flat, tree: 16, apart: stop, density: 58 59 60 61 }
+          - { at: a0e89364, tree: 16, density: 58.5 59.5 60.5 61 }
+          - { at: a0e89364, density: 58 59 61 62 }
+          - { at: e0d88180, stop: all, tree: 16, apart: stop, density: 58 59 60 61 }
+          - { at: e0d88180, stop: all-flat, tree: 16, apart: all, density: 58 59 60 61 }
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -41,7 +45,7 @@ jobs:
           sed -i 's|src/config_merged.json"$|src/config_merged.json --to Project.ExtendPowerStripes"|' tt/project.py
           grep -c "to Project.ExtendPowerStripes" tt/project.py
           git checkout -q ${{ matrix.try.at }} -- src
-          python3 .github/trial.py set tree=${{ matrix.try.tree }} direct=${{ matrix.try.direct }} stop=${{ matrix.try.stop }}
+          python3 .github/trial.py set tree=${{ matrix.try.tree }} direct=${{ matrix.try.direct }} stop=${{ matrix.try.stop }} apart=${{ matrix.try.apart }}
       - name: gates
         run: |
           ./tt/tt_tool.py --create-user-config --pdk $PDK
@@ -62,5 +66,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: sweep-${{ matrix.try.at }}-${{ matrix.try.tree }}-${{ matrix.try.stop }}-${{ strategy.job-index }}
+          name: sweep-${{ matrix.try.at }}-${{ matrix.try.tree }}-${{ matrix.try.stop }}-${{ matrix.try.apart }}-${{ strategy.job-index }}
           path: made
