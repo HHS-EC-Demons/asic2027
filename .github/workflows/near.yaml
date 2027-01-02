@@ -1,0 +1,13 @@
+name: near
+on:
+  push:
+    branches: [stops]
+    paths: [invented/look.txt, .github/workflows/near.yaml]
+jobs:
+  near:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: invented/build.sh
+      - run: python3 -u invented/look.py
