@@ -231,6 +231,14 @@ class Side:
             self.drive(end, sel, not s.select[0])
         return end
 
+    def pins(self):
+        """each edge comes up to one clock early or late, as through real pins of our boards"""
+        last = [0.0] * 4
+        for k, (at, wire, level) in enumerate(self.edges):
+            last[wire] = max(last[wire], at + self.rnd.choice((-1, 0, 1)))
+            self.edges[k] = last[wire], wire, level
+        self.edges.sort(key=lambda x: x[0])
+
     def all(self, exchanges=EXCHANGES):
         """one side is fast and one is slow, puts level changes in order of time"""
         rnd = self.rnd
@@ -244,6 +252,8 @@ class Side:
             if rnd.random() < 0.5:
                 at += rnd.random() * LONGER * CLK
         self.edges.sort()
+        if os.environ.get("PINS"):
+            self.pins()
 
 
 class Tape:

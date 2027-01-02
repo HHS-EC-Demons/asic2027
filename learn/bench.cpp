@@ -281,6 +281,7 @@ void exam(std::istream &in) {
   auto top = std::make_unique<Vchip>();
   Sheet s(text);
   Exam x(s, top.get(), seed);
+  x.w.dice.s = ~seed;
   x.memory = memory;
   x.scale = scale;
   x.w.end = 1l << 60;

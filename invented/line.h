@@ -37,6 +37,12 @@ inline int apart() {
   return clocks;
 }
 
+// whether each edge comes to our chip up to one clock early or late, as through real pins of our boards
+inline bool pins() {
+  static const bool on = getenv("PINS");
+  return on;
+}
+
 // a host on our spi port, a word goes in once queue 0 is empty, and queue 1 is read all the time
 struct Host {
   enum { SCK = 0x80, MOSI = 0x40, CS = 0x20 };
@@ -237,6 +243,11 @@ struct World {
     return true;
   }
   void drive(double at, int wire, int level, int on = 1) {
+    if (pins()) {
+      at += int(dice.below(3)) - 1;
+      for (auto &p : plan)
+        if (p.wire == wire) at = std::max(at, p.at);
+    }
     auto p = plan.end();
     while (p != plan.begin() && (p - 1)->at > at) p--;
     plan.insert(p, {at, wire, level, on});
