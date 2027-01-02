@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """can, usb and ethernet, each beside other contest protocols on one chip, as three plans of programs/ say
 
-Each partner outside is a model which keeps its own time. A seed picks all words, rates and rests. A second word in a seed plants
-a fault, so a test has to fail with "1 poly", where one bit of a polynomial is wrong, and with "1 rush", where a program gets
-less time than it needs.
+Each partner outside is a model which keeps its own time. A seed picks all words, rates and rests. More words behind a seed plant a
+fault, so a test has to fail with "1 poly", where one bit of each polynomial is wrong, and with "1 can.BIT=60", "1 usb_kbd.TURN=110"
+or "1 ping.LEAD=40", which ask more of a program than it can do beside all others.
 """
 
 import os
@@ -31,7 +31,6 @@ from test_together import OpenBus, Talks, share
 from usb import DATA0, DATA1, NAK
 
 SEED, *PLANT = (os.environ.get("FUZZ_SEED") or "1").split()
-RUSH = {"can": {"BIT": MHZ}, "usb_kbd": {"TURN": 110}, "ping": {"LEAD": 40}}
 START, STOP, READ, NACK = 0x100, 0x200, 0x400, 0x800        # i2c_ctrl
 IR, RESET = 0x4000, 0x8000                                  # jtag_host
 AP, GET, SWITCH = 1, 2, 0x200                               # swd_host
@@ -51,10 +50,12 @@ class Plan:
     def __init__(self, name):
         with open(os.path.join(ROOT, "programs", name + ".txt")) as f:
             self.parts = join.plan(f.read())
-        if "rush" in PLANT:
-            self.parts = [(n, swaps, {**own, **RUSH.get(n, {})}) for n, swaps, own in self.parts]
         self.swaps = {n: swaps for n, swaps, _ in self.parts}
         self.own = {n: own for n, _, own in self.parts}
+        for program, _, change in (word.partition(".") for word in PLANT):
+            if program in self.own:
+                name, v = change.split("=")
+                self.own[program][name] = int(v)
         self.threads = sum(u["threads"] for u in join.join(self.parts)[1])
 
     def wire(self, program, name):
@@ -435,7 +436,7 @@ class Mix(Talks):
         r, me, ip = rng("eth"), [2, 0, 0, 0, 0, 1], [10, 0, 0, 2]
         you, your_ip = [0, 0x1B, 0x21] + some(r, 3), [10, 0, 0, 77]
         s = eth.Station(self.c, r.uniform(-1e-4, 1e-4), r.randrange(99))
-        log, want = cocotb.start_soon(eth.watch(self.c, self.end - now() + 2_500_000_000)), []
+        log, want = cocotb.start_soon(eth.watch(self.c, self.end - now() + 1_500_000_000)), []
         self.wishes = True
         while self.more():
             old, ip = ip, [10, 0, (ip[2] + r.randrange(1, 256)) % 256, r.randrange(3, 77)]
@@ -504,7 +505,7 @@ async def with_can(dut):
     def talks(m):
         regs = Shared([0] * 16)
         return m.can(), m.keys(m.says), m.i2c_regs(regs, range(8)), m.spi_regs(regs, range(8, 16)), m.jtag_host()
-    await play(dut, "with_can", 6, [0x8320, 0xEDB8, 0x4CD1, 0], talks)
+    await play(dut, "with_can", 12, [0x8320, 0xEDB8, 0x4CD1, 0], talks)
 
 
 @cocotb.test(timeout_time=40, timeout_unit="ms")
@@ -513,7 +514,7 @@ async def with_usb(dut):
     def talks(m):
         regs = Shared([0] * 2 + [0x1477] + [0] * 15 + [0x2BA0] + [0] * 13)
         return m.usb(), m.keys(), m.i2c_ctrl(), m.jtag_host(), m.swd_target(regs), m.spi_look(regs, range(1, 30, 4))
-    await play(dut, "with_usb", 6, [0x14, 0, 0xA001, 0], talks)
+    await play(dut, "with_usb", 12, [0x14, 0, 0xA001, 0], talks)
 
 
 @cocotb.test(timeout_time=40, timeout_unit="ms")
@@ -523,4 +524,4 @@ async def with_eth(dut):
         regs = Shared([2, 0, 0, 0, 0, 1, 10, 0, 0, 2] + [0] * 6)            # word 11 changes with each frame
         return (m.eth(regs), m.serial(), m.keys(), m.i2c_regs(regs, range(12, 16), [*range(8), *range(12, 16)]),
                 m.spi_look(regs, [*range(10), *range(12, 15)]), m.jtag_tap(), m.swd_host())
-    await play(dut, "with_eth", 6, [0x8320, 0xEDB8, 0xA001, 0], talks)
+    await play(dut, "with_eth", 12, [0x8320, 0xEDB8, 0xA001, 0], talks)
