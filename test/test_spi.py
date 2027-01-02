@@ -58,6 +58,7 @@ async def answers_from_a_host(dut, mode, half_ns):
     await c.run("spi_device", PHASE=mode & 1, INV=mode & 2)
     for sent, reply in (([0x9F, 0x55, 0xAA], [0x01, 0x80, 0xFE]), ([0x03], [0x7F]), ([0, 1, 2, 3], [0xA5, 0x5A, 0, 0xFF])):
         await c.push(2, reply[:-1] + [reply[-1] | 0x100])
+        await c.cycles(40)      # our chip needs a first byte before select falls
         assert await spi.transfer(c, sent, half_ns, mode) == reply
         assert await c.drain(3, len(sent)) == sent
     assert (await c.status())["late"] == 0
