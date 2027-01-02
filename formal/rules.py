@@ -69,8 +69,8 @@ def keep(net):
             stop(f"{name} leaves reset against its rule")
         del net.free[at.q]
         net.made[at.q] = [now[name]], 0b10
-        needs[f"{name} keeps its rule"] = net.add([at.next, later[name]], 0b1001)
-        needs |= {f"{name} has reset {reset}": net.add([at.reset, reset], 0b1001) for reset in resets - {at.reset}}
+        needs[f"{name}.rule"] = net.add([at.next, later[name]], 0b1001)
+        needs |= {f"{name}.reset.{reset}": net.add([at.reset, reset], 0b1001) for reset in resets - {at.reset}}
     print(len(of), "registers that know something sooner follow their rules")
     return needs
 
