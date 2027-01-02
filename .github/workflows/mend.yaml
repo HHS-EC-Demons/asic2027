@@ -33,7 +33,7 @@ jobs:
           cache: pip
       - name: get layout and tools
         run: |
-          gh run download $LAYOUT -n GDS_logs -D .
+          gh run download $LAYOUT -n GDS_logs -D all && mv all/runs .
           ls runs/wokwi | tail -40 | paste -sd ' '
           pip install -q -r tt/requirements.txt librelane==3.1.0
           ./tt/tt_tool.py --create-user-config --pdk $PDK
