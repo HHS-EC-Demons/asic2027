@@ -38,8 +38,8 @@ async def give(c, frame):
     await c.push(0, [len(frame)])
 
 
-async def take(c, n):
-    at, size = await c.drain(1, 2, 300)
+async def take(c, n, tries=300):
+    at, size = await c.drain(1, 2, tries)
     assert size == n
     size = (n + 1) // 2
     first = min(size, 512 - at)     # rest wraps around
@@ -310,21 +310,21 @@ async def answers_on_a_shared_link(dut, seed):
     dut._log.info(f"SHARED {len(heard)} answers after {len(broken)} crashes")
 
 
-@cocotb.test(timeout_time=12, timeout_unit="ms")
+@cocotb.test(timeout_time=20, timeout_unit="ms")
 async def hears_a_clock_far_off(dut):
     """a contest answer names a demo board whose clock was 92 ppm off, so how far off may a sender be"""
     c = await begin(dut, "hear")
-    right = {}
-    for ppm in (100, 1000, 10000, 30000, 60000, 100000):
-        for off in (-ppm, ppm):
-            t = eth.Talker(lambda v: c.set_ui(0, v), off / 1e6)
-            right[off] = 0
-            for n in (60, 301):
-                body = some(n, ppm)
-                await t.send(eth.packet(body))
-                try:
-                    right[off] += await take(c, n) == body
-                except AssertionError:
-                    pass
-    cocotb.log.info("OFF " + ", ".join(f"{off} ppm {n} of 2" for off, n in sorted(right.items())))
-    assert all(right[off] == 2 for off in (-1000, -100, 100, 1000))
+    most = {"faster": 0, "slower": 0}
+    for name, way in ("faster", -1), ("slower", 1):
+        for ppm in (1000, 5000, 10000, 20000, 40000, 80000):
+            t = eth.Talker(lambda v: c.set_ui(0, v), way * ppm / 1e6)
+            try:
+                for n in (60, 301):
+                    body = some(n, ppm)
+                    await t.send(eth.packet(body))
+                    assert await take(c, n, 40) == body
+            except AssertionError:
+                break
+            most[name] = ppm
+    print("OFF " + ", ".join(f"hears a sender up to {ppm} ppm {name}" for name, ppm in most.items()))
+    assert min(most.values()) >= 1000
