@@ -15,7 +15,7 @@
   wire [4:0] passed = ~body ? head : ~reading ? got : (got == 0) ? 5'd8 : got - 5'd1;  // bits of this frame behind a request
   always @* if (rst_n) begin
     if (for_memory) requests_apart : assert (clocks >= 9 * `GAP);
-    bits_apart : assert (bits >= ((passed > 8) ? 5'd8 : passed));
+    bits_apart : assert (bits <= 8 & bits >= ((passed > 8) ? 5'd8 : passed));
     clocks_apart : assert (&clocks | (clocks >= bits * `GAP + since_in));
   end
   always @(posedge clk) if (rst_n) no_closer : cover (for_memory & (clocks == 9 * `GAP));

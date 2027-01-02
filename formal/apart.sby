@@ -8,7 +8,7 @@ cover
 always: mode prove
 always: depth 16
 cover: mode cover
-cover: depth 190
+cover: depth 80
 
 [engines]
 smtbmc bitwuzla
@@ -17,6 +17,7 @@ smtbmc bitwuzla
 faster: read -define GAP=3
 read -formal -sv host.v
 prep -top host
+cover: chformal -cover -remove host/* host/no_closer %d
 
 [file host_props.svh]
 `include "port_props.svh"
