@@ -143,6 +143,8 @@ db86780581eaf96b28e1b967ddad882f26f1af0efc7fd0506983def40c628511 874
 # a second thread of ours took a clock too
 839c5990d290b5aac2424315e7afaf6e924890627284cdf8aa10cde2cdd11afc 730
 whole2 16194
-# each turn of a host counts in these
+# each turn of a host counts in these, and in both last ones a second turn
 whole1 1479
 whole2 2964
+whole2 7627
+whole2 13897
