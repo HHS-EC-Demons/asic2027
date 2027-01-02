@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // a world of four wires, our chip on one side, a model with a clock of its own on another
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <deque>
@@ -145,11 +146,14 @@ struct World {
     top->clk = 0, top->eval();
   }
 
-  // a host asks for memory on a clock where our chip uses it, as often as its port allows, or for some of these chances
+  // a rival host asks for memory on a clock where our chip uses it, as often as its port allows or from one instruction on
   Random dice{1};
-  double eager = 1;
+  bool always = false;
   long ticks = 0, asked = 0, met = 0;   // clocks so far, when a last request began, and how many met our chip
   bool asks = false, waits = false;
+  vector<int> places;                   // instructions which use memory, one of these is its aim
+  int aim = -1, missed = 0;
+  long until = 0;                       // it asks up to this clock
   void rival() {
     ticks++;
     if (waits && !INSIDE(core, h_waits)) fail("a rival host has no turn");
@@ -158,7 +162,12 @@ struct World {
     if (real && !asks) asked = ticks;
     asks = real;
     host.some = INSIDE(core, s_some);
-    if (real || host.on || ticks - asked < apart() || !INSIDE(core, x_mem) || dice.part() >= eager) return;
+    if (!INSIDE(core, x_mem)) return;
+    int at = INSIDE(core, x_pc);
+    if (std::find(places.begin(), places.end(), at) == places.end()) places.push_back(at);
+    if (aim < 0 || until && ticks > until || ++missed > 64) until = 0, missed = 0, aim = places[dice.below(places.size())];
+    if (!until && at == aim) until = ticks + 3 * apart();
+    if (real || host.on || ticks - asked < apart() || !always && !until) return;
     INSIDE(host, h_dmem_rd) = 1;
     top->eval();
     asks = waits = true;
