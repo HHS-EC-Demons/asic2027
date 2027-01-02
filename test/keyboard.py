@@ -45,6 +45,10 @@ class Keyboard(Lines):
         self.lights, self.waits = 0, False
         self.last, self.fell = None, 0
         self.wrong, self.spoilt = 0.0, 0        # how likely a byte goes out with wrong parity, and how many did
+        self.gone = False                       # true while its plug is out
+        # a byte stopped by a host comes again, unless clock 10 has begun by ibm's book, or clock 11 by a guide of adam chapweske,
+        # who lets a keyboard go back to a first byte of this code too, such as e0
+        self.sure, self.whole, self.begun = r.choice((10, 11)), r.random() < 0.5, []
         self.refuse = 0         # how many commands it asks for once more
         self.heard, self.log = [], False        # true prints each byte
 
@@ -87,14 +91,22 @@ class Keyboard(Lines):
 
     def restart(self):
         """as after power on, with no key down and all lights off"""
-        self.codes, self.answers, self.up = [0xAA], [], {}
-        self.lights, self.waits = 0, False
+        self.codes, self.answers, self.up, self.begun = [0xAA], [], {}, []
+        self.lights, self.waits, self.gone = 0, False, False
+
+    def overrun(self):
+        """says that it lost some codes, as if all its keys went up"""
+        self.codes += [0]
+        self.up = {}
 
     # ---- wires ----
     async def run(self):
         b, held = self.b, None
         while True:
-            if not b.level[CLK]:        # a host holds us off
+            if self.gone:
+                await self.part(1)
+                held = None
+            elif not b.level[CLK]:      # a host holds us off
                 low = b.since[CLK]
                 await b.rise(CLK)
                 held = now() - low
@@ -117,9 +129,11 @@ class Keyboard(Lines):
         bits = v << 1 | (odd(v) ^ spoil) << 9 | 1 << 10
         for i in range(11):
             await self.part(0.75)
-            if not self.b.level[CLK]:
+            if self.gone or not self.b.level[CLK] and i < self.sure:
                 self.data(1)
-                self.note(f"stops {v:02x} at bit {i}")
+                self.note(f"stops {v:02x} at clock {i + 1}")
+                if self.whole and where is self.codes:
+                    where[:0], self.begun = self.begun, []
                 return
             self.data(bits >> i & 1)
             await self.part(0.25)
@@ -130,6 +144,8 @@ class Keyboard(Lines):
         self.data(1)
         self.note(f"sends {v:02x}{' with wrong parity' * spoil}")
         where.pop(0)
+        if where is self.codes:
+            self.begun = self.begun + [v] if v in (0xE0, 0xE1, 0xF0) else []
         self.last = v
         self.spoilt += spoil
 
@@ -137,6 +153,8 @@ class Keyboard(Lines):
         v = 0
         for i in range(10):
             await self.part(1)
+            if self.gone:
+                return
             self.clk(0)
             await self.part(1)
             self.clk(1)
@@ -165,9 +183,10 @@ class Keyboard(Lines):
             self.answers = [0xFE]
         elif v == 0xED:
             self.waits, self.answers = True, [0xFA]
-        else:
-            assert self.waits and v < 8, f"no command {v:x}"
+        elif self.waits and v < 8:
             self.lights, self.waits, self.answers = v, False, [0xFA]
+        else:
+            self.answers = [0xFE]       # no command, as lights are to a keyboard which has just started again
 
 
 class Reports:
