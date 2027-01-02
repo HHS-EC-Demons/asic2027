@@ -1,5 +1,5 @@
 """
-LibreLane plugin with four repair steps.
+LibreLane plugin with repair steps, a clock tree and a second pass of placement.
 
 RepairDesign and RepairRoutedDesign, after placement and after global routing,
 repair slow edges without a buffer on every small net. The cell library limits
@@ -12,9 +12,6 @@ repair setup margins of its own. A register may have both a long and a short
 path, and with one margin for both repairs it gets no delay cell even where
 slow silicon has time left. Hold repair runs once for each margin, largest
 first, so a delay cell only goes on a long path if no other place is left.
-Setup repair runs several times as well, smallest margin first, since one run
-ends as soon as it gains little and may leave hundreds of paths behind.
-RepairAgain does all of this once more after cells have moved.
 """
 import os
 import re
@@ -28,9 +25,9 @@ from librelane.steps import OpenROAD, Step
 FANOUT = Variable("REPAIR_MAX_FANOUT", int, "Most loads on one net before it gets buffers.", default=32)
 
 
-def more_loads(step):
+def more_loads(step, most=FANOUT):
     """gives a step copies of its cell libraries with a higher limit of loads"""
-    limit = f"default_max_fanout : {step.config['REPAIR_MAX_FANOUT']};"
+    limit = f"default_max_fanout : {step.config[most.name]};"
     libs = {}
     for corner, paths in step.config["CELL_LIBS"].items():
         libs[corner] = []
@@ -67,49 +64,84 @@ class RepairRoutedDesign(OpenROAD.RepairDesignPostGRT):
         return super().run(state_in, **kwargs)
 
 
+CLOCK_FANOUT = Variable("CLOCK_MAX_FANOUT", int, "Most registers on one clock buffer.", default=16)
+
+
+@Step.factory.register()
+class ClockTree(OpenROAD.CTS):
+    id = "Project.ClockTree"
+    name = "Clock Tree With More Registers per Buffer"
+    config_vars = OpenROAD.CTS.config_vars + [CLOCK_FANOUT]
+
+    def run(self, state_in, **kwargs):
+        more_loads(self, CLOCK_FANOUT)
+        return super().run(state_in, **kwargs)
+
+
 def own_margin(step, path, theirs):
-    """a copy of a LibreLane script where each repair runs once for each of our margins"""
+    """a copy of a LibreLane script where hold repair has its own setup margins"""
     text = open(path).read()
-    for kind, ours in ("hold", "REPAIR_HOLD_SETUP_MARGIN"), ("setup", "REPAIR_SETUP_MARGIN"):
-        run = f"log_cmd repair_timing {{*}}${kind}_args"
-        for old, new in ((f"lappend {kind}_args -setup_margin $::env({theirs})", ""),
-                         (run, f"foreach margin $::env({ours}) {{ {run} -setup_margin $margin }}")):
-            if old not in text:
-                raise ValueError(f"no {old} in {path}")
-            text = text.replace(old, new)
+    for old, new in ((f"lappend hold_args -setup_margin $::env({theirs})", ""),
+                     ("log_cmd repair_timing {*}$hold_args",
+                      "foreach margin $::env(REPAIR_HOLD_SETUP_MARGIN) { log_cmd repair_timing {*}$hold_args -setup_margin $margin }")):
+        if old not in text:
+            raise ValueError(f"no {old} in {path}")
+        text = text.replace(old, new)
     path = os.path.join(step.step_dir, "repair_timing.tcl")
     with open(path, "w") as f:
         f.write(text)
     return path
 
 
+LEGAL = "source $::env(SCRIPTS_DIR)/openroad/common/dpl.tcl\n"
+# swaps and moves legal cells for shorter wires
+SHORTER = "improve_placement\noptimize_mirroring\ncheck_placement -verbose\n"
+
+
+def improve(step, path):
+    """a copy of a LibreLane script which looks for shorter wires once its cells are legal"""
+    text = open(path).read()
+    if text.count(LEGAL) != 1:
+        raise ValueError(f"no legal placement in {path}")
+    path = os.path.join(step.step_dir, "improve.tcl")
+    with open(path, "w") as f:
+        f.write(text.replace(LEGAL, LEGAL + SHORTER))
+    return path
+
+
+@Step.factory.register()
+class PlaceShorter(OpenROAD.DetailedPlacement):
+    id = "Project.PlaceShorter"
+    name = "Detailed Placement With Shorter Wires"
+    config_vars = OpenROAD.DetailedPlacement.config_vars + [
+        Variable("IMPROVE_PLACED", bool, "Whether legal cells move once more for shorter wires.", default=False)]
+
+    def get_script_path(self):
+        path = super().get_script_path()
+        return improve(self, path) if self.config["IMPROVE_PLACED"] else path
+
+
 MARGIN = Variable("REPAIR_HOLD_SETUP_MARGIN", List[Decimal], "Setup slack that each pass of hold repair leaves.", units="ns",
                   default=[Decimal("0.5")])
-MARGINS = [MARGIN, Variable("REPAIR_SETUP_MARGIN", List[Decimal], "Setup slack that each pass of setup repair is after.", units="ns",
-                            default=[Decimal("1")])]
 
 
 @Step.factory.register()
 class RepairTiming(OpenROAD.ResizerTimingPostGRT):
     id = "Project.RepairTiming"
     name = "Repair Timing With a Setup Margin for Hold Repair"
-    config_vars = OpenROAD.ResizerTimingPostGRT.config_vars + MARGINS
+    config_vars = OpenROAD.ResizerTimingPostGRT.config_vars + [MARGIN]
 
     def get_script_path(self):
         return own_margin(self, super().get_script_path(), "GRT_RESIZER_SETUP_SLACK_MARGIN")
 
 
 @Step.factory.register()
-class RepairAgain(RepairTiming):
-    id = "Project.RepairAgain"
-    name = "Repair Timing Once More, From New Places and Routes"
-
-
-@Step.factory.register()
 class RepairPlacedTiming(OpenROAD.ResizerTimingPostCTS):
     id = "Project.RepairPlacedTiming"
     name = "Repair Timing Before Routing With a Setup Margin for Hold Repair"
-    config_vars = OpenROAD.ResizerTimingPostCTS.config_vars + MARGINS
+    config_vars = OpenROAD.ResizerTimingPostCTS.config_vars + [
+        MARGIN, Variable("IMPROVE_REPAIRED", bool, "Whether cells move for shorter wires once hold repair is done.", default=False)]
 
     def get_script_path(self):
-        return own_margin(self, super().get_script_path(), "PL_RESIZER_SETUP_SLACK_MARGIN")
+        path = own_margin(self, super().get_script_path(), "PL_RESIZER_SETUP_SLACK_MARGIN")
+        return improve(self, path) if self.config["IMPROVE_REPAIRED"] else path
