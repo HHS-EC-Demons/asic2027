@@ -52,6 +52,7 @@
     "substituting_steps": {
       "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes",
       "OpenROAD.RepairDesignPostGPL": "Project.RepairDesign",
+      "OpenROAD.CTS": "Project.ClockTree",
       "OpenROAD.RepairDesignPostGRT": "Project.RepairRoutedDesign",
       "OpenROAD.ResizerTimingPostCTS": "Project.RepairPlacedTiming",
       "OpenROAD.ResizerTimingPostGRT": "Project.RepairTiming",
@@ -143,6 +144,10 @@
   "PNR_CORNERS": ["nom_slow_1p08V_125C", "nom_fast_1p32V_m40C"],
   "GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1],
   "CTS_APPLY_NDR": "none",
+  "//": "Up to 16 registers on each clock buffer, and small ones, for less power",
+  "CTS_CLK_BUFFERS": ["sg13cmos5l_buf_4", "sg13cmos5l_buf_8"],
+  "CTS_ROOT_BUFFER": "sg13cmos5l_buf_8",
+  "CLOCK_MAX_FANOUT": 16,
   "MAX_TRANSITION_CONSTRAINT": 1.2,
   "PL_RESIZER_SETUP_SLACK_MARGIN": 2.0,
   "GRT_RESIZER_SETUP_SLACK_MARGIN": 1.5,
