@@ -127,6 +127,31 @@ python3 invented/faults.py                        # plants each fault
 python3 invented/margin.py                        # how near a sample may stand
 ```
 
+## Rules of our fifth draw
+
+Tight programs and our final chip came after all four draws, so no draw tells how well both do together. We wrote these rules before anybody chose a round, and this draw has not begun.
+
+| Part | Frozen at |
+|---|---|
+| Chip | `src` of one commit, not chosen yet |
+| Assembler and compiler | `tools` of this same commit |
+| Generator, model and judge | `invented` of this same commit |
+| Lottery | [drand](https://drand.love) quicknet, a round not chosen yet |
+
+A person types a commit and a round into [final.yaml](../.github/workflows/final.yaml). It prints both, and it refuses a round due in less than 10 minutes or in more than 5 hours. So a public run names both before this lottery number exists, and then draws 1,000 protocols from this number.
+
+All rules of our second draw hold again, with three changes.
+
+- Each protocol plays twice and has to pass both times, with other random words in a second play
+- In this second play each level change strays as far as allowed, and a host takes a turn at our chip's memory every 36 clocks, as often as its port can, right where our program has to wait for it
+- This draw runs once. A part plays again only if GitHub loses its machine, with same commit and same round, and we say so here
+
+We publish its first result here, whatever comes out.
+
+| Commit | Round | Works | Stopped | Wrong | Planted mistakes noticed |
+|---|---|---|---|---|---|
+| not chosen yet | not chosen yet | not run yet | | | |
+
 ## Rules of our second draw
 
 We repaired our compiler after our first result, so 947 said nothing about our newest one. These rules were in [our repo](https://github.com/HHS-EC-Demons/asic2027/commit/a7b95a93) 49 minutes before their lottery number existed.
