@@ -31,6 +31,7 @@ module thread #(
     input  wire         load_seen,
     output reg          fill,       // registers of a copy still arrive, two at a time
     input  wire         fill_lag,   // add a clock that passed on their way
+    input  wire         sent,       // a copy of this thread is on its way
     output wire [171:0] ctx,
 
     // pipeline side
@@ -328,7 +329,7 @@ module thread #(
   wire [15:0] word = (hs == H_OUT) ? hr : 16'd0;  // next one to match, send or fill
 
   // finished gates stop clocks by these, a low one means that no register of its group moves
-  (* keep *)wire awake = alive | run | fill | near | wb_en | wb_yen;
+  (* keep *)wire awake = alive | run | fill | sent | near | wb_en | wb_yen;
   (* keep *)wire counts = awake | ~far;  // `ago` only
 
   always @(posedge clk or negedge rst_n) begin
@@ -375,10 +376,15 @@ module thread #(
       seen <= load_seen & ~load_fresh & ~t_moves & ~t_back;
       rc <= 3'd0;
     end else begin
-      ckd <= ck;
-      ind <= in;
-      swap <= wb_en & ((wb_dst == 4'd8) | (wb_dst == 4'd9));
-      seen <= t_back ? run : ~t_moves & (seen | run);
+      // nobody reads these without a thread
+      if (awake) begin
+        ckd <= ck;
+        ind <= in;
+        swap <= wb_en & ((wb_dst == 4'd8) | (wb_dst == 4'd9));
+        seen <= t_back ? run : ~t_moves & (seen | run);
+        dd <= (dd | drv_d) & ~act & ~fell;
+        cd <= (cd | drv_c) & ~act & ~fell;
+      end
       ago <= ago_n;
 
       // registers
@@ -449,8 +455,6 @@ module thread #(
 
       {dv, doe, cv, coe} <= {fell ? wv : dv_n, doe_n, cv_n, coe_n};
       if (dw) wv <= dv_n;
-      dd <= (dd | drv_d) & ~act & ~fell;
-      cd <= (cd | drv_c) & ~act & ~fell;
       if (wb_en && wb_dst == 4'd9) rc <= 3'd0;
 
       if (run & fire0 & ~gone & is_time & ~m_tape & (|ago)) late <= 1'b1;  // even if its claim fails
@@ -467,7 +471,7 @@ module thread #(
           pc <= h;
           rf <= 1'b0;
         end
-      end else if (wake) begin
+      end else if (wake & awake) begin
         w <= W_NONE;
         woke <= (w == W_SOLO) & wch[0];
         if (rf) str <= 1'b0;

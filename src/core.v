@@ -115,6 +115,10 @@ module core #(
   reg freed;  // `spare` has just grown
   wire [4:0] f_n;
 
+  // a copy is on its way from its parent
+  reg busy;            // until last pair has arrived
+  reg [3:0] from_tid;  // parent
+
   generate
     for (g = 0; g < N; g = g + 1) begin : slot
       wire mine = m_copy ? fill[g] : (m_tid == g[3:0]);  // all copies fill at once
@@ -142,6 +146,7 @@ module core #(
           .load_seen (seen[x_tid]),
           .fill      (fill[g]),
           .fill_lag  (fill_lag),
+          .sent      (busy & (from_tid == g[3:0])),
           .ctx       (ctxs[g*CW+:CW]),
           .x_here    (here),
           .x_wait    (x_wait),
@@ -204,9 +209,7 @@ module core #(
   reg [3:0] d_tid, d_hreg;
   // a copy sends registers of its parent down this pipeline, two at a time
   reg [2:0] cp;        // pair to send next, 0 once all 7 have left
-  reg busy;            // until last pair has arrived
   reg turn;            // last clock was not for a copy
-  reg [3:0] from_tid;  // parent
   reg from_spawn;      // which keeps its pending pin changes, as if a new thread saw these go out, while rivals share these
   wire sending = |cp;
   reg [8:0] d_pc;
