@@ -2,6 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """repeats every test our docs claim for finished gates, on any layout by its run of gds.yaml, needs gh with a login
 
+Tests come from one branch on GitHub. This has to hold the source this layout was made from and our workflows with
+their inputs host and most. It is the branch of this checkout, or the one named after `on`. A layout may come from
+any other branch, and go compares both sources before it starts a test.
+
 python3 tools/gates.py 52412428710                 # names all of them with their minutes, and starts none
 python3 tools/gates.py 52412428710 go              # starts them all at once
 python3 tools/gates.py 52412428710 go 8            # keeps its own runs to 8 runners, and ends once all have started
@@ -9,11 +13,8 @@ python3 tools/gates.py 52412428710 go on main      # takes tests of branch main
 python3 tools/gates.py 52412428710 table           # what each gave so far
 python3 tools/gates.py 52412428710 go 8 flash slow # only those with these words in their names, also for a list or a table
 
-Slow, typ and fast are corners whose delays gates take, and plain gates have none.
-Any branch may have made a layout. Tests come from a branch on GitHub, this checkout's own one without a name
-after `on`, and it has to hold this script's workflows and the source this layout was made from, so go compares
-both sources first. runs/gates_52412428710.json keeps numbers of runs. A second go leaves alone what passed or
-still runs, and starts again what failed or was cancelled.
+Slow, typ and fast are corners whose delays gates take, and plain gates have none. runs/gates_52412428710.json keeps
+numbers of runs, so a second go leaves alone what passed or still runs, and starts again what failed or was cancelled.
 """
 import concurrent.futures
 import json
@@ -74,9 +75,13 @@ def jobs(run):
     return [line.split("\t") for line in out.splitlines()]
 
 
+ENDED = set()
+
+
 def busy(run, n):
     """runners one run uses now, and all it may take until GitHub has named its jobs"""
-    if ask("api", f"repos/{REPO}/actions/runs/{run}", "--jq", ".status", tries=4).strip() == "completed":
+    if run in ENDED or ask("api", f"repos/{REPO}/actions/runs/{run}", "--jq", ".status", tries=4).strip() == "completed":
+        ENDED.add(run)                                          # never asked again, GitHub counts our questions
         return 0
     mine = jobs(run)
     return n if len(mine) <= n else min(n, sum(j[2] != "completed" for j in mine))
@@ -102,7 +107,7 @@ def go(layout, todo, file, most, branch):
         inputs = {"layout": layout} | inputs
         if most and flow in ("test", "bench") and n > 1:
             inputs["most"] = n = min(n, most // 2 or 1)         # a large one leaves room for others
-        while most and sum(busy(*one) for one in runs.values()) + n > most:
+        while most and sum(busy(*one) for one in runs.values()) > max(most - n, 0):
             time.sleep(60)
         said = ask("workflow", "run", f"{flow}.yaml", "-R", REPO, "--ref", branch, *(x for k, v in inputs.items() if v for x in ("-f", f"{k}={v}")))
         runs[name] = re.search(r"runs/(\d+)", said)[1], n
@@ -152,7 +157,7 @@ def main():
         _, branch = words[(at := words.index("on")):at + 2]
         del words[at:at + 2]
     else:
-        branch = subprocess.check_output(["git", "rev-parse", "--abbrev-ref", "HEAD"], text=True).strip()
+        branch = subprocess.check_output(["git", "-C", pathlib.Path(__file__).parent, "rev-parse", "--abbrev-ref", "HEAD"], text=True).strip()
     todo = [one for one in plan() if set(words) <= set(one[0].split())]
     if not todo:
         sys.exit("no test has all of these words")
@@ -168,4 +173,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except RuntimeError as said:
+        sys.exit(f"GitHub says {said}")
