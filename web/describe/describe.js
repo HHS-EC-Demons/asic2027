@@ -517,6 +517,10 @@ class Maker {
 
   // fields of a frame go out, due is a time for its first number if it has one of its own
   give(fields, due = 0, rest = null) {
+    if (this.tight && this.code.chains) {
+      this.chain(fields);
+      return;
+    }
     const say = (n, load, at) => {
       const left = rest;
       rest = null;
@@ -555,6 +559,41 @@ class Maker {
       else body(due);
       due = 0;
     }
+  }
+
+  // fields of a code whose bits differ in length, where a next number is loaded while a last mark before it stands
+  chain(fields) {
+    const rows = fields.map((f) => this.pieces(f).map((c, k) => (
+      [c[1] + c[2], this.sent.has(f) ? `ld y, ${this.sent.get(f)[k]}` : `mov y, ${this.constant(f, c)}`]))); // bits of a number and what loads it
+    const load = (f, n, text) => {
+      if (f) this.path.push({ kind: "need", field: f }); // a first number of this field
+      this.op(text);
+      if (n > 1) this.op(`mov x, ${n - 1}`);
+    };
+    this.path.push({ kind: "left", clocks: this.code.space });
+    let ready = false; // y holds a next number
+    fields.forEach((f, i) => {
+      const row = rows[i], after = row.slice(1).map((number) => [null, ...number]);
+      if (!ready) load(f, ...row[0]);
+      let top, done, path;
+      if (f.times) { // z counts down behind this
+        const [n, text] = row[0], at = text.lastIndexOf("+") + 1;
+        after.push([f, n, `${text.slice(0, at)}${parseInt(text.slice(at), 10) - 1}]`]);
+        top = this.name("word");
+        done = this.name("done");
+        if (this.s.words(f)[0] === 0) this.op(`beq z, 0, ${done}`);
+        ({ path } = this);
+        this.path = [];
+        this.lines.push(`${top}:`);
+      } else after.push(i + 1 < rows.length ? [fields[i + 1], ...rows[i + 1][0]] : null);
+      row.forEach(([n], k) => this.code.bits(n, () => after[k] && load(...after[k])));
+      ready = !f.times;
+      if (!f.times) return;
+      this.op(`dec z, ${top}`);
+      this.path = [...path, { kind: "loop", field: f, steps: this.path, first: 0 }];
+      this.lines.push(`${done}:`);
+    });
+    this.lose("p", "q", "x", "y");
   }
 
   // words of a field go out as one stream, so there is no time between two of these in which a next one has to be loaded
@@ -1141,7 +1180,7 @@ function delays(m, count) {
 function timing(m, counts) {
   const { s, code: { density } } = m, used = new Map();
   let count, made, took;
-  let behind = 0, ops = 0, host = false, queue = 0, worst = 0, { speed } = m, line = 0, start = 0, spawned = 0;
+  let behind = 0, ops = 0, host = false, queue = 0, worst = 0, { speed } = m, line = 0, start = 0, spawned = 0, left = null;
   const hurry = !m.code.patient(); // a host may take one turn at our memory, which costs a clock
   const spent = () => {
     const clocks = behind + 5 + 3 * ops + Number(host && hurry);
@@ -1196,10 +1235,13 @@ function timing(m, counts) {
       acts.turn({ first }, "a next bit is due");
       line += clocks;
     },
+    left({ clocks }) { // a next event is due so many clocks after one before
+      left = clocks;
+    },
     turn({ first }, what = "an answer may come") {
-      const clocks = spent();
-      if (first !== null && clocks > first) {
-        stop(`too fast, ${what} ${fixed(first)} clocks after one before and our program needs ${fixed(clocks)}`);
+      const clocks = spent(), due = first === "left" ? left : first;
+      if (due !== null && clocks > due) {
+        stop(`too fast, ${what} ${fixed(due)} clocks after one before and our program needs ${fixed(clocks)}`);
       }
       behind = 0;
     },
@@ -1259,9 +1301,10 @@ export function write(text, role) {
       const all = m.lines.join("\n"), poly = s.check?.kind === "crc" ? flip(s.check.poly, s.check.bits) : 0;
       return { text: `${all}\n`, prog: assemble(all), poly };
     } catch (e) {
-      if (e instanceof AsmError && e.message.includes("512")) stop(`too long, ${e.message}`);
-      if (!(e instanceof Limit)) throw e;
-      why ??= e;
+      const long = e instanceof AsmError && e.message.includes("512");
+      if (!long && !(e instanceof Limit)) throw e;
+      why ??= long ? new Limit(`too long, ${e.message}`) : e;
+      if (long && !way.tight) throw why;
     }
   }
   throw why;
