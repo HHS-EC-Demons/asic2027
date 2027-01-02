@@ -85,9 +85,15 @@ export function about(s) {
   };
 }
 
+// clocks each bit of a frame lasts if a tight program says it, or nothing if all last equally long
+function lasts(side, fields, values) {
+  const f = fields.find((g) => g.times?.[0]);
+  return side.spans(f ? values[f.name].length - f.times[1] : 0);
+}
+
 // one frame, its sender's clock may run slower by a share, and wire is where it begins to move
-export function placed(s, fields, values, slow = 0) {
-  const { parts, changes, long, lag, bit } = frame(s, fields, values), t = 1 / (1 - slow), own = fields === s.reply && s.wires.includes("back") ? "back" : "data";
+export function placed(s, fields, values, slow = 0, spans = null) {
+  const { parts, changes, long, lag, bit } = frame(s, fields, values, spans), t = 1 / (1 - slow), own = fields === s.reply && s.wires.includes("back") ? "back" : "data";
   return {
     wire: s.wires.indexOf(s.code === "clock" ? "clock" : own), lag: lag * t, long: long * t, bit: bit * t,
     parts: parts.map((p) => ({ ...p, from: p.from * t, to: p.to * t })), changes: changes.map(([at]) => at * t), levels: changes.map(([at, level]) => [at * t, level]),
@@ -247,8 +253,8 @@ export async function converse(cores, { draw, text = drawn(draw), learned = text
       const words = open(own.send).reduce((n, f) => n + mine[f.name].length * (f.bits > 16 ? 2 : 1), 0);
       for (let i = 0; i < 40 + 2 * words && heard.length === before; i++) yield 250;
       const [ask] = heard.splice(before), answer = ask && reply(s, ask, memory), same = (a, b) => String(a) === String(b);
-      const answers = ask && s.reply.length ? [placed(s, s.reply, answer, clocked ? 0 : pair.slow)] : [];
-      const frames = where([placed(s, s.send, said, 1 - 1 / scale), ...answers], waits ? at : 0), room = s.gap * frames[0].bit / 2;
+      const answers = ask && s.reply.length ? [placed(s, s.reply, answer, clocked ? 0 : pair.slow, lasts(sides[1], s.reply, answer))] : [];
+      const frames = where([placed(s, s.send, said, 1 - 1 / scale, lasts(sides[0], s.send, said)), ...answers], waits ? at : 0), room = s.gap * frames[0].bit / 2;
       const good = state === 0 && same(spoken(own.reply, got), spoken(own.reply, due)); // a wrong answer has no names which chip B knows
       const turn = {
         at: waits ? at : Math.round(frames[0].at - room), end: waits ? pair.clock : Math.round(last + room), state, frames,

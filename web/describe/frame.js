@@ -26,11 +26,19 @@ function inTime(s, value, bits) {
 }
 
 // a line and how many clocks it went, our chip counts whole ones for each level
+// a tight program has bits of two lengths, which spans tell one after another
 class Track {
-  constructor(s) {
+  constructor(s, spans) {
     const t = CLK / s.rate, bit = round(t), half = Math.floor(bit / 2);
-    this.unit = s.pulse ? (n) => round(n * t) : (n) => n * bit;
-    Object.assign(this, { s, half, other: bit - half, at: 0, level: Number(s.rest), changes: [], run: 0, last: -1 });
+    this.unit = s.pulse ? (n) => round(n * t) : spans ? (n) => this.next(n) : (n) => n * bit;
+    Object.assign(this, { s, spans, half, other: bit - half, at: 0, level: Number(s.rest), changes: [], run: 0, last: -1, seen: 0 });
+    this.bit = spans ? t : this.unit(1);
+  }
+
+  next(n) {
+    let all = 0;
+    for (; n > 0; n--) all += this.spans[this.seen++ % this.spans.length];
+    return all;
   }
 
   put(level, clocks) {
@@ -63,6 +71,7 @@ class Track {
     this.run = b === this.last ? this.run + 1 : 1;
     this.last = b;
     if (this.run !== most || (kind !== "equal" && b !== Number(kind === "ones"))) return;
+    if (this.spans) this.seen--; // it lasts as long as a bit before
     this.one(1 - b);
     Object.assign(this, { run: 1, last: 1 - b });
   }
@@ -79,8 +88,8 @@ class Track {
   }
 }
 
-export function frame(s, fields, values) {
-  const track = new Track(s), parts = [];
+export function frame(s, fields, values, spans = null) {
+  const track = new Track(s, spans), parts = [];
   const part = (name, value, draw) => {
     const from = track.at;
     draw();
@@ -95,5 +104,5 @@ export function frame(s, fields, values) {
   if (s.code !== "clock") track.put(Number(s.rest), 0); // a clocked wire may keep its last level until nobody drives
   // how long after its start a wire shows a first change, and a clock may take its first bit in a middle
   const lag = s.code !== "clock" ? track.changes[0][0] : s.kind === "first" ? track.other : 0;
-  return { parts, changes: track.changes, long: track.at, lag, bit: track.unit(1) };
+  return { parts, changes: track.changes, long: track.at, lag, bit: track.bit };
 }
