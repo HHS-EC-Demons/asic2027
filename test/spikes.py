@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """short pulses on pulled up wires, a real board showed 16 just before a rise and 5 at rest"""
 
+import os
 import random
 
 import cocotb
@@ -72,6 +73,6 @@ def on(*wires, **how):
 
     def begin(self, dut):
         start(self, dut)
-        Spikes(self, wires, 5, **how)
+        Spikes(self, wires, int(os.environ.get("FUZZ_SEED") or 5), **how)
 
     Chip.__init__ = begin
