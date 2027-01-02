@@ -30,10 +30,21 @@ module tb ();
   wire [7:0] uio_out;
   wire [7:0] uio_oe;
 
+  // levels at pins of our chip
+  wire [7:0] ui, uio;
+`ifdef EDGES
+  late moved[15:0] (
+      .in ({ui_in, uio_in}),
+      .out({ui, uio})
+  );
+`else
+  assign {ui, uio} = {ui_in, uio_in};
+`endif
+
   tt_um_hhs_asic2027 user_project (
-      .ui_in  (ui_in),    // Dedicated inputs
+      .ui_in  (ui),       // Dedicated inputs
       .uo_out (uo_out),   // Dedicated outputs
-      .uio_in (uio_in),   // IOs: Input path
+      .uio_in (uio),      // IOs: Input path
       .uio_out(uio_out),  // IOs: Output path
       .uio_oe (uio_oe),   // IOs: Enable path (active high: 0=input, 1=output)
       .ena    (ena),      // enable - goes high when design is selected
@@ -67,3 +78,19 @@ module pads (
       $dumpvars(1, pads);
     end
 endmodule
+
+`ifdef EDGES
+// each edge comes up to EDGES ps late by an amount of its own, so two wires which change at once do so apart
+module late (
+    input  wire in,
+    output reg  out
+);
+  real at, due = 0;
+  always @(in) begin
+    at = $realtime + $urandom_range(`EDGES) / 1000.0;
+    if (at <= due) at = due + 0.001;  // edges of one wire stay in order
+    due = at;
+    out <= #(at - $realtime) in;
+  end
+endmodule
+`endif

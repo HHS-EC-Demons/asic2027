@@ -27,3 +27,29 @@ async def keyboard_beside_pulses(dut, seed):
     for byte in 0x1C, 0xE0:
         await c.push(0, [byte])
         assert await h.receive() == byte
+
+
+@cocotb.test()
+async def pulse_before_each_fall(dut):
+    """a keyboard looks at its clock wire right before it pulls this wire low, and a pulse just then does not cut its byte"""
+    c = await fresh(dut)
+    b = Board(c)
+    h = ps2.Host(b)
+    cocotb.start_soon(b.run())
+    await c.run("ps2_device")
+    await Timer(200, "us")
+    early = 0
+
+    async def pulse():
+        while True:
+            await b.rise(ps2.CLK)
+            await Timer(40000 - early, "ns")        # its clock is high for 40 us
+            c.set_uio(ps2.CLK, 0)
+            await Timer(50, "ns")
+            c.set_uio(ps2.CLK, b.level[ps2.CLK])
+
+    cocotb.start_soon(pulse())
+    for early in range(40, 180, 10):
+        byte = early * 73 & 0xFF
+        await c.push(0, [byte])
+        assert await h.receive() == byte, early

@@ -17,7 +17,7 @@ import tempfile
 
 import equal
 from equal import EVERY, TRIES, group, stop
-from rules import settle
+from rules import follow, lend, settle
 
 # registers of our Hardcaml with another name in our Verilog, a wrong pair can only break a proof
 NAMES = {
@@ -72,7 +72,8 @@ def hardcaml(folder, text):
     return net
 
 
-def pair(gold, twin):
+def match(gold, twin):
+    """keys registers of our Hardcaml by what our Verilog calls them"""
     home = {name: flop for flop, at in gold.flops.items() for name in gold.names[at.q]}
     found = {}
     for flop, at in twin.flops.items():
@@ -84,9 +85,13 @@ def pair(gold, twin):
         if gold.flops[flop].first != at.first:
             stop(f"{flop} leaves reset with another level")
         found[flop] = at
-    if sooner := settle(gold, twin, found):  # our Hardcaml has none of these
-        print(len(sooner), "registers only in our Verilog have their rules,", group(sooner))
     twin.flops = found
+
+
+def pair(gold, twin):
+    match(gold, twin)
+    if sooner := settle(gold, twin, twin.flops):  # our Hardcaml has none of these
+        print(len(sooner), "registers only in our Verilog have their rules,", group(sooner))
 
 
 def below(slots, gold, *others):
@@ -128,14 +133,31 @@ def compare(gold, twin, slots=16):
     return results, opens
 
 
-def stand_in(gold, net, slots):
+def partners(gold, *layout):
+    """which register of our Verilog each flip-flop of a layout holds"""
+    gate, _ = equal.layout(*layout)
+    gold.merge()
+    found = equal.named(gold, gate)
+    equal.tie(gold, gate, found)
+    gold.doubt()
+    equal.told(gold, gate, found)
+    return found
+
+
+def stand_in(gold, net, slots, found):
     """our Hardcaml takes a place our Verilog has in equal.py, and gates may give any level to a memory which is off"""
+    print(len(lend(net, gold)), "registers only in our layout have their rules")
     for flop, at in net.flops.items():
         net.names[at.q] += gold.names[gold.flops[flop].q]  # a layout keeps some of these on its wires
     tie, told = equal.tie, equal.told
 
+    def named(net, _):
+        home = {name: flop for flop, at in net.flops.items() for name in net.names[at.q]}
+        return {flop: home[name] for flop, name in found.items() if name in home}
+
     def tied(*sides):
         tie(*sides)
+        follow(*sides[:2])
         below(slots, *sides[:2])
 
     def paired(*sides):
@@ -147,7 +169,7 @@ def stand_in(gold, net, slots):
                 net.sure[net.outs[name]] = net.add([net.sure.get(bit, "1"), net.outs[f"{ram}.A_MEN[0]"]], 0b1000)
         return ends
 
-    equal.source, equal.tie, equal.told = lambda _: net, tied, paired
+    equal.source, equal.named, equal.tie, equal.told = lambda _: net, named, tied, paired
 
 
 def count(text):
@@ -159,10 +181,11 @@ def main(folder, path, *layout):
     slots = count(text)
     gold, twin = verilog(folder, slots), hardcaml(folder, text)
     print(slots, "slots,", len(gold.flops), "registers in our Verilog and", len(twin.flops), "in our Hardcaml")
-    pair(gold, twin)
     if layout:
-        stand_in(gold, twin, slots)
+        match(gold, twin)
+        stand_in(gold, twin, slots, partners(verilog(folder, slots), *layout))
         return equal.main(folder, *layout)
+    pair(gold, twin)
     results, opens = compare(gold, twin, slots)
     if not equal.known(gold, opens, slots):
         stop("no proof that every level is known")

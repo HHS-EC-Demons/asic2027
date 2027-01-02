@@ -6,6 +6,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 import spi_kinds
+import uart
 from board import Board
 from chip import CLK_PS, fresh
 
@@ -31,9 +32,9 @@ async def display(dut, half):
     for size in (1, 5, 17):
         words = [rnd.getrandbits(8) | 0x100 for _ in range(size)]
         words[0] = 0x2A
-        await c.push(0, words[:-1] + [words[-1] | 0x200])
+        await uart.feed(c, 0, words[:-1] + [words[-1] | 0x200])
         want += [(w >> 8, w & 255) for w in words]
-    await c.push(0, [0x0DA, 0x600])
+    await uart.feed(c, 0, [0x0DA, 0x600])
     assert await c.drain(1, 1) == [0x7C]
     await c.push(0, [0x0DC, 0x600, 0x111, 0x222])
     assert await c.drain(1, 1) == [0xF0]

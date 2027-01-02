@@ -7,8 +7,6 @@
   reg past = 1'b0;
   always @(posedge clk) past <= rst_n;
 
-  always @* assume (h_id < N);
-
   integer a, b;
   reg [N-1:0] fam_is;
 
