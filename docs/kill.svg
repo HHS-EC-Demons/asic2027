@@ -17,7 +17,7 @@
 <text x="279" y="154" text-anchor="middle" fill="#9dbcab">compares this</text>
 <text x="279" y="172" text-anchor="middle" fill="#9dbcab">level</text>
 <path d="M320 104H378M414 104H440" fill="none" stroke="#ff7d5c" stroke-width="2.2" stroke-linejoin="round"/>
-<text x="349" y="95" text-anchor="middle" fill="#ff7d5c">false</text>
+<text x="349" y="123" text-anchor="middle" fill="#ff7d5c">false</text>
 <path d="M378 93h-14V60" fill="none" stroke="#e6f2ea" stroke-width="2.2" stroke-linejoin="round"/>
 <text x="364" y="52" text-anchor="middle" fill="#e6f2ea">a rival is left</text>
 <path d="M378 84h16a20 20 0 0 1 0 40h-16z" fill="#14382a" stroke="#ff7d5c" stroke-width="2"/>
@@ -64,6 +64,6 @@
 <path d="M206 371H523V389H910" fill="none" stroke="#e6f2ea" stroke-width="2.6" stroke-linejoin="round"/>
 <path d="M206 411H627V429H910" fill="none" stroke="#ff7d5c" stroke-width="2.6" stroke-linejoin="round"/>
 <path d="M206 451H731V469H910" fill="none" stroke="#ffb43a" stroke-width="2.6" stroke-linejoin="round"/>
-<text x="640" y="419" text-anchor="start" fill="#ff7d5c">wrong copy is gone</text>
+<text x="640" y="419" text-anchor="start" fill="#ff7d5c">copy is gone</text>
 <text x="744" y="459" text-anchor="start" fill="#ffb43a">answer is out</text>
 </svg>
