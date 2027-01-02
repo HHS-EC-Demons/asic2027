@@ -55,3 +55,6 @@ puts "LIMIT end end"
 foreach corner {slow typ fast} {
   if { [catch { puts "SLACK $corner [worst_slack -max -corner $corner] [worst_slack -min -corner $corner]" } why] } { puts "no slack, $why" }
 }
+puts "ENDS fast"
+if { [catch { report_checks -path_delay min -corner fast -group_path_count 8 -format end } why] } { puts "no ends, $why" }
+puts "ENDS end"
