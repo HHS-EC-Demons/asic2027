@@ -25,6 +25,7 @@ FAULTS = [
     ("an answer comes as late as it may", "describe", "min(aim, b + 0.25 - loose)", "aim"),
     ("a tape plays before anyone listens", "describe", "play[::-1] if c.marked else play", "play"),
     ("a first half of a bit is heard late", "lines", "- AFTER[self.pace]), first + last", "), first + last"),
+    ("a frame without words keeps a mark of its lead", "describe", "self.code.marks()", "pass"),
     ("a word of pulses comes from an old place", "describe", "{int(at) - 1}]", "{int(at)}]"),
     ("a jump between pulses takes no time", "lines", "ways[0][1] - 3", "ways[0][1]"),
     ("each pulse has one space", "lines", 'b.op(f"mov p, {space}")', 'b.op(f"mov p, {s0}")'),
