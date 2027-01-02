@@ -22,4 +22,5 @@ if { [info exists env(VCD)] } {
 } else {
   report_worst_slack -max -digits 3
   report_worst_slack -min -digits 3
+  if { [catch { source power/tree.tcl } why] } { puts "CLOCK unknown, $why" }
 }
