@@ -77,9 +77,21 @@ We have four draws of 1,000 by now, two above, [one learned by ear](learn.md) an
 | pulses | loads a next number beside a last mark, and keeps a loop over bits free of jumps | 15 |
 | clocks | behind a clock, prepares constants early and sends words as one stream while a clock waits | 6 |
 
-Each row counts protocols which gained programs for both sides once this repair came on top of all above. 100 of 180 have both now, 80 still stop, and all others keep each program word for word. None of our draws is blind for us any more, so 947 and 962 stay our counts for protocols nobody had seen.
+Each row counts protocols which gained programs for both sides once this repair came on top of all above, 100 of 180 in all. None of our draws is blind for us any more, so 947 and 962 stay our counts for protocols nobody had seen.
 
-Of 80 which still stop, 42 need a next bit before our chip has one ready, 39 of these behind a clock of another chip. In 16 no sample fits between two level changes, in 15 an answer is due before our program has caught up, in 5 a long level would end too far off, and in 2 our program falls behind with each frame.
+### A host which asks at a bad moment
+
+A host may use memory while a program runs, and a turn costs this program one clock if both want memory at once. Two turns come [at least 36 clocks apart](../formal/apart.sby), so a long stretch of a program may meet several. Our compiler counted one turn for a tight program, and let a level of a simple one begin 9 clocks late. Some fast lines have less room, and a clock of another chip waits for nobody.
+
+So we built a worst host. It asks right where our program uses memory, as often as its port can, while each level change of another side strays as far as allowed. Beside this host programs for [10 of 130 protocols](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53305786357) with least room went wrong, and [mistakes.md](mistakes.md) tells why.
+
+Now our compiler counts each turn which fits into a stretch, and each clock a second thread of ours may take. 4 of 100 from above lose a side this way, and 3 others of all 4,000 do too. 22 more have another program for a side, and all others keep each program word for word. So 3,913 of 4,000 have programs for both sides now.
+
+Of 87 which stop, 48 need a next bit before our chip has one ready, 43 of these behind a clock of another chip. In 16 no sample fits between two level changes, in 15 an answer is due before our program has caught up, in 5 a long level would end too far off, and in 3 our program falls behind with each frame.
+
+We then played 804 programs for 416 protocols, each one which had changed and those with least room, and 761 devices with a second thread. Each played [160 times beside this host](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53317166568), 80 of these with level changes as far off as allowed, and none went wrong.
+
+### Distances and practice
 
 How near may a sample stand to a level change? [`margin.py`](../invented/margin.py) measures this on our Verilog, with programs which have fallen behind and hear from tape.
 
