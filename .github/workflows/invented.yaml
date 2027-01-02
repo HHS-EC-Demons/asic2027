@@ -61,6 +61,30 @@ jobs:
           name: part${{ matrix.part }}
           path: part*.json
 
+  before:                       # and what our compiler of an older commit did with these
+    needs: play
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    env:
+      OLDER: 1d13df131fa127862b06e8bb7fece29e86ee3005
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: bench
+          path: invented/obj
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part*
+          merge-multiple: true
+      - run: |
+          chmod +x invented/obj/bench
+          git fetch -q --depth 1 origin $OLDER
+          mkdir older && git archive FETCH_HEAD tools | tar -x -C older
+          cat part*.json > results.json
+          python3 -u invented/before.py results.json older/tools
+
   table:
     needs: play
     if: ${{ !cancelled() }}
