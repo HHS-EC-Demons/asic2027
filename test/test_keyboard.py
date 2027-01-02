@@ -39,10 +39,9 @@ class Desk:
         self.c, self.b = c, Board(c)
         self.b.pull[0] = 0
         self.k = Keyboard(self.b, self.half, r)
-        self.k.log = "log" in PLANT
+        self.k.log, self.k.gone = "log" in PLANT, not plugged
         cocotb.start_soon(self.b.run())
-        if plugged:
-            cocotb.start_soon(self.k.run())
+        cocotb.start_soon(self.k.run())
         await c.frame(10, addr=0, words=[0x14, 0, 0xA001, 0])
         self.size = await start_all(c, *plan)
         if "entry" in PLANT:
@@ -97,6 +96,17 @@ class Desk:
             await Timer(20, "us")
             assert now() - since < 60e9, f"{len(self.got)} of {len(self.said.want)} reports came"
 
+    def light(self, v=None):
+        """a host sets new lights, which an old keyboard has in another order"""
+        v = self.r.randrange(8) if v is None else v
+        self.wish.append(v)
+        self.lit = v << 1 & 6 | v >> 2
+
+    async def heard(self):
+        """until a keyboard shows these lights and has said all it had to say"""
+        while self.wish or self.k.lights != self.lit or self.k.codes or self.k.answers or self.k.waits:
+            await Timer(50, "us")
+
     async def press(self, key):
         self.said.press(key)
         self.k.press(key)
@@ -141,26 +151,24 @@ async def every_key(dut):
 
 @cocotb.test(timeout_time=100, timeout_unit="ms")
 async def many_at_once(dut):
-    """up to ten keys at once in any order, with repeats, broken bytes, new lights and restarts"""
+    """up to ten keys at once in any order, with repeats, broken bytes, new lights at any time, lost codes and restarts"""
     d = Desk(dut, "chords", 3, 10)
     await d.begin()
-    r, k, held, seen = d.r, d.k, [], []
+    r, k, held, lights = d.r, d.k, [], 0
     k.wrong = 0.05
     names = [n for n in NAMES if n not in MODS]
     for i in range(70):
-        if i == 0 or r.random() < 0.06:
-            d.wish.append(r.randrange(8))
-            seen.append(d.wish[0] << 1 & 6 | d.wish[0] >> 2)
+        if i == 0 or r.random() < 0.1:
             k.refuse = r.randrange(3)
-            while k.lights != seen[-1] or k.codes or k.answers:
-                await Timer(50, "us")
-        if r.random() < 0.03:
+            d.light()
+            lights += 1
+            if r.random() < 0.5:
+                await d.heard()
+        if r.random() < 0.04:
             await d.room(0)
-            k.restart()
+            r.choice((k.restart, k.overrun))()
             d.said.restart()
             held.clear()
-            while k.lights != seen[-1] or k.codes or k.answers:
-                await Timer(50, "us")
         if len(held) == 10 or held and r.random() < 0.42:
             await d.release(held.pop(r.randrange(len(held))))
             continue
@@ -174,8 +182,9 @@ async def many_at_once(dut):
                 k.repeat(key)
     while held:
         await d.release(held.pop())
+    await d.heard()
     await d.done()
-    d.tell(f"{len(seen)} light bytes")
+    d.tell(f"{lights} light bytes")
 
 
 @cocotb.test(timeout_time=100, timeout_unit="ms")
@@ -200,22 +209,31 @@ async def host_looks_away(dut):
 
 
 @cocotb.test(timeout_time=100, timeout_unit="ms")
-async def plugged_in_late(dut):
-    """a host sets lights before any keyboard is there, and one which comes later hears about them"""
-    d = Desk(dut, "late", 3, 10)
+async def plug_comes_and_goes(dut):
+    """lights change while no keyboard is there, and later somebody pulls its plug half way through a byte with keys held down"""
+    d = Desk(dut, "plug", 3, 10)
     await d.begin(False, [(n, swaps, {**own, "LIMIT": 6000} if n == "ps2_host" else own) for n, swaps, own in PLAN])
-    for light in d.r.sample(range(1, 8), 3):
-        d.wish.append(light)
+    for v in d.r.sample(range(1, 8), 3):
+        d.light(v)
         await Timer(d.r.randrange(200, 1500), "us")
+    for _ in range(3):
+        d.k.restart()
+        await d.heard()
+        keys = d.r.sample([n for n in NAMES if n != "pause"], 4)
+        for key in keys[:3]:
+            await d.press(key)
+        await d.room(0)
+        d.k.press(keys[3])
+        await Timer(d.r.randrange(8, 60), "us")
+        d.k.gone = True
+        d.said.restart()
+        await d.room(0)
     d.k.restart()
-    cocotb.start_soon(d.k.run())
-    while d.k.codes or d.k.answers or not d.k.lights:
-        await Timer(50, "us")
-    assert d.k.lights == light << 1 & 6 | light >> 2
+    await d.heard()
     await d.press("a")
     await d.release("a")
     await d.done()
-    d.tell("plugged in late")
+    d.tell("a plug out 3 times")
 
 
 @cocotb.test(timeout_time=100, timeout_unit="ms")
@@ -228,9 +246,8 @@ async def at_real_rate(dut):
         cocotb.start_soon(d.delays())
     k = d.k
     k.restart()
-    d.wish.append(2)
-    while k.lights != 4:
-        await Timer(100, "us")
+    d.light(2)
+    await d.heard()
     await d.press("shift")
     await d.press(r.choice("abcdefghijklmnopqrstuvwxyz"))
     k.repeat(list(k.up)[-1])
@@ -243,8 +260,7 @@ async def at_real_rate(dut):
     await d.room(0)
     k.restart()
     d.said.restart()
-    while k.lights != 4:
-        await Timer(100, "us")
+    await d.heard()
     await d.press("enter")
     await d.release("enter")
     await d.done()
