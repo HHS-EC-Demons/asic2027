@@ -37,6 +37,8 @@
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.12,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.18,
   "REPAIR_HOLD_SETUP_MARGIN": 0.8,
+  "//": "Cells move for shorter wires once hold repair is done",
+  "IMPROVE_REPAIRED": true,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
   "RUN_LINTER": 1,
