@@ -92,12 +92,19 @@ class Line:
                         f"{off / self.t:.2f} bits in {bits + 0.5:.0f} bits without a level change")
         return 0.3 * self.t - off
 
+    def bounds(self, p, most, more):
+        """whole clocks from an edge to a first sample, more than one and fewer than another, if each next one comes p later
+
+        a level lasts up to `most` bits, and if `more` a next sample belongs to another level"""
+        t, e = self.t, self.s.error
+        return (max(ceil(k * t * (1 + e) + 0.2 * t) - k * p for k in range(1, most + more)),
+                min(floor((k + 1) * t * (1 - e) - 0.2 * t) - k * p for k in range(most)))
+
     def aim(self, most, more):
-        """picks p and q so that our tape may play fast, a level lasts up to `most` bits, and if `more` a next sample belongs to another level"""
-        t, e, best = self.t, self.s.error, None
-        for p in (floor(t), floor(t) + 1):
-            soon = max(ceil(k * t * (1 + e) + 0.2 * t) - k * p for k in range(1, most + more))
-            last = min(floor((k + 1) * t * (1 - e) - 0.2 * t) - k * p for k in range(most))
+        """picks p and q so that our tape may play fast"""
+        best = None
+        for p in (floor(self.t), floor(self.t) + 1):
+            soon, last = self.bounds(p, most, more)
             pace, q = self.between(soon, last)
             if best is None or (pace, last - soon) > best[0]:
                 best = (pace, last - soon), p, q
@@ -110,6 +117,10 @@ class Line:
             if soon + 1 <= last - after:
                 return speed, (soon + 1 + last - after) // 2
         return 0, (soon + last) // 2
+
+    def away(self, at, last):
+        """a sample of a simple program, or sooner if a next level change would come too close to it on our tape"""
+        return min(at, last - AFTER[self.speed()])
 
     def still(self):
         """bits a frame may stay at rest, within and at its end, 0 if nobody knows"""
@@ -363,6 +374,7 @@ class Plain(Line):
         if not self.b.tight:
             self.whole(self.T, self.t, self.t)
             self.whole(run * self.T, run * self.t, self.t)
+            self.q = self.away(self.q, self.bounds(self.T, run, True)[1])
             return
         self.aim(run, True)
         self.mixed_in, self.mixed_out = not self.pace, self.even([self.T] * run, run) > 0
@@ -533,6 +545,8 @@ class Halves(Line):
             t, e = self.t, self.s.error
             self.pace, self.p = self.between(ceil(t / 2 * (1 + e) + 0.1 * t), floor(t * (1 - e) - 0.1 * t))
             self.q = round(1.25 * t) - self.p       # an edge is missing if it is so late, wherever a sample stands
+        else:
+            self.p = self.away(self.p, floor(self.t * (1 - self.s.error) - 0.1 * self.t))
 
     def room(self):
         return self.t * (0.15 - 0.75 * self.s.error) - 0.5
@@ -615,18 +629,20 @@ class Uart(Line):
         self.ahead = self.T
         self.want = self.low
         n = self.s.char + (self.s.parity is not None) + 1       # samples after a first one, in whole clocks
-        if self.b.tight:
-            self.aim(n + 1, False)
-        self.tail = (n + self.s.stop) * self.t - self.q - n * self.p
         self.density = 1 / self.t
         self.out = "p: putn" if self.low else "p: put"
         self.pause = (self.s.stop + 1) * self.t
         run = self.still()[1]
         if self.b.tight:
+            self.aim(n + 1, False)
             self.ways()
         else:
             self.whole(self.T, self.t, self.t)
             self.whole(run * self.T, run * self.t, self.t)
+            # a last sample is for a stop bit, and a next character begins behind all of these
+            last = floor((n + self.s.stop) * self.t * (1 - self.s.error) - 0.2 * self.t) - n * self.p
+            self.q = self.away(self.q, min(self.bounds(self.p, n, True)[1], last))
+        self.tail = (n + self.s.stop) * self.t - self.q - n * self.p
 
     def ways(self):
         """delays for a start bit, for parts of a character and for stop bits, so that no level is too long or too short"""
@@ -732,6 +748,7 @@ class Pulse(Line):
         self.sends = [round(k * t) for k in s.pulse]
         for k in (*s.pulse, *s.lead):
             self.whole(round(k * t), k * t, t)
+        self.sample = self.away(self.sample, floor((a + 2 * self.near) * t * (1 - s.error) - 0.2 * t))
         most = max(m0 + s0, m1 + s1) if self.by_mark else max(s0, s1) + max(m0, s.stop)
         self.pause = max(most * (1 + s.error) * t - self.sample + self.level * t / 2, (s.stop + 0.5) * t)
         self.density = 2 / (min(m0 + s0, m1 + s1) * t)
