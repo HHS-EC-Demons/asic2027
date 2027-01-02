@@ -21,6 +21,7 @@ module thread #(
     input wire        act,     // may touch real wires
 
     // take over this slot, either clean or to be filled with a copy of another thread
+    input  wire         near,       // this clock may take free slots, known sooner than `load`
     input  wire         load,
     input  wire         load_fresh,
     input  wire [  3:0] load_x,
@@ -325,6 +326,10 @@ module thread #(
   wire [15:0] dr_n = (samp & ~sk_now & (rem != 5'd0)) ?
                      ((dr & ~dr_mask) | (dr_mask & {16{bit_in}})) : dr;
   wire [15:0] word = (hs == H_OUT) ? hr : 16'd0;  // next one to match, send or fill
+
+  // finished gates stop clocks by these, a low one means that no register of its group moves
+  (* keep *)wire awake = alive | run | fill | near | wb_en | wb_yen;
+  (* keep *)wire counts = awake | ~far;  // `ago` only
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
