@@ -48,6 +48,7 @@ class Line:
     held = "io"             # where bits wait which have to come in
     marked = False          # our tape starts at an end of a frame, before a wire is free
     mixed_in = mixed_out = False    # bits alternate between two delays
+    spare = 9               # clocks a level may still be off
     pace = None             # highest speed of our tape, if a program counts each clock, or 0 if no sample fits
 
     def __init__(self, b, s, hear, talk):
@@ -70,6 +71,7 @@ class Line:
         if off > most:
             raise Limit(f"too fast, a level of {wanted:.2f} clocks lasts {ours} on our chip, "
                         f"which counts whole ones, and may be off by {most:.2f}")
+        self.spare = min(self.spare, most - off)
 
     def even(self, steps, most):
         """clocks by which any level of up to so many bits is further off than a receiver stands, if bits last so long on our chip"""
@@ -107,6 +109,10 @@ class Line:
             if soon + 1 <= last - after:
                 return speed, (soon + 1 + last - after) // 2
         return 0, (soon + last) // 2
+
+    def patient(self):
+        """whether a level may begin a clock late"""
+        return not self.b.tight and self.spare >= 1
 
     def still(self):
         """bits a frame may stay at rest, within and at its end, 0 if nobody knows"""
@@ -350,6 +356,7 @@ class Plain(Line):
         self.off = {"in": 0, "out": 0}      # clocks bits of a frame have taken too many so far
         run = self.longest()
         if not self.b.tight:
+            self.whole(self.T, self.t, self.t)
             self.whole(run * self.T, run * self.t, self.t)
             return
         self.aim(run, True)
@@ -519,6 +526,7 @@ class Halves(Line):
         if self.b.tight:            # a sample stands between two edges half a bit apart
             t, e = self.t, self.s.error
             self.pace, self.p = self.between(ceil(t / 2 * (1 + e) + 0.1 * t), floor(t * (1 - e) - 0.1 * t))
+            self.q = round(1.25 * t) - self.p       # an edge is missing if it is so late, wherever a sample stands
 
     def room(self):
         return self.t * (0.15 - 0.75 * self.s.error) - 0.5
@@ -605,6 +613,7 @@ class Uart(Line):
         if self.b.tight:
             self.ways()
         else:
+            self.whole(self.T, self.t, self.t)
             self.whole(run * self.T, run * self.t, self.t)
 
     def ways(self):
@@ -721,7 +730,8 @@ class Pulse(Line):
         return max(s.pulse[1], s.pulse[3], *s.lead[1:]), 0 if s.stop else max(s.pulse[1], s.pulse[3])
 
     def room(self):
-        return (self.near - 0.2) * self.t - self.sample * self.s.error - 0.5
+        lead = [(n * (0.25 - self.s.error) - 0.2) * self.t - 0.5 for n in self.s.lead]      # see hold
+        return min([(self.near - 0.2) * self.t - self.sample * self.s.error - 0.5, *lead])
 
     def due(self):
         m0, s0, m1, s1 = self.s.pulse
@@ -934,6 +944,7 @@ class Clocked(Line):
         self.each, self.out = f"{self.take}: get", f"{self.shift}: put"
         self.ahead = self.T
         self.whole(self.T - self.T // 2, self.t / 2, self.t / 2)
+        self.spare = 9          # a bit changes with an edge of this clock
         self.density = 3 / self.t
         self.tail = 0
         self.hold = max(2, round(0.92 * self.T) - 3)    # a last bit lasts so long, and 3 clocks go by on both ways
