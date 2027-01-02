@@ -17,6 +17,14 @@ LOOK = """
 import sys; sys.path.insert(0, "formal"); import equal
 net = equal.source(sys.argv[1]); net.merge(); equal.tie(net, net, {}); net.doubt()
 opens = {n: net.sure[at] for n, (at, _) in net.want.items() if at in net.sure}
+spot = {}
+same = equal.same
+def telling(inputs, **sides):
+    good = same(inputs, spot, **sides)
+    if spot:
+        print("high are", *sorted(n for n, v in spot.items() if v and any(w in n for w in ("x_", "tid", "d_v", "die", "root", "host")))[:80])
+    return good
+equal.same = telling
 if not equal.known(net, opens, 14): equal.stop("no proof")
 print("PROVED every level known and every rule kept")
 """
@@ -32,5 +40,7 @@ for name, was, now in FAULTS:
     run = subprocess.run([sys.executable, "-c", LOOK, "broken"], capture_output=True, text=True)
     last = ((run.stdout + run.stderr).strip().splitlines() or ["nothing"])[-1][:200]
     print(name, "|", run.returncode, "|", last, flush=True)
-    bad += (run.returncode == 0) != (not was)
+    if (run.returncode == 0) != (not was):
+        print("\n".join((run.stdout + run.stderr).splitlines()[-30:]))
+        bad += 1
 sys.exit(f"{bad} of these went wrong" if bad else 0)
