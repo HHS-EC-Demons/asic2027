@@ -98,6 +98,13 @@ tight9 7960
 tight9 18985
 tight9 10935
 tight10 11815
+# a short last level of a lead, and a jump in a short space
+pulse2 6278
+pulse2 15108
+pulse2 9812
+pulse2 1798
+pulse3 8373
+pulse3 4897
 # clocked devices whose words go out as one stream
 clock1 133
 clock1 505
