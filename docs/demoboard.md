@@ -28,7 +28,7 @@ Before a first check this script lets each wire keep a level for a moment, so a 
 
 ## Tests before a chip exists
 
-MicroPython 1.29.0 and Tiny Tapeout's own library run these files on GitHub, and only what lies below both is ours, a few lines in place of pins, one state machine and a clock, joined to our Verilog. All 11 checks pass there at 60 MHz, and `sweep` passes at each step up to 75 MHz, [run 52630939964](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52630939964).
+MicroPython 1.29.0 and Tiny Tapeout's own library run these files on GitHub, and only what lies below both is ours, a few lines in place of pins, one state machine and a clock, joined to our Verilog. All 11 checks pass there at 60 MHz, and `sweep` passes at each step up to 75 MHz, [run 53336257922](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53336257922).
 
 We also broke this board and this chip in 17 ways, one at a time, such as an output which stays low, a switch left on, a memory bit which stays low or a chip which fails above 72 MHz. Each time a check failed which looks at this part, or our script stopped and named what is wrong.
 
@@ -61,7 +61,7 @@ demoboard/fpga/build.sh                               # makes a design file, nee
 python3 demoboard/pack.py small                       # puts nine checks into one file
 ```
 
-[`back.py`](../demoboard/fpga/back.py) reads a circuit back from this finished design file. Our source with 2 threads and this circuit both pass nine checks behind MicroPython and Tiny Tapeout's library, [run 52634719014](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52634719014). `names` and `digits` need more threads.
+[`back.py`](../demoboard/fpga/back.py) reads a circuit back from this finished design file. Our source with 2 threads and this circuit both pass nine checks behind MicroPython and Tiny Tapeout's library, [run 52634719014](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52634719014). `names` and `digits` need more threads. Our final source passes all nine both ways too, [run 53338547089](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53338547089).
 
 On December 31, 2026, 23:41 UTC, this same design file, sha256 `51a988f75e30fc23a42e8034dc9a93e826387cc1e7b62b018d4aae78e4656a84`, went to [a real demo board](https://tinytapeout.fpgas.online/board/fpga-4/) which fpgas.online lends for free. All nine checks passed at a first try, and here is [our raw log](bench/small_20261231_234146.log).
 
