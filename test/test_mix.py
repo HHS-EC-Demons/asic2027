@@ -218,8 +218,9 @@ class Mix(Talks):
         while self.more() or self.wishes:
             data = some(r, r.randrange(1, 4))
             at = r.choice(own[:len(own) - len(data) + 1])
-            if self.wish:
-                at, data = self.wish[0]
+            wish = self.wish[:1]
+            if wish:
+                at, data = wish[0]
             for i, v in enumerate(data):
                 regs.begin(at + i, v)
             await ctrl.start()
@@ -228,7 +229,7 @@ class Mix(Talks):
             await ctrl.stop()
             for i in range(len(data)):
                 regs.end(at + i)
-            self.wish.clear()
+            del self.wish[:len(wish)]               # one which came meanwhile has to wait
             at, since = r.choice(firsts), now()
             await ctrl.start()
             assert await ctrl.write(0xA0) and await ctrl.write(at)
