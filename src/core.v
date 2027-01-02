@@ -432,13 +432,15 @@ module core #(
   // some need no look at rivals, so these arrive sooner than x_ok
   wire x_tape = ~b_in & y_tape & t_solo;
 
+  // less, by halves
+  wire under = (x_a[15:8] < x_b[15:8]) | ((x_a[15:8] == x_b[15:8]) & (x_a[7:0] < x_b[7:0]));
   reg cond;
   always @* begin
     case (x_insn[28:26])
       3'd0: cond = (x_a == x_b);
       3'd1: cond = (x_a != x_b);
-      3'd2: cond = (x_a < x_b);
-      3'd3: cond = (x_a >= x_b);
+      3'd2: cond = under;
+      3'd3: cond = ~under;
       3'd4: cond = x_a[x_b[3:0]];
       3'd5: cond = ~x_a[x_b[3:0]];
       3'd6: cond = (x_a != 16'd1);
