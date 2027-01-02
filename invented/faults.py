@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """plants a fault in our compiler, one at a time, and our bench has to notice each
 
-every fault goes into a part which only tight programs use, and protocols of again.txt whose programs change are played
-ends with an error if all plays of a faulty compiler go well
+protocols of again.txt whose programs change with a fault are played, a few times each with level changes as far off as allowed
+ends with an error if all plays of a faulty compiler go well, or if one without a fault goes wrong
 """
 
 import os
@@ -11,12 +11,17 @@ import sys
 import types
 from concurrent.futures import ThreadPoolExecutor
 
+PLAYS = 8
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
 import draw                         # noqa: E402
 import run                          # noqa: E402
 
 FAULTS = [
+    ("none", ""),
+    ("a host takes no turn of ours", "describe", "hurry = not m.code.patient()", "hurry = False"),
+    ("a slow edge is a missing one", "lines", "self.q = round(1.25 * t) - self.p", "self.q = round(t / 2)"),
+    ("a lead is read at full speed", "lines", "for n in self.s.lead]      # see hold", "for n in ()]"),
     ("a sample stands behind a level change", "lines", "return speed, (soon + 1 + last - after) // 2", "return speed, last + 2"),
     ("a character has one delay", "lines", 'self.at["pq"[i % 2]]) for i, k', 'self.at["p"]) for i, k', '[(k, "pq"[i % 2]', '[(k, "p"'),
     ("a check has no bits to compare", "lines", 'if "ismatch" in self.each:', "if False:"),
@@ -61,20 +66,28 @@ def program(describe, text, role):
         return None
 
 
+def outcome(r):
+    """what goes wrong in one play"""
+    return [r[role] for role in run.ROLES if r.get(role)]
+
+
 def main():
     with open(os.path.join(HERE, "again.txt")) as f:
-        texts = [draw.text(draw.draw(seed, int(i))) for seed, i in (line.split() for line in f if line.startswith("hard "))]
-    right = [[program(run.describe, text, role) for role in run.ROLES] for text in texts]
+        rows = [line.split() for line in f if not line.startswith("#")]
+    sheets = [(int(row[1]), draw.text(draw.draw(row[0], int(row[1])))) for row in rows if len(row) == 2]
+    right = [[program(run.describe, text, role) for role in run.ROLES] for _, text in sheets]
+    os.environ["WORST"] = "1"
     bad = False
     for what, file, *changes in FAULTS:
         run.describe = compiler(file, *changes)
         run.Limit = run.describe.Limit
-        todo = [text for text, want in zip(texts, right)
-                if any(got and got != old for got, old in zip((program(run.describe, text, role) for role in run.ROLES), want))]
+        todo = [sheet for sheet, want in zip(sheets, right) if not file or
+                any(got and got != old for got, old in zip((program(run.describe, sheet[1], role) for role in run.ROLES), want))]
+        plays = [(k, text) for i, text in todo for k in [i, *range(PLAYS)]]
         with ThreadPoolExecutor(os.cpu_count()) as pool:
-            wrong = sum(run.verdict(r) == "wrong" for r in pool.map(lambda text: run.bench(0, text, {}), todo))
-        print(f"{what}, {wrong} of {len(todo)} programs go wrong", flush=True)
-        bad |= not wrong
+            wrong = {text for (_, text), r in zip(plays, pool.map(lambda a: run.bench(*a, {}), plays)) if outcome(r)}
+        print(f"fault {what}, {len(wrong)} of {len(todo)} protocols go wrong", flush=True)
+        bad |= bool(wrong) != bool(file)
     sys.exit(bad)
 
 
