@@ -17,9 +17,9 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - { name: play_only, src: '10486e87', to: RepairTiming }
-          - { name: halves_only, src: 'c9792155 ccc35514:src/thread.v', to: RepairTiming }
-          - { name: choose_61, src: 'c9792155', to: RepairTiming, set: '{"PL_TARGET_DENSITY_PCT": 61}' }
+          - { name: choose_steps, src: 'c9792155', to: RepairTiming }
+          - { name: choose_61_steps, src: 'c9792155', to: RepairTiming, set: '{"PL_TARGET_DENSITY_PCT": 61}' }
+          - { name: tape_steps, src: 'ccc35514', to: RepairTiming }
     env:
       PDK: ihp-sg13cmos5l
       ALL: '{}'
