@@ -248,22 +248,28 @@ module thread #(
   wire use_p = re_p | (~re_q & st_p);
   wire use_q = re_q | (~re_p & st_q);
   wire next = arm | (~p_bad & ((go & ~last) | re_q | re_p));  // another event follows
-  wire event_now = next | p_bad | go;
+  wire event_now = arm | (run & (fire0 | gone | over | moved | resync | hold_high));  // good or bad
   wire due = over | (fire0 & (is_time | is_high));  // a failed claim leaves time where it was due
   wire clear = event_now & (far | (p_bad ? ~due : from_now));
   wire waits = next & ~(arm & far);  // after so long any event is overdue
-  wire [15:0] wait_n = (p & {16{waits & use_p}}) | (q & {16{waits & use_q}});
+  // three sums count at once, and a late choice takes one of them
+  wire [7:0] step = m_tape ? t_step : 8'd1;
+  wire inc = fill & fill_lag & ~far;
+  wire [8:0] fresh = {1'b0, step} + {8'd0, inc};
+  wire [16:0] more = ago + {8'd0, fresh};
+  // ago or 0, less p or q, plus a step, in three parts that get their carry last
   // a step of play ends at a change, so its last clock is where `high` begins to count
-  wire [7:0] tick = (far & ~event_now) ? 8'd0 : (m_tape & ~(re_p & ~p_bad)) ? t_step : 8'd1;
-  // ago or 0, less wait_n, plus tick, in three parts that count at once and get their carry last
-  wire [16:0] base = ago & {17{~clear}}, less = {1'b1, ~wait_n}, more = {9'd0, tick};
-  wire [16:0] bits = base ^ less ^ more;
-  wire [16:0] twos = {(base[15:0] & less[15:0]) | (base[15:0] & more[15:0]) | (less[15:0] & more[15:0]), 1'b1};
-  wire [6:0] sum_l = {1'b0, bits[5:0]} + {1'b0, twos[5:0]} + {6'd0, fill & fill_lag & ~far};
+  wire [16:0] base = ago & {17{~(far | from_now)}};
+  wire [16:0] less = {1'b1, ~((p & {16{use_p}}) | (q & {16{use_q}}))};
+  wire [16:0] tick = {9'd0, re_p ? 8'd1 : step};
+  wire [16:0] bits = base ^ less ^ tick;
+  wire [16:0] twos = {(base[15:0] & less[15:0]) | (base[15:0] & tick[15:0]) | (less[15:0] & tick[15:0]), 1'b1};
+  wire [6:0] sum_l = {1'b0, bits[5:0]} + {1'b0, twos[5:0]} + {6'd0, inc};
   wire [6:0] sum_m = {1'b0, bits[11:6]} + {1'b0, twos[11:6]};
   wire [4:0] sum_h = bits[16:12] + twos[16:12];
   wire carry_h = sum_m[6] | (&sum_m[5:0] & sum_l[6]);
-  wire [16:0] ago_n = {sum_h + {4'd0, carry_h}, sum_m[5:0] + {5'd0, sum_l[6]}, sum_l[5:0]};
+  wire [16:0] ago_w = {sum_h + {4'd0, carry_h}, sum_m[5:0] + {5'd0, sum_l[6]}, sum_l[5:0]};
+  wire [16:0] ago_n = waits ? ago_w : clear ? {8'd0, fresh} : (far & ~event_now) ? ago : more;
 
   // ---- drive ----
   wire [2:0] ccode = {1'b0, cur[4:3]};
