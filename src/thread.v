@@ -21,7 +21,6 @@ module thread #(
     input wire        act,     // may touch real wires
 
     // take over this slot, either clean or to be filled with a copy of another thread
-    input  wire         near,       // this clock may take free slots, known sooner than `load`
     input  wire         load,
     input  wire         load_fresh,
     input  wire [  3:0] load_x,
@@ -29,9 +28,8 @@ module thread #(
     input  wire [  8:0] load_pc,
     input  wire         load_tape,
     input  wire         load_seen,
-    output wire         fill,       // registers of a copy still arrive, two at a time
+    output reg          fill,       // registers of a copy still arrive, two at a time
     input  wire         fill_lag,   // add a clock that passed on their way
-    input  wire         sent,       // a copy of this thread is on its way, even if it has ended since
     output wire [171:0] ctx,
 
     // pipeline side
@@ -58,8 +56,8 @@ module thread #(
     input  wire       die,
     input  wire       solo,
     output wire       refute,
-    output wire       alive,
-    output wire [3:0] root,
+    output reg        alive,
+    output reg  [3:0] root,
 
     // last change of a queue, for blocked push and pull
     input wire       q_in,
@@ -75,15 +73,15 @@ module thread #(
 
     // state for pipeline and host
     output wire        elig,
-    output wire [ 8:0] pc,
+    output reg  [ 8:0] pc,
     output wire        run_o,
     output wire        rf_o,
     output wire        hold,     // busy between ports, so tape must stop
     output wire        tape_o,
     output wire        pin_ok,   // a `pin` may run
     output wire [ 1:0] hs_o,
-    output wire        late,
-    output wire        seen,     // a burst has looked at tape since its last step
+    output reg         late,
+    output reg         seen,     // a burst has looked at tape since its last step
 
     // pin writes
     output wire       dw,
@@ -107,25 +105,25 @@ module thread #(
   reg [14:0] pins;
   reg [ 8:0] h;
   reg [13:0] mode;
-  wire [ 6:0] guard;
-  wire [16:0] ago;  // clocks since last event, below 0 until next one is due
-  wire [ 1:0] hs;
-  wire ls, lb, dv, doe, cv, coe, dd, cd;
-  wire wv;  // level `out` got last, while `dv` may still be pending
-  wire [2:0] rc;
+  reg [ 6:0] guard;
+  reg [16:0] ago;  // clocks since last event, below 0 until next one is due
+  reg [ 1:0] hs;
+  reg ls, lb, dv, doe, cv, coe, dd, cd;
+  reg wv;  // level `out` got last, while `dv` may still be pending
+  reg [2:0] rc;
 
   assign ctx = {y, z, p, q, hr, h, pins, mode, guard, ago, wv, hs, ls, lb, dv, doe, cv, coe, dd, cd, rc, x};
 
   // ---- port state ----
-  wire run, str, ph, first, sk, rf;
-  wire ckd, ind;  // levels one clock ago
-  wire swap;      // `pins` or `mode` is new on this clock
-  wire [ 3:0] n;
-  wire [ 4:0] rem;
+  reg run, str, ph, first, sk, rf;
+  reg ckd, ind;  // levels one clock ago
+  reg swap;      // `pins` or `mode` is new on this clock
+  reg [ 3:0] n;
+  reg [ 4:0] rem;
   reg [11:0] ea, eb;
   reg [15:0] dr;
-  wire [2:0] w, wch;
-  wire woke;  // real time came for a blocked `pin`, which has not run yet
+  reg [2:0] w, wch;
+  reg woke;  // real time came for a blocked `pin`, which has not run yet
 
   wire m_inv_in = mode[0], m_inv_ck = mode[1], m_inv_out = mode[2], m_lsb = mode[3];
   wire m_nrzi = mode[4], m_diff = mode[5], m_od = mode[6], m_sync = mode[7], m_limit = mode[8];
@@ -328,317 +326,177 @@ module thread #(
                      ((dr & ~dr_mask) | (dr_mask & {16{bit_in}})) : dr;
   wire [15:0] word = (hs == H_OUT) ? hr : 16'd0;  // next one to match, send or fill
 
-  // next level of each register
-  reg alive_d;
-  reg fill_d;
-  reg [ 3:0] root_d;
-  reg late_d;
-  reg run_d;
-  reg str_d;
-  reg ph_d;
-  reg first_d;
-  reg sk_d;
-  reg rf_d;
-  reg [ 3:0] n_d;
-  reg [ 4:0] rem_d;
-  reg [ 2:0] w_d;
-  reg [ 2:0] wch_d;
-  reg woke_d;
-  reg [ 6:0] guard_d;
-  reg [ 1:0] hs_d;
-  reg ls_d;
-  reg lb_d;
-  reg dv_d;
-  reg doe_d;
-  reg cv_d;
-  reg coe_d;
-  reg dd_d;
-  reg cd_d;
-  reg wv_d;
-  reg [ 2:0] rc_d;
-  reg ckd_d;
-  reg ind_d;
-  reg seen_d;
-  reg swap_d;
-  reg [ 8:0] pc_d;
-  reg [11:0] ea_d;
-  reg [11:0] eb_d;
-  reg [15:0] dr_d;
-  reg [15:0] x_d;
-  reg [15:0] y_d;
-  reg [15:0] z_d;
-  reg [15:0] p_d;
-  reg [15:0] q_d;
-  reg [15:0] hr_d;
-  reg [14:0] pins_d;
-  reg [ 8:0] h_d;
-  reg [13:0] mode_d;
-  reg [16:0] ago_d;
-  always @* begin
-    alive_d = alive;
-    fill_d = fill;
-    root_d = root;
-    late_d = late;
-    run_d = run;
-    str_d = str;
-    ph_d = ph;
-    first_d = first;
-    sk_d = sk;
-    rf_d = rf;
-    n_d = n;
-    rem_d = rem;
-    w_d = w;
-    wch_d = wch;
-    woke_d = woke;
-    guard_d = guard;
-    hs_d = hs;
-    ls_d = ls;
-    lb_d = lb;
-    dv_d = dv;
-    doe_d = doe;
-    cv_d = cv;
-    coe_d = coe;
-    dd_d = dd;
-    cd_d = cd;
-    wv_d = wv;
-    rc_d = rc;
-    ckd_d = ckd;
-    ind_d = ind;
-    seen_d = seen;
-    swap_d = swap;
-    pc_d = pc;
-    ea_d = ea;
-    eb_d = eb;
-    dr_d = dr;
-    x_d = x;
-    y_d = y;
-    z_d = z;
-    p_d = p;
-    q_d = q;
-    hr_d = hr;
-    pins_d = pins;
-    h_d = h;
-    mode_d = mode;
-    ago_d = ago;
-
-    if (load) begin
-      alive_d = load_fresh;
-      fill_d = ~load_fresh;
-      root_d = load_root;
-      pc_d = load_pc;
-      late_d = 1'b0;
-      {run_d, str_d, ph_d, first_d, sk_d, rf_d} = 6'd0;
-      w_d = W_NONE;
-      woke_d = 1'b0;
-      x_d = {12'd0, load_x};
-      ago_d = 17'd0;
-      pins_d = 15'h7fff;
-      mode_d = {load_tape, 13'd0};
-      guard_d = 7'd0;
-      hs_d = H_EMPTY;
-      {ls_d, lb_d, dv_d, doe_d, cv_d, coe_d, dd_d, cd_d, wv_d} = 9'd0;
-      seen_d = load_seen & ~load_fresh & ~t_moves & ~t_back;
-      rc_d = 3'd0;
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      alive <= 1'b0;
+      fill <= 1'b0;
+      root <= ID;
+      pc <= 9'd0;
+      late <= 1'b0;
+      {run, str, ph, first, sk, rf} <= 6'd0;
+      n <= 4'd0;
+      rem <= 5'd0;
+      ea <= 12'd0;
+      eb <= 12'd0;
+      dr <= 16'd0;
+      w <= W_NONE;
+      wch <= 3'd0;
+      woke <= 1'b0;
+      {x, y, z, p, q, hr} <= 96'd0;
+      pins <= 15'h7fff;
+      h <= 9'd0;
+      mode <= 14'd0;
+      guard <= 7'd0;
+      ago <= 17'd0;
+      hs <= H_EMPTY;
+      {ls, lb, dv, doe, cv, coe, dd, cd, wv, ckd, ind, seen, swap} <= 13'd0;
+      rc <= 3'd0;
+    end else if (load) begin
+      alive <= load_fresh;
+      fill <= ~load_fresh;
+      root <= load_root;
+      pc <= load_pc;
+      late <= 1'b0;
+      {run, str, ph, first, sk, rf} <= 6'd0;
+      w <= W_NONE;
+      woke <= 1'b0;
+      x <= {12'd0, load_x};
+      ago <= 17'd0;
+      pins <= 15'h7fff;
+      mode <= {load_tape, 13'd0};
+      guard <= 7'd0;
+      hs <= H_EMPTY;
+      {ls, lb, dv, doe, cv, coe, dd, cd, wv} <= 9'd0;
+      seen <= load_seen & ~load_fresh & ~t_moves & ~t_back;
+      rc <= 3'd0;
     end else begin
-      ckd_d = ck;
-      ind_d = in;
-      swap_d = wb_en & ((wb_dst == 4'd8) | (wb_dst == 4'd9));
-      seen_d = t_back ? run : ~t_moves & (seen | run);
-      ago_d = ago_n;
+      ckd <= ck;
+      ind <= in;
+      swap <= wb_en & ((wb_dst == 4'd8) | (wb_dst == 4'd9));
+      seen <= t_back ? run : ~t_moves & (seen | run);
+      ago <= ago_n;
 
       // registers
       if (wb_en) begin
         case (wb_dst)
-          4'd0: x_d = wb_data;
-          4'd1: y_d = wb_data;
-          4'd2: z_d = wb_data;
-          4'd3: p_d = wb_data;
-          4'd4: q_d = wb_data;
-          4'd7: h_d = wb_data[8:0];
-          4'd8: pins_d = wb_data[14:0];
-          4'd9: mode_d = wb_data[13:0];
-          4'd10: guard_d = wb_data[6:0];
+          4'd0: x <= wb_data;
+          4'd1: y <= wb_data;
+          4'd2: z <= wb_data;
+          4'd3: p <= wb_data;
+          4'd4: q <= wb_data;
+          4'd7: h <= wb_data[8:0];
+          4'd8: pins <= wb_data[14:0];
+          4'd9: mode <= wb_data[13:0];
+          4'd10: guard <= wb_data[6:0];
           default: ;
         endcase
       end
-      if (wb_yen) y_d = wb_y;
+      if (wb_yen) y <= wb_y;
 
       // word register, shared by both directions
-      if (x_take) hs_d = H_EMPTY;
+      if (x_take) hs <= H_EMPTY;
       if (wb_en && wb_dst == 4'd5) begin
-        hr_d = wb_data;
-        hs_d = H_OUT;
+        hr <= wb_data;
+        hs <= H_OUT;
       end
       if (arm) begin
-        dr_d = word;
-        if (hs == H_OUT) hs_d = H_EMPTY;
+        dr <= word;
+        if (hs == H_OUT) hs <= H_EMPTY;
       end
 
       // port
       if (arm) begin
-        run_d = 1'b1;
-        first_d = x_insn[29];
-        str_d = x_insn[28];
-        n_d = x_insn[27:24];
-        rem_d = {1'b0, x_insn[27:24]} + 5'd1;
-        ea_d = x_insn[23:12];
-        eb_d = x_insn[11:0];
-        ph_d = 1'b0;
-        sk_d = 1'b0;
+        run <= 1'b1;
+        first <= x_insn[29];
+        str <= x_insn[28];
+        n <= x_insn[27:24];
+        rem <= {1'b0, x_insn[27:24]} + 5'd1;
+        ea <= x_insn[23:12];
+        eb <= x_insn[11:0];
+        ph <= 1'b0;
+        sk <= 1'b0;
       end else if (p_bad) begin
-        run_d = 1'b0;
+        run <= 1'b0;
       end else if (go) begin
-        first_d = 1'b0;
-        ph_d = ~it_end;
-        sk_d = it_end ? 1'b0 : sk_now;
-        rc_d = rc_n;
-        if (first_use & st_on) lb_d = ubit;
-        if (samp) ls_d = raw;
-        dr_d = dr_n;
-        if (it_end) rem_d = rem_n;
+        first <= 1'b0;
+        ph <= ~it_end;
+        sk <= it_end ? 1'b0 : sk_now;
+        rc <= rc_n;
+        if (first_use & st_on) lb <= ubit;
+        if (samp) ls <= raw;
+        dr <= dr_n;
+        if (it_end) rem <= rem_n;
         if (w_end) begin
-          if (last) run_d = 1'b0;
-          rem_d = {1'b0, n} + 5'd1;
-          dr_d = word;
-          if (has_in) hr_d = dr_n;
-          if (has_in) hs_d = H_IN;
-          else if (hs == H_OUT) hs_d = H_EMPTY;
+          if (last) run <= 1'b0;
+          rem <= {1'b0, n} + 5'd1;
+          dr <= word;
+          if (has_in) hr <= dr_n;
+          if (has_in) hs <= H_IN;
+          else if (hs == H_OUT) hs <= H_EMPTY;
         end
       end
       // an event on this clock still counts its bit
       if (x_here & x_idle) begin
-        run_d = 1'b0;
-        hs_d  = H_EMPTY;
+        run <= 1'b0;
+        hs  <= H_EMPTY;
       end
-      if (run & resync & ~p_bad) ph_d = has_b;
+      if (run & resync & ~p_bad) ph <= has_b;
 
-      {dv_d, doe_d, cv_d, coe_d} = {fell ? wv : dv_n, doe_n, cv_n, coe_n};
-      if (dw) wv_d = dv_n;
-      dd_d = (dd | drv_d) & ~act & ~fell;
-      cd_d = (cd | drv_c) & ~act & ~fell;
-      if (wb_en && wb_dst == 4'd9) rc_d = 3'd0;
+      {dv, doe, cv, coe} <= {fell ? wv : dv_n, doe_n, cv_n, coe_n};
+      if (dw) wv <= dv_n;
+      dd <= (dd | drv_d) & ~act & ~fell;
+      cd <= (cd | drv_c) & ~act & ~fell;
+      if (wb_en && wb_dst == 4'd9) rc <= 3'd0;
 
-      if (run & fire0 & ~gone & is_time & ~m_tape & (|ago)) late_d = 1'b1;  // even if its claim fails
-      if (deliver & (hs == H_IN) & ~x_take) late_d = 1'b1;
-      if (wb_en & (wb_dst == 4'd5) & (deliver | ((hs == H_IN) & ~wb_over))) late_d = 1'b1;
+      if (run & fire0 & ~gone & is_time & ~m_tape & (|ago)) late <= 1'b1;  // even if its claim fails
+      if (deliver & (hs == H_IN) & ~x_take) late <= 1'b1;
+      if (wb_en & (wb_dst == 4'd5) & (deliver | ((hs == H_IN) & ~wb_over))) late <= 1'b1;
 
       // flow
       if (x_here) begin
-        if (~x_wait) pc_d = x_pc;
-        w_d = x_wait ? x_kind : ((x_ev & ~x_insn[28]) ? W_PORT : W_NONE);
-        wch_d = x_ch;
-        woke_d = 1'b0;
+        if (~x_wait) pc <= x_pc;
+        w <= x_wait ? x_kind : ((x_ev & ~x_insn[28]) ? W_PORT : W_NONE);
+        wch <= x_ch;
+        woke <= 1'b0;
         if (x_toh) begin
-          pc_d = h;
-          rf_d = 1'b0;
+          pc <= h;
+          rf <= 1'b0;
         end
       end else if (wake) begin
-        w_d = W_NONE;
-        woke_d = (w == W_SOLO) & wch[0];
-        if (rf) str_d = 1'b0;
+        w <= W_NONE;
+        woke <= (w == W_SOLO) & wch[0];
+        if (rf) str <= 1'b0;
       end
-      if (x_here & x_idle) rf_d = 1'b0;
+      if (x_here & x_idle) rf <= 1'b0;
       if (live_on) begin
-        if (p_bad & str & ~(x_here & x_bad)) rf_d = ~(x_here & x_idle);
-        else pc_d = h;
+        if (p_bad & str & ~(x_here & x_bad)) rf <= ~(x_here & x_idle);
+        else pc <= h;
       end
 
       // what else a copy gets beside some registers, and it starts with its last pair
       if (fill & wb_en) begin
         case (wb_dst)
-          4'd8: ago_d = {wb_data[15], wb_y};
-          4'd7: guard_d = wb_data[15:9];
+          4'd8: ago <= {wb_data[15], wb_y};
+          4'd7: guard <= wb_data[15:9];
           4'd9: begin
-            {wv_d, hs_d, ls_d, lb_d, dv_d, doe_d, cv_d, coe_d, dd_d, cd_d, rc_d} = wb_y[13:0];
-            alive_d = 1'b1;
-            fill_d  = 1'b0;
+            {wv, hs, ls, lb, dv, doe, cv, coe, dd, cd, rc} <= wb_y[13:0];
+            alive <= 1'b1;
+            fill  <= 1'b0;
           end
           default: ;
         endcase
       end
 
       if (die | (x_here & x_halt)) begin
-        alive_d = 1'b0;
-        fill_d  = 1'b0;
-        run_d   = 1'b0;
+        alive <= 1'b0;
+        fill  <= 1'b0;
+        run   <= 1'b0;
       end
-    end
-  end
-
-  // a slot without a thread rests, and its clock with it, only a count from its last event goes on to its end
-  wire awake = alive | run | fill | sent | near | wb_en | wb_yen;
-  gated #(
-      .W(63),
-      .FIRST({1'b0, 1'b0, ID, 9'd0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 4'd0, 5'd0, W_NONE, 3'd0, 1'b0, 7'd0, H_EMPTY, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 3'd0, 1'b0, 1'b0, 1'b0, 1'b0})
-  ) u_small (
-      .clk  (clk),
-      .rst_n(rst_n),
-      .en   (awake),
-      .d    ({alive_d, fill_d, root_d, pc_d, late_d, run_d, str_d, ph_d, first_d, sk_d, rf_d, n_d, rem_d, w_d, wch_d, woke_d, guard_d, hs_d, ls_d, lb_d, dv_d, doe_d, cv_d, coe_d, dd_d, cd_d, wv_d, rc_d, ckd_d, ind_d, seen_d, swap_d}),
-      .q    ({alive, fill, root, pc, late, run, str, ph, first, sk, rf, n, rem, w, wch, woke, guard, hs, ls, lb, dv, doe, cv, coe, dd, cd, wv, rc, ckd, ind, seen, swap})
-  );
-  gated #(
-      .W(17),
-      .FIRST(17'd0)
-  ) u_ago (
-      .clk  (clk),
-      .rst_n(rst_n),
-      .en   (awake | ~far),
-      .d    (ago_d),
-      .q    (ago)
-  );
-
-  always @(posedge clk or negedge rst_n) begin
-    if (!rst_n) begin
-      ea <= 12'd0;
-      eb <= 12'd0;
-      dr <= 16'd0;
-      x <= 16'd0;
-      y <= 16'd0;
-      z <= 16'd0;
-      p <= 16'd0;
-      q <= 16'd0;
-      hr <= 16'd0;
-      pins <= 15'h7fff;
-      h <= 9'd0;
-      mode <= 14'd0;
-    end else begin
-      ea <= ea_d;
-      eb <= eb_d;
-      dr <= dr_d;
-      x <= x_d;
-      y <= y_d;
-      z <= z_d;
-      p <= p_d;
-      q <= q_d;
-      hr <= hr_d;
-      pins <= pins_d;
-      h <= h_d;
-      mode <= mode_d;
     end
   end
 
 `ifdef FORMAL
 `include "thread_props.svh"
 `endif
-
-endmodule
-
-// registers behind one clock gate, kept as they are since a tool would split them by enables of their own
-(* keep_hierarchy *)
-module gated #(
-    parameter W = 8,
-    parameter [W-1:0] FIRST = 0
-) (
-    input  wire         clk,
-    input  wire         rst_n,
-    input  wire         en,
-    input  wire [W-1:0] d,
-    output reg  [W-1:0] q
-);
-
-  always @(posedge clk or negedge rst_n)
-    if (!rst_n) q <= FIRST;
-    else if (en) q <= d;
 
 endmodule

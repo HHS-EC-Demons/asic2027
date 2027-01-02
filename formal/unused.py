@@ -148,7 +148,7 @@ def matters(w, slots):
     out[host + "cmd"] = known
     for i in range(16):
         out[f"{host}sh[{i}]"] = both(chosen, among(host + "cnt", 5, range(i + 1, 32))) if i < 15 else "0"
-    out[host + "good"] = both(chosen, among(host + "ph", 2, [2, 3]), among(host + "cnt", 5, range(1, 32)), among(host + "cmd", 4, READS))
+    out[host + "good"] = both(chosen, among(host + "ph", 2, [2, 3]), among(host + "cnt", 5, range(1, 7)), among(host + "cmd", 4, READS))
     out["h_id"] = out["h_addr"] = some(known, *asks.values())
     out["h_wdata"] = some(*(asks[n] for n in ("imem", "dmem_wr", "push", "start", "stop", "poly")))
     return out

@@ -90,6 +90,7 @@ async def finish(c, far):
 async def sends(dut):
     """small frames without a pause, then all sizes one by one"""
     c, far = await setup(dut)
+    c.half = 4      # a queue holds 16 words, so a faster host has to look for room
     for group in SMALL, *([data] for data in SMALL + LARGE):
         await c.push(0, [w for data in group for w in words(data)])
         for data in group:
@@ -115,7 +116,7 @@ async def hears(dut, off):
 
     cocotb.start_soon(talk())
     want, got = [w for data in SMALL + LARGE for w in words(data)], []
-    for _ in range(18):
+    for _ in c.polls(18):
         got += [v for v in await c.pull(1, 8) if v is not None]
     assert got == want
     await finish(c, far)

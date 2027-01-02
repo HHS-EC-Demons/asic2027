@@ -38,7 +38,7 @@ Our host gets a name, then a word with wires, then every word from a first edge 
 | PS/2 | 8 | each key |
 | CAN | 9 | first 11 bits of an id with bit 15, and bit 14 for a long id, then each data byte |
 
-A host pulls 312,500 words a second at most, so SPI above 2.5 MHz and SWD above 4.8 MHz need rests in between. Ethernet frames may follow each other after 9.6 us, which is a shortest legal rest.
+A host pulls 500,000 words a second at 12 MHz, so SPI above 4 MHz and SWD above 7.6 MHz need rests in between. Ethernet frames may follow each other after 9.6 us, which is a shortest legal rest.
 
 A dense line at 1 Mbaud fills our recorder of 511 changes in 1 ms, so its name comes and its first message can be lost. A name around change 505 can cut a first message in two. Rounds get twice as long in each pass, and a slow rate joins once rounds are long enough for a few bytes, so 1,200, 2,400 and 4,800 baud join in a seventh pass. Our recorder cuts a rest after 2.2 ms, so at these three rates our chip tells no byte from before a name, and begins with a first byte behind a rest of 10 bits. If a sender never rests, our chip gives up on this after 255 tries and looks for 8 good bytes in a row. Up to 8 bytes after a name got lost in our tries where a sender rests, and up to [67 where a sender never does](signals.md#round-five).
 
@@ -67,7 +67,7 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 | `uart_rx` | receiver | 115,200 baud, from a sender 2 percent faster | 1 | 10 | 56 bytes |
 | `spi_ctrl` | controller | 1 MHz | 1 | 25 | 270 bytes each way |
 | `i2c_regs` | target with 16 registers | 400 kHz | 3 | 52 | 187 bytes |
-| `ps2_device` | keyboard side | 12.5 kHz | 2 | 55 | 6 bytes, both ways |
+| `ps2_device` | keyboard side | 12.5 kHz | 2 | 60 | 6 bytes, both ways |
 | `swd_target` | target | 500 kHz | 1 | 80 | 51 transfers |
 | `jtag_tap` | target | 500 kHz | 2 | 100 | 106 scans |
 | `ws2812_tx` | sender for 34 LEDs | 800 kHz | 2 | 29 | 136 colours |

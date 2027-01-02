@@ -11,7 +11,6 @@ module wires #(
 ) (
     input wire clk,
     input wire rst_n,
-    input wire live,  // no thread, no writer
 
     input wire [  N-1:0] dw,
     input wire [  N-1:0] dw_val,
@@ -26,8 +25,8 @@ module wires #(
     input wire           xw_oe,
     input wire [    4:0] xw_idx,
 
-    output wire [23:0] val,
-    output wire [23:0] oe
+    output reg [23:0] val,
+    output reg [23:0] oe
 );
 
   // last writer wins, writers on one clock combine
@@ -66,19 +65,14 @@ module wires #(
     end
   endgenerate
 
-  wire [23:0] val_d = (val & ~we) | v;
-  wire [23:0] oe_d = (oe & ~we) | e;
-  assign {val[23:20], val[15:14]} = 6'h3f;
-  assign {oe[23:20], oe[15:14]} = 6'd0;
-  gated #(
-      .W(36),
-      .FIRST({18'h3ffff, 18'd0})
-  ) u_levels (
-      .clk  (clk),
-      .rst_n(rst_n),
-      .en   (live),
-      .d    ({val_d[19:16], val_d[13:0], oe_d[19:16], oe_d[13:0]}),
-      .q    ({val[19:16], val[13:0], oe[19:16], oe[13:0]})
-  );
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      val <= 24'hffffff;
+      oe  <= 24'd0;
+    end else begin
+      val <= (val & ~we) | v;
+      oe  <= (oe & ~we) | e;
+    end
+  end
 
 endmodule

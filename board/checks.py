@@ -385,6 +385,30 @@ def memory(r):
 
 # ---------------------------------------------------------------- wires
 
+@check("host", "our host port takes and gives 1,024 random words at each of 4 rates, up to a fourth of our clock, with no bit wrong")
+def host(r):
+    b, wrong, rates = r.b, 0, (6, 4, 3, 2)
+    r.fresh()
+    try:
+        b.pace(6)
+    except line.Lost:
+        raise Skip("this bitstream is older than our faster host port") from None
+    try:
+        for half in rates:
+            b.pace(half)
+            for at in 0, 0x200:
+                words = [r.rnd.randrange(65536) for _ in range(r.few(512, 64))]
+                b.write(at, words)
+                got = b.read(at, len(words))
+                bad = [i for i, w in enumerate(words) if got[i] != w]
+                r.log("host", half, "clocks for half a period, from", at, "wrong words", bad)
+                wrong += len(bad)
+    finally:
+        b.pace(6)
+    need(not wrong, f"{wrong} words wrong")
+    return f"0 words wrong at {', '.join(f'{b.khz / 2000 / half:g}' for half in rates)} MHz"
+
+
 @check("wires", "every known wire to a Raspberry Pi follows both of its ends, on a bare board one jumper is found")
 def wires(r):
     b, pi, n = r.b, r.pi, len(r.board["pins"])

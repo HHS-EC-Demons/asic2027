@@ -18,6 +18,7 @@
 //   D n n       first n changes, 4 bytes each, and stop recording
 //   P n n ...   n entries for a player, 3 bytes each, 4 levels in low bits and clocks these hold above, 2 at least
 //   G           play all entries once, last levels stay
+//   H n n       clocks from one sck edge to a next in frames from now on, 6 at first and 2 at least
 // a command with no other answer gives its own letter back once done
 module bench #(
     parameter PINS = 64,
@@ -36,7 +37,6 @@ module bench #(
 );
 
   localparam SLOTS = 14;
-  localparam HALF = 6;  // clocks from one sck edge to a next
   localparam SERIAL = 61;  // this pin is our serial line out while it is lent
   localparam RX = 60;
   localparam FLASH = 35;  // data out of a flash, which other pins may copy
@@ -198,6 +198,7 @@ module bench #(
   reg [7:0] sh;
   reg [2:0] nth;
   reg [15:0] t;
+  reg [15:0] half;  // clocks from one sck edge to a next
   reg [21:0] quiet;
   reg got;
   reg [PINS-1:0] lv0, lv1;
@@ -218,6 +219,7 @@ module bench #(
       play <= 4'hf;
       show <= {5 * PINS{1'b0}};
       hear <= {{4{7'd66}}, {13{7'd65}}};
+      half <= 16'd6;
     end else begin
       if (rx_v) wp <= wp + 11'd1;
       if (fetch) begin
@@ -295,7 +297,7 @@ module bench #(
               rolling <= 1'b1;
               st <= REPLY;
             end
-            "S", "W", "I", "T", "D", "P": st <= ARGS;
+            "S", "W", "I", "T", "D", "P", "H": st <= ARGS;
             default: ;
           endcase
         end
@@ -315,6 +317,7 @@ module bench #(
                 st   <= FRAME;
               end
               "T": st <= DRAIN;
+              "H": half <= {arg, q};
               "P": begin
                 {rolling, reel_n, nth} <= 0;
                 st <= LOAD;
@@ -338,7 +341,7 @@ module bench #(
 
         // one spi frame, each byte in gives a byte out
         FRAME: begin
-          t   <= HALF - 1;
+          t   <= half - 16'd1;
           nth <= 3'd7;
           if (left == 16'd0 || &quiet) begin
             t  <= 16'd31;
@@ -356,7 +359,7 @@ module bench #(
         else begin
           sck <= 1'b1;
           got <= heard[16];
-          t   <= HALF - 1;
+          t   <= half - 16'd1;
           st  <= HIGH;
         end
         HIGH:
@@ -365,7 +368,7 @@ module bench #(
           sck  <= 1'b0;
           mosi <= sh[7];
           sh   <= {sh[6:0], got};
-          t    <= HALF - 1;
+          t    <= half - 16'd1;
           nth  <= nth - 3'd1;
           st   <= LOW;
           if (nth == 3'd0) begin

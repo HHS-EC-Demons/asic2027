@@ -17,6 +17,7 @@ async def again(c):
 async def frame_begun_in_a_reset(dut):
     """sck counts as low until our reset ends, so one high all along gives a first bit"""
     c = await fresh(dut)
+    c.half = 4      # clocks below count on this
     c.set_ui(5, 0)
     c.set_ui(6, 1)
     c.set_ui(7, 1)
@@ -70,6 +71,7 @@ async def first_word_on_tape(dut):
 async def first_forks(dut):
     """held up forks go round from a last parent, and from thread 0 if nobody has forked yet"""
     c = await fresh(dut)
+    c.half = 4      # clocks below count on this
     await c.load(asm.assemble("""
         mov y, id
         wire ck=uio0

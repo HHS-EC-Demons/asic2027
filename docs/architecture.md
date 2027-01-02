@@ -173,7 +173,9 @@ We tried these on December 26, 2026 with 16 threads where a row names no other n
 | A wrong copy goes on a clock where its claim fails | `formal/core_props.svh` |
 | An event fires on its clock or sets `late` | `formal/thread_props.svh` |
 | A ready thread waits for at most 13 others, is ready again 3 clocks after its turn unless its instruction has to wait, and a fork ends within 17 clocks | `formal/core_props.svh`, proved for any program, with all 14 slots |
-| Proofs notice bugs | `formal/plant.py` plants 76 bugs, one at a time, and 10 of these sit only in slot 13 |
+| A request of a host reaches our core right and once, and each answer bit is there before a next rise of sck | `formal/host_props.svh`, proved for frames of any length, cut at any bit, with a rise of sck on each fourth clock or on each third |
+| Our core takes a host's request for memory within 3 clocks and one for a register within 7, and answers 2 and 4 clocks after this, which our proof of `src/host.v` takes for granted | `formal/core_props.svh`, proved for any program and any host, with 4 slots |
+| Proofs notice bugs | `formal/plant.py` plants 101 bugs, one at a time, 10 of these only in slot 13 and 22 in our host port |
 | Tests notice bugs | `test/mutants.py` changes one symbol of our source at a time, 1,902 in all, and a test or a proof catches each one which matters |
 | Hardware matches docs/isa.md | `test/` |
 | Random programs match a separate model on every clock, also beside a busy host | `test/test_fuzz.py`, `test/test_loose.py` |
@@ -190,6 +192,8 @@ We tried these on December 26, 2026 with 16 threads where a row names no other n
 A proof which reads a signal of our chip also passes for a chip where this signal is wrong. Our first proofs took rivals from `solo` and `act`, and passed for two chips we had broken on purpose, one where a copy with rivals drives pins in run 52519905503, and one where a last wrong guess keeps a pending pin change in run 52520528716. A third gap came up once all 14 slots were in place, where rules on turns began with our chip's own list of ready threads, so a chip passed which never gives slot 13 a turn. Now `formal/core_props.svh` counts rivals, copies, ready and blocked threads on its own, and `formal/plant.py` holds all three bugs. [mistakes.md](mistakes.md) lists more mistakes which had passed our tests.
 
 `test/mutants.py` changes each operator, constant, condition and assignment of our source once, 1,902 changes in all, and [faults.csv](faults.csv) says how each one ended. One builds no chip, 16 change nothing for any input from any state, which `formal/alike.py` proves, and 139 only change registers while nobody can read these, which `formal/unused.py` proves. [Run 52772851355](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52772851355) catches all 1,746 others, 1,705 with a test and 41 with a proof.
+
+`formal/port.py` runs our proof of `src/host.v` once for each of 187 such changes in this file, and [run 53162059383](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53162059383) catches 170. 4 others build no chip, and 13 change only what registers hold after a reset. Nobody can read 11 of these 13, and `test/test_reset.py` notices 2.
 
 ## Gates with delays
 

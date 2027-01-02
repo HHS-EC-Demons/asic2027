@@ -634,8 +634,8 @@ loop:   do 1 { rise: }
 
 # ---- host port
 
-async def talk(c, rnd, period, cmd, addr, words=(), read=0):
-    """one frame from a host whose clock has nothing to do with clk"""
+async def talk(c, rnd, period, cmd, addr, words=(), read=0, pads=0):
+    """one frame from a host whose clock has nothing to do with clk, with ps lost in pads on a way there and back"""
     rest = round(period / 2)
     await Timer(rnd.randrange(1, CLK_PS), "ps")
     c.set_ui(5, 0)
@@ -645,8 +645,10 @@ async def talk(c, rnd, period, cmd, addr, words=(), read=0):
         got = 0
         for i in reversed(range(n)):
             c.set_ui(6, v >> i & 1)
-            await Timer(rest, "ps")
-            got = got << 1 | c.uo(7)
+            await Timer(rest - pads, "ps")
+            got = got << 1 | c.uo(7)        # a level which left this early gets there in time
+            if pads:
+                await Timer(pads, "ps")
             c.set_ui(7, 1)
             await Timer(rest, "ps")
             c.set_ui(7, 0)
@@ -663,14 +665,14 @@ async def talk(c, rnd, period, cmd, addr, words=(), read=0):
     return out
 
 
-@measure("host link", "random words written then read back", "Mbit/s", [5, 6, 7, 7.5, 8, 8.5, 9, 10, 12, 15], lambda mhz: mhz)
+@measure("host link", "random words written then read back", "Mbit/s", [7.5, 10, 11, 12, 13, 13.5, 14, 15, 16, 18, 20, 22], lambda mhz: mhz, pads=(0, 10, 20))
 async def host_link(dut, mhz, rnd, ns):
     c = await fresh(dut)
     for _ in range(4):
         data = [rnd.getrandbits(16) for _ in range(24)]
         at = rnd.randrange(400)
         await talk(c, rnd, 1e6 / mhz, 2, at, data)
-        got = await talk(c, rnd, 1e6 / mhz, 3, at, read=24)
+        got = await talk(c, rnd, 1e6 / mhz, 3, at, read=24, pads=1000 * ns)
         assert got == data, "wrong words"
 
 
@@ -718,9 +720,10 @@ other:  wire out=uo2
     return moved
 
 
-@measure("reload time", "46 instructions come from a host at 7.5 Mbit/s and start", "us", [0], tries=1)
+@measure("reload time", "46 instructions come from a host at 15 Mbit/s and start", "us", [0], tries=1)
 async def reload_time(dut, s, rnd, ns):
     c = await fresh(dut)
+    c.half = 2
     prog = asm.assemble("""
         wire out=uo1
         do 1 { now: d0 ; now: d1 }

@@ -77,6 +77,9 @@ BUGS = [
     ("thread rests after each instruction", "thread.v", "((x_ev & ~x_insn[28]) ? W_PORT", "(~x_insn[28] ? W_PORT"),
     ("thread rests after its burst", "thread.v", "W_PORT:  wake = ~run | rf;", "W_PORT:  wake = (~run & ~ago[0]) | rf;"),
     ("clock lost behind a host's read", "core.v", "& ~c_go & ~h_waits;", "& ~c_go & ~h_waits & (~d_host | d_copy);"),
+    ("host waits for a copy to land", "core.v", "wire h_rgo = h_reg & ~c_go;", "wire h_rgo = h_reg & ~c_go & ~busy;"),
+    ("tape word never comes back", "core.v", "h_done <= h_mrd | h_trd | m_host;", "h_done <= h_mrd | m_host;"),
+    ("empty queue looks full to a host", "core.v", "h_valid <= ~h_pull | s_some[hq];", "h_valid <= 1'b1;"),
 ]
 
 # faults of one slot which no copy with 4 slots has, so all 14 have to be there
@@ -93,23 +96,50 @@ LAST = [
     ("copy in slot 13 gets no registers", "core.v", "m_copy ? fill[g] :", "m_copy ? fill[g] & (g != 13) :"),
 ]
 
+# faults of our host port, which has a proof of its own
+HOST = [
+    ("old tape read answers a next frame", "host.v", "{h_dmem_rd, h_dmem_wr} <= 2'b00;", "h_dmem_wr <= 1'b0;"),
+    ("lost tape write goes elsewhere", "host.v", "{h_dmem_rd, h_dmem_wr} <= 2'b00;", "h_dmem_rd <= 1'b0;"),
+    ("tape read never gives up", "host.v", "if (cnt == 5'd5) h_dmem_rd <= 1'b0;", ""),
+    ("tape read gives up at once", "host.v", "if (cnt == 5'd5) h_dmem_rd <= 1'b0;", "if (cnt == 5'd1) h_dmem_rd <= 1'b0;"),
+    ("flag comes a bit late", "host.v", "if (cnt == 5'd6) miso <= good;", "if (cnt == 5'd7) miso <= good;"),
+    ("flag shows an old answer", "host.v", "good <= 1'b0;\n              h_dmem_rd", "h_dmem_rd"),
+    ("empty queue looks full", "host.v", "good <= h_valid;", "good <= 1'b1;"),
+    ("empty queue shows old bits", "host.v", "h_valid ? h_rdata : 16'd0", "h_rdata"),
+    ("read word of 15 bits", "host.v", "if (cnt == 5'd23) begin", "if (cnt == 5'd22) begin"),
+    ("write word of 15 bits", "host.v", "else if (cnt == 5'd15) begin", "else if (cnt == 5'd14) begin"),
+    ("address stays on a write", "host.v", "if (h_imem | h_dmem_wr | h_poly)", "if (h_imem | h_poly)"),
+    ("address stays on a program", "host.v", "if (h_imem | h_dmem_wr | h_poly)", "if (h_dmem_wr | h_poly)"),
+    ("address stays on a read", "host.v", "cnt <= 5'd0;\n              h_addr <= h_addr + 10'd1;", "cnt <= 5'd0;"),
+    ("address of a frame before", "host.v", "h_addr <= 10'd0;\n            {h", "{h"),
+    ("select leaves a count", "host.v", "ph   <= 2'd0;\n        cnt  <= 5'd0;", "ph   <= 2'd0;"),
+    ("select leaves a phase", "host.v", "ph   <= 2'd0;\n        cnt  <= 5'd0;", "cnt  <= 5'd0;"),
+    ("miso stays up after select", "host.v", "miso <= 1'b0;\n      end else if (up)", "end else if (up)"),
+    ("one rise counts twice", "host.v", "up = sck_s[1] & ~sck_s[2]", "up = sck_s[1]"),
+    ("request goes out twice", "host.v", "{h_imem, h_dmem_rd, h_dmem_wr, h_push, h_pull, h_start, h_stop, h_reg, h_poly} <= 9'd0;",
+     "{h_imem, h_dmem_rd, h_dmem_wr, h_pull, h_start, h_stop, h_reg, h_poly} <= 8'd0;"),
+    ("start goes out twice", "host.v", "if (h_took) h_start <= 1'b0;", ""),
+    ("irq cleared by any status read", "host.v", "(h_addr[2:0] == 3'd4) & irq", "irq"),
+    ("new irq cleared unread", "host.v", "(h_addr[2:0] == 3'd4) & irq", "(h_addr[2:0] == 3'd4)"),
+]
+
 # these need more clocks than a search covers, so only induction gets there
 DEEP = {"timer wraps while idle", "stuffed bit still due", "held up forks in any order", "lowest fork always first",
         "copy sees an old change again"}
 
 root = pathlib.Path(__file__).parent.parent
-OLD = shutil.ignore_patterns("core_prove", "core_small", "core_cover", "core_hunt")
+OLD = shutil.ignore_patterns("core_prove", "core_small", "core_cover", "core_hunt", "host_prove", "host_faster", "host_cover")
 
 
-def run(task, file=None, old="", new=""):
-    """one task of core.sby on a private copy, with one text replaced"""
+def run(task, file=None, old="", new="", book="core.sby"):
+    """one task of core.sby or host.sby on a private copy, with one text replaced"""
     with tempfile.TemporaryDirectory() as tmp:
         for part in ("src", "formal"):
             shutil.copytree(root / part, f"{tmp}/{part}", ignore=OLD)
         if file:
             path = pathlib.Path(tmp, "src", file)
             path.write_text(path.read_text().replace(old, new, 1))
-        out = subprocess.run(["sby", "-f", "core.sby", task], cwd=f"{tmp}/formal", capture_output=True, text=True).stdout
+        out = subprocess.run(["sby", "-f", book, task], cwd=f"{tmp}/formal", capture_output=True, text=True).stdout
     seen = {line.split("ssert failed in ")[1] for line in out.splitlines() if "ssert failed in " in line}
     return out, " | ".join(sorted(seen))[:160] or out[-300:]
 
@@ -123,7 +153,10 @@ def hunt(bug):
         out, why = run("small", file, old, new)
         if "DONE (PASS" not in out:
             return False, name, f"4 slots should pass, {why}"
-    out, why = run("prove" if bug in LAST else "small" if name in DEEP else "hunt", file, old, new)
+    if bug in HOST:
+        out, why = run("prove", file, old, new, "host.sby")
+    else:
+        out, why = run("prove" if bug in LAST else "small" if name in DEEP else "hunt", file, old, new)
     return "DONE (FAIL" in out or "Temporal induction failed" in out, name, why
 
 
@@ -141,9 +174,11 @@ with ThreadPoolExecutor(2) as pool:                 # 14 slots need more memory
     missed = each(pool, LAST[part - 1::parts])
 with ThreadPoolExecutor(os.cpu_count()) as pool:
     clean = pool.submit(run, "hunt")
-    missed += each(pool, BUGS[part - 1::parts])
-    out, why = clean.result()
-if "DONE (PASS" not in out:
-    sys.exit(f"a search without a bug did not pass, so rows above prove nothing, {why}")
+    alone = pool.submit(run, "prove", book="host.sby")
+    missed += each(pool, (BUGS + HOST)[part - 1::parts])
+    results = clean.result(), alone.result()
+for out, why in results:
+    if "DONE (PASS" not in out:
+        sys.exit(f"a proof without a bug did not pass, so rows above prove nothing, {why}")
 print("clean     no bug planted")
 sys.exit(f"{missed} planted bugs were missed" if missed else 0)

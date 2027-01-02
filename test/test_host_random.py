@@ -94,7 +94,7 @@ async def any_frame(dut):
         for w in words:
             send, size = (send << 24, size + 24) if reads else (send << 16 | w, size + 16)
         n = size if r.random() < .7 else r.randint(0, size)        # bits before a frame ends
-        c.half = r.randint(4, 7)
+        c.half = r.randint(2, 7)
         c.set_ui(5, 0)
         await c.cycles(4)
         got = await c.bits(send >> size - n, n)
