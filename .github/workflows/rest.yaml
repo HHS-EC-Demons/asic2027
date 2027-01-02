@@ -7,9 +7,28 @@ on:
     paths:
       - .github/workflows/rest.yaml
       - formal/rest.py
+      - formal/still.py
       - formal/equal.py
+      - resting.py
 
 jobs:
+  still:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        src: [{ at: 7788c8d5, hold: '' }, { at: e0d88180, hold: all }]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          git checkout -q ${{ matrix.src.at }} -- src
+          python3 formal/still.py src ${{ matrix.src.hold }}
   prove:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -21,7 +40,7 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: |
-          mkdir old && git archive 8cf5e5fe src | tar x -C old
+          mkdir old && git archive origin/link src | tar x -C old
           iverilog -g2012 -DSIM -DFUNCTIONAL -Wall -Wno-timescale -o chip src/*.v test/sram_model/*.v 2>&1 | head -20
           python3 formal/rest.py old/src src
           git rev-parse HEAD:src
