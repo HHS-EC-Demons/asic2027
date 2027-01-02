@@ -1,0 +1,52 @@
+name: apart
+
+# what each of our steps gives, as our flow runs again with one of these changed back at a time, up to its last repair of timing
+on:
+  push:
+    branches: [swift]
+    paths:
+      - .github/workflows/apart.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  apart:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    env:
+      PDK: ihp-sg13cmos5l
+      TRIES: |
+        all placed .
+        loads_8 placed .REPAIR_MAX_FANOUT = 8 | del(.MAX_FANOUT_CONSTRAINT)
+        clock_8 placed .CLOCK_MAX_FANOUT = 8
+        one_high placed .REPAIR_HOLD_SETUP_MARGIN = [3.5]
+        one_low placed .REPAIR_HOLD_SETUP_MARGIN = [0.8]
+        still placed .IMPROVE_REPAIRED = false
+        no_last all .REPAIR_LAST = 0
+        full_limits all .REPAIR_MEMORY_SHARE = 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: main
+          path: tt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -q -r tt/requirements.txt librelane==3.1.0
+      - name: one placement for all
+        run: |
+          git fetch -q --depth 1 origin lay && git checkout -q FETCH_HEAD -- src librelane_plugin_repair.py && git rev-parse FETCH_HEAD
+          ./tt/tt_tool.py --create-user-config --pdk $PDK
+          sed -i 's|src/config_merged.json"$|src/config_merged.json --to Checker.PowerGridViolations"|' tt/project.py && git -C tt diff --stat
+          date -u +%T; ./tt/tt_tool.py --harden --pdk $PDK > first.log 2>&1 || tail -40 first.log
+          date -u +%T; ls runs/wokwi | tail -6
+      - run: echo "$TRIES" | solid/apart.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: logs-apart
+          path: logs
