@@ -73,3 +73,16 @@ host1 2395
 tight7 5994
 # a slow edge looked like a missing one
 tight7 8065
+# tight programs for pulses
+pulse1 1386
+pulse1 2514
+pulse1 7794
+pulse1 3583
+pulse1 5422
+pulse1 6310
+pulse1 1313
+pulse1 3314
+pulse1 6770
+pulse1 8981
+pulse1 4501
+pulse1 7252
