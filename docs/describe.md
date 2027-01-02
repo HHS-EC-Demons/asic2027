@@ -127,6 +127,8 @@ A clock on another side may be off by a stated percentage, and each level change
 
 On a shared wire a sender lets go within three quarters of a bit after its frame, or of a unit in `pulse`. In `clock` a device answers after an exact number of clocks, and a controller gives a clock during all of this.
 
+On a real board our chip may see an edge which passed a pin one clock early or late on top of this. Our compiler does not count this clock, which matters [on a few of our fastest lines](invented.md#distances-and-practice).
+
 ## Host
 
 A program starts at word 0. Polynomial 0 is printed by describe.py if there is a crc.
