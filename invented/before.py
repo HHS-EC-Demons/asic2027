@@ -21,13 +21,14 @@ NAMES = "describe", "lines", "sheet", "asm"
 
 
 def older(folder):
-    """our compiler as it was"""
+    """each of our processes needs our compiler as it was"""
+    global OLD
     keep = {name: sys.modules.pop(name) for name in NAMES}
     sys.path.insert(0, folder)
     import describe
     sys.path.pop(0)
     sys.modules.update(keep)
-    return describe
+    OLD = describe
 
 
 def program(describe, text, role):
@@ -51,10 +52,9 @@ def before(r):
 
 
 if __name__ == "__main__":
-    OLD = older(sys.argv[2])
     with open(sys.argv[1]) as f:
         rows = [json.loads(line) for line in f]
-    with ProcessPoolExecutor() as pool:
+    with ProcessPoolExecutor(initializer=older, initargs=(sys.argv[2],)) as pool:
         olds = list(pool.map(before, rows, chunksize=16))
     count = collections.Counter((r["seed"], old, run.verdict(r)) for r, old in zip(rows, olds))
     print("| seed | older | newer | protocols |\n|---|---|---|---|")
