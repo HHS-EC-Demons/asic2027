@@ -73,7 +73,8 @@ def main():
                 print("   others", " ".join(f"{x[0]}={x[2]} over {x[1]}" for x in past if x not in ours)[:300])
             print("\n".join(re.findall(r"^(?:SLACK|no slack).*", text, re.M)))
             ends = text.partition("ENDS fast")[2].partition("ENDS end")[0]
-            print("least hold at fast", ", ".join(" ".join(line.split()[:1] + line.split()[-1:]) for line in ends.splitlines() if re.search(r"-?\d\.\d+\s*$", line))[:400])
+            rows = [" ".join(line.split()[:1] + line.split()[-1:]) for line in ends.splitlines() if re.search(r"-?\d\.\d+\s*$", line)]
+            print("least hold at fast", ", ".join(rows)[:400] or ends[:600])
 
 
 if __name__ == "__main__":
