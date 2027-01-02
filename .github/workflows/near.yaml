@@ -6,33 +6,20 @@ on:
 jobs:
   play:
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
+    timeout-minutes: 150
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
-        part: [1, 2, 3, 4]
+        what: [spot, trial 1 4, trial 2 4, trial 3 4, trial 4 4, helped 1 3, helped 2 3, helped 3 3]
     steps:
       - uses: actions/checkout@v7
-      - run: git fetch -q --depth 1 origin link && git checkout -q FETCH_HEAD -- src && git log -1 --format=%h FETCH_HEAD
       - run: invented/build.sh
-      - run: time python3 -u invented/trial.py ${{ matrix.part }} 4 80 36 $(cat invented/trial.txt)
-  help:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3]
-    steps:
-      - uses: actions/checkout@v7
-      - run: git fetch -q --depth 1 origin link && git checkout -q FETCH_HEAD -- src && git log -1 --format=%h FETCH_HEAD
-      - run: invented/build.sh
-      - run: time python3 -u invented/trial.py ${{ matrix.part }} 3 80 36 $(cat invented/helped.txt)
-  spot:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v7
-      - run: git fetch -q --depth 1 origin link && git checkout -q FETCH_HEAD -- src && git log -1 --format=%h FETCH_HEAD
-      - run: invented/build.sh
-      - run: time python3 -u invented/spot.py 1 1 60
+      - run: |
+          git log -1 --format=%h
+          set -- ${{ matrix.what }}
+          if [ $1 = spot ]; then
+            time python3 -u invented/spot.py 1 1 60
+          else
+            time python3 -u invented/trial.py $2 $3 80 36 $(cat invented/$1.txt)
+          fi
