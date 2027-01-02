@@ -188,6 +188,7 @@ One layout with an overflow of 2,458 still had 231 wiring violations after 64 ro
 | A ready thread waits for at most 13 others, is ready again 3 clocks after its turn unless its instruction has to wait, and a fork ends within 17 clocks | `formal/core_props.svh`, proved for any program, with all 14 slots |
 | A request of a host reaches our core right and once, and each answer bit is there before a next rise of sck | `formal/host_props.svh`, proved for frames of any length, cut at any bit, with a rise of sck on each fourth clock or on each third |
 | Our core takes a host's request for memory within 3 clocks and one for a register within 7, and answers 2 and 4 clocks after this, which our proof of `src/host.v` takes for granted | `formal/core_props.svh`, proved for any program and any host, with 4 slots |
+| A host asks for memory at most once in 36 clocks | `formal/apart.sby`, proved for frames of any length with a rise of sck on each fourth clock, and [a trace](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53303949780) shows two requests exactly 36 clocks apart |
 | Proofs notice bugs | `formal/plant.py` plants 101 bugs, one at a time, 10 of these only in slot 13 and 22 in our host port |
 | Tests notice bugs | `test/mutants.py` changes one symbol of our source at a time, 1,902 in all, and a test or a proof catches each one which matters |
 | Hardware matches docs/isa.md | `test/` |
