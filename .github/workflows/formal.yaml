@@ -52,8 +52,9 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: cd formal && sby -f host.sby ${{ matrix.task }}
+      - run: cd formal && sby -f apart.sby ${{ matrix.task }}      # and how close two turns at memory come
       - if: failure()
-        run: python3 formal/trace.py formal/host_${{ matrix.task }}
+        run: for k in host apart; do python3 formal/trace.py formal/${k}_${{ matrix.task }}; done
 
   # and with each symbol of our host port changed once
   port:
