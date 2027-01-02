@@ -4,12 +4,13 @@ on:
     branches: [turns]
     paths: [.github/workflows/near.yaml]
 jobs:
-  spot:
+  faults:
     runs-on: ubuntu-26.04
-    timeout-minutes: 170
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
-      - run: invented/build.sh
-      - run: time python3 -u invented/spot.py 1 1 41 f2 whole2:0:30000 whole1:0:2000 tight15:0:24000 tight16:0:24000
-      - run: time python3 -u invented/spot.py 1 1 41 f7 whole2:0:12000 clock1:0:4000 clock2:0:4000
-      - run: time python3 -u invented/spot.py 1 1 41 6 db86780581eaf96b28e1b967ddad882f26f1af0efc7fd0506983def40c628511:874:875 whole2:0:12000
+      - run: |
+          git log -1 --format=%h
+          invented/build.sh
+          time python3 invented/run.py again
+          time python3 -u invented/faults.py -v
