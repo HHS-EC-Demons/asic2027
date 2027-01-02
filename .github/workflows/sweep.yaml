@@ -1,0 +1,65 @@
+name: sweep
+
+# wires and slack of smaller chips up to global routing, 4 layouts on each machine
+on:
+  push:
+    branches: [lean]
+    paths:
+      - .github/workflows/sweep.yaml
+
+jobs:
+  try:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        try:
+          - { at: e0d88180, stop: all-flat, tree: 16, density: 58 59 60 61 }
+    env:
+      PDK: ihp-sg13cmos5l
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: main
+          path: tt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: install tools
+        run: |
+          pip install -q -r tt/requirements.txt librelane==3.1.0
+          pip install -q -r test/requirements.txt
+          wget -q https://github.com/TinyTapeout/iverilog/releases/download/v13.0/iverilog_13.0-1_amd64.deb
+          sudo apt-get update -q && sudo apt-get install -qy ./iverilog_13.0-1_amd64.deb
+          sed -i 's|src/config_merged.json"$|src/config_merged.json --to Project.ExtendPowerStripes"|' tt/project.py
+          grep -c "to Project.ExtendPowerStripes" tt/project.py
+          git checkout -q ${{ matrix.try.at }} -- src
+          python3 .github/trial.py set tree=${{ matrix.try.tree }} direct=${{ matrix.try.direct }} stop=${{ matrix.try.stop }}
+      - name: gates
+        run: |
+          ./tt/tt_tool.py --create-user-config --pdk $PDK
+          ./tt/tt_tool.py --harden --pdk $PDK > harden.log 2>&1 || tail -40 harden.log
+          grep -hE " stops [0-9]+ registers|^always clocked" harden.log || true
+          grep -hE "Chip area for module" harden.log
+      - name: layouts
+        run: |
+          export PDK_ROOT=$(ls -d /home/runner/.ciel/ciel/ihp-sg13/versions/* | head -1)
+          .github/sweep.sh 1000 ${{ matrix.try.density }}
+      - name: time
+        if: always()
+        run: |
+          free -g | head -2
+          for step in runs/*/*/runtime.txt; do echo "$(cat $step) $(dirname $step)"; done | sort -r | head -40
+          tail -n 15 made/*.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sweep-${{ matrix.try.at }}-${{ matrix.try.tree }}-${{ matrix.try.stop }}-${{ strategy.job-index }}
+          path: made

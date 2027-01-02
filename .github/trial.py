@@ -21,7 +21,7 @@ def put(words):
         if not value:
             continue
         if key == "density":
-            config["PL_TARGET_DENSITY_PCT"] = int(value)
+            config["PL_TARGET_DENSITY_PCT"] = float(value)
         elif key == "tree":
             config |= TREE | {"CLOCK_MAX_FANOUT": int(value)}
             steps["OpenROAD.CTS"] = "Project.ClockTree"
