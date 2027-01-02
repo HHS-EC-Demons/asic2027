@@ -12,6 +12,7 @@ repair a setup margin of its own. A register may have both a long and a short
 path, and with one margin for both repairs it gets no delay cell even where
 slow silicon has time left.
 """
+import dataclasses
 import os
 import re
 from decimal import Decimal
@@ -40,14 +41,39 @@ def more_loads(step, most=FANOUT):
     step.config = step.config.copy(CELL_LIBS=libs)
 
 
+SHARE = Variable("REPAIR_MACRO_SHARE", Decimal, "Share of an edge or load limit at pins of a macro which repair goes for.", default=Decimal("1"))
+
+
+def below_limits(step):
+    """gives a step copies of macro libraries with lower limits of edges and loads, since finished wires get longer than a guess"""
+    share, macros = float(step.config["REPAIR_MACRO_SHARE"]), {}
+    if share == 1:
+        return
+    for name, macro in step.config["MACROS"].items():
+        libs = {}
+        for corner, paths in macro.lib.items():
+            libs[corner] = []
+            for path in paths:
+                text, found = re.subn(r'(max_(?:transition|capacitance)\s*:\s*"?)([\d.]+)', lambda m: f"{m[1]}{float(m[2]) * share:.4f}", open(path).read())
+                if not found:
+                    raise ValueError(f"no limits in {path}")
+                copy = os.path.join(step.step_dir, os.path.basename(path))
+                with open(copy, "w") as f:
+                    f.write(text)
+                libs[corner].append(type(path)(copy))
+        macros[name] = dataclasses.replace(macro, lib=libs)
+    step.config = step.config.copy(MACROS=macros)
+
+
 @Step.factory.register()
 class RepairDesign(OpenROAD.RepairDesignPostGPL):
     id = "Project.RepairDesign"
     name = "Repair Design With More Loads per Net"
-    config_vars = OpenROAD.RepairDesignPostGPL.config_vars + [FANOUT]
+    config_vars = OpenROAD.RepairDesignPostGPL.config_vars + [FANOUT, SHARE]
 
     def run(self, state_in, **kwargs):
         more_loads(self)
+        below_limits(self)
         return super().run(state_in, **kwargs)
 
 
@@ -55,10 +81,11 @@ class RepairDesign(OpenROAD.RepairDesignPostGPL):
 class RepairRoutedDesign(OpenROAD.RepairDesignPostGRT):
     id = "Project.RepairRoutedDesign"
     name = "Repair Design After Global Routing With More Loads per Net"
-    config_vars = OpenROAD.RepairDesignPostGRT.config_vars + [FANOUT]
+    config_vars = OpenROAD.RepairDesignPostGRT.config_vars + [FANOUT, SHARE]
 
     def run(self, state_in, **kwargs):
         more_loads(self)
+        below_limits(self)
         return super().run(state_in, **kwargs)
 
 
@@ -143,14 +170,40 @@ class PlaceShorter(OpenROAD.DetailedPlacement):
 MARGIN = Variable("REPAIR_HOLD_SETUP_MARGIN", Decimal, "Setup slack that hold repair leaves.", units="ns", default=Decimal("0.5"))
 
 
+# all wires get new ways after timing repair, and some edges get slow again, so now only wires of repaired nets change
+LAST = """estimate_parasitics -global_routing
+global_route -start_incremental -allow_congestion
+log_cmd repair_design -verbose -slew_margin $::env(GRT_DESIGN_REPAIR_MAX_SLEW_PCT) -cap_margin $::env(GRT_DESIGN_REPAIR_MAX_CAP_PCT)WORDS
+source $::env(SCRIPTS_DIR)/openroad/common/dpl.tcl
+global_route -end_incremental -allow_congestion
+write_guide $::env(STEP_DIR)/after_grt.guide
+"""
+THEIRS = [v for v in OpenROAD.RepairDesignPostGRT.config_vars if v.name.startswith("GRT_DESIGN_REPAIR_MAX_") and v.name.endswith(("SLEW_PCT", "CAP_PCT"))]
+
+
 @Step.factory.register()
 class RepairTiming(OpenROAD.ResizerTimingPostGRT):
     id = "Project.RepairTiming"
     name = "Repair Timing With a Setup Margin for Hold Repair"
-    config_vars = OpenROAD.ResizerTimingPostGRT.config_vars + [MARGIN]
+    config_vars = OpenROAD.ResizerTimingPostGRT.config_vars + THEIRS + [
+        MARGIN, FANOUT, SHARE,
+        Variable("REPAIR_LAST", int, "How often slow edges get repaired once all wires have their ways.", default=0),
+        Variable("REPAIR_LAST_WORDS", str, "More words for this last repair.", default="")]
 
     def get_script_path(self):
-        return own_margin(self, super().get_script_path(), "GRT_RESIZER_SETUP_SLACK_MARGIN")
+        path = own_margin(self, super().get_script_path(), "GRT_RESIZER_SETUP_SLACK_MARGIN")
+        text, end = open(path).read(), "\nwrite_views"
+        if text.count(end) != 1:
+            raise ValueError("no end for a last repair")
+        with open(path, "w") as f:
+            f.write(text.replace(end, "\n" + LAST.replace("WORDS", " " + self.config["REPAIR_LAST_WORDS"]) * self.config["REPAIR_LAST"] + end))
+        return path
+
+    def run(self, state_in, **kwargs):
+        if self.config["REPAIR_LAST"]:
+            more_loads(self)
+            below_limits(self)
+        return super().run(state_in, **kwargs)
 
 
 @Step.factory.register()
