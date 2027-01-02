@@ -244,7 +244,7 @@ last run,Escapement,24 of 24,8 drawn from a sealed list and 16 more in a second 
 last run,Four harts,31 of 31,14 known and 17 invented,simulation,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/README.md
 last run,Lyrebird,48 of 48,16 known and 32 invented,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/README.md
 last run,protocol-emulator,37 of 38,14 known with LIN in part and 24 invented,FPGA,,,,https://github.com/MarcosAsh/protocol-emulator/blob/7cba4d36e0e73b7f309a75f43bc9c4984e66ebc3/README.md
-decoders,asic2027,123 of 123,"protocol decoders of sigrok's library, each reads pins of our chip and says what our tests expect",simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52618907139
+decoders,asic2027,123 of 123,"protocol decoders of sigrok's library, each reads pins of our chip and says what our tests expect",simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/53336278809
 decoders,Fermata,82 of 82,"protocols of sigrok's library in an order drawn by a public number after its chip was final, each also while a debugger halts it",simulation,,,,https://github.com/estirner/fermata/blob/67b98795d9cc18f1a04cd7f6ee03481fec8c79e3/flex/RESULTS.md
 decoders,Vernier 64,45 of 45,every pin protocol of sigrok it had no program for,FPGA,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/docs/results.md
 naming,asic2027,10282 of 10560,"made traffic of nine protocols drawn by a public lottery after our program was final, named by our chip alone, while 278 got no name and none got a wrong one",simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52860180058
