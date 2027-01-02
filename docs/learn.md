@@ -153,6 +153,17 @@ At last our compiler writes both programs. Where a program would come late, our 
 
 First and last bits of a frame may look like rest. Our learner writes such bits as a longer pause, or takes a part of a pause for such bits where a wire has to be driven, and either reading makes equal wires.
 
+### Only simple programs
+
+Our compiler also writes [tight programs](invented.md#programs-for-tight-times) for lines which are too fast for a simple one, and such a program has next to no time to spare. Learned lines are never exact, and a real pin of our boards gave an edge [up to one clock early or late](board.md#result-on-a-real-board). So we let our chip learn 287 languages which need tight programs, all at 400,000 bits a second or more, and speak each with such programs, [once with each edge on its clock and once with each edge moved by up to one clock](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53329466130).
+
+| Edges | Languages | Learned | One side | Gave up | Wrong |
+|---|---|---|---|---|---|
+| on their clock | 287 | 276 | 7 | 3 | 1 |
+| up to one clock early or late | 287 | 235 | 15 | 25 | 12 |
+
+With moved edges our learner also reads more languages wrongly, and 12 sides which ran a tight program went wrong against none with exact edges. A wrong program is worse than none, so our chip speaks a learned language only with simple programs, here and on our page. Where one is too slow our compiler names a limit, as in our draws. `--tight` still plays tight ones, and `--pins` moves edges.
+
 ## What gets judged
 
 Our compiler turns these learned lines into two programs, and our Verilog takes an exam with each. Our chip first answers a model controller of a true protocol and then sends requests to a model device, both from [our lottery](invented.md), with new random values and with clocks as before.

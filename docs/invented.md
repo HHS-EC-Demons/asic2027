@@ -125,7 +125,7 @@ No protocol which worked before stops or goes wrong now. Our older compiler got 
 
 [`faults.py`](../invented/faults.py) plants 28 faults in our compiler, one at a time, and each makes an old example [go wrong](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53282312313).
 
-Our learner gains from this too. We drew 130 languages from a new seed where our older compiler stops. [In simulation](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53256173174) our chip heard all 130 and now speaks 121 on both sides and 6 on one side, and our learner gave up on 3.
+Our learner could gain from this too. We drew 130 languages from a new seed where our older compiler stops. [In simulation](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53256173174) our chip heard all 130 and spoke 121 on both sides and 6 on one side, and our learner gave up on 3. But with edges as real pins give them [27 of 287 such languages](learn.md#only-simple-programs) lost a side or both, so a learned language keeps simple programs.
 
 Two of our chips also spoke [313 tight protocols](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53281420365) with each other, all 100 from above and 213 of a new seed, with clocks as far apart as allowed. Each message came through, and each level changed where [our page](https://asic2027.netlify.app/lab.html#view=invent) draws it. A chip which learned a language by ear on our page keeps simple programs, since [20 of 313](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53279315064) lost a message or were learned wrongly with tight ones.
 
