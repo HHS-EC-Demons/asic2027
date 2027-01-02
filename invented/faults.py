@@ -12,14 +12,25 @@ import types
 from concurrent.futures import ThreadPoolExecutor
 
 PLAYS = 8
+MORE = 40                           # a host has to hit one instruction out of many, and a level change one clock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
 import draw                         # noqa: E402
 import run                          # noqa: E402
 
+RARE = [                            # few plays show these, beside a rival host which takes turns at memory where our program has least time
+    ("none beside a rival host", ""),
+    ("a host takes no turn of ours", "describe", 'now["turns"] += 1', "pass"),
+    ("a host takes one turn of ours and no second one", "describe", 'now["free"] = now["ops"] + ceil((TURN - 1) / 3)', 'now["free"] = 1e9'),
+    ("a clock of another chip waits for a host", "lines", "self.spare = 0          # an edge", "self.spare = 9          # an edge"),
+    ("a level may begin as late as a host makes it", "lines", "self.spare = min(self.spare, most - off)", "pass"),
+    ("a second thread takes no time of ours", "describe", "waits = 2 + 3 * ops // TURN", "pass"),
+    ("a second thread is never held up", "describe", "return clocks + (clocks + TURN) // (TURN - 1)", "return 3 * ops"),
+    ("a thread for our clock takes no time of ours", "describe", "waits += 1 + 3 * (ops + waits + 3) // m.code.T", "pass"),
+    ("a sample stands too near a next level change", "lines", "return min(at, last - AFTER[self.speed()])", "return at"),
+]
 FAULTS = [
     ("none", ""),
-    ("a host takes no turn of ours", "describe", "hurry = not m.code.patient()", "hurry = False"),
     ("a slow edge is a missing one", "lines", "self.q = round(1.25 * t) - self.p", "self.q = round(t / 2)"),
     ("an answer comes as late as it may", "describe", "min(aim, b + 0.25 - loose)", "aim"),
     ("a tape plays before anyone listens", "describe", "play[::-1] if c.marked else play", "play"),
@@ -75,11 +86,11 @@ def program(describe, text, role):
         return None
 
 
-def goes(sheet):
+def goes(sheet, plays, env):
     """a first thing that goes wrong in a few plays"""
     i, text = sheet
-    plays = (run.bench(k, text, {}) for k in [i, *range(PLAYS)])
-    return next((f"{i} {role} {r[role]}" for r in plays for role in run.ROLES if r.get(role)), "")
+    each = (run.bench(k, text, {}, **env) for k in [i, *range(plays)])
+    return next((f"{i} {role} {r[role]}" for r in each for role in run.ROLES if r.get(role)), "")
 
 
 def main():
@@ -88,17 +99,16 @@ def main():
     drawn = [(int(row[1]), draw.draw(row[0], int(row[1]))) for row in rows if len(row) == 2]
     sheets = [(i, draw.text(p)) for i, p in drawn if p["rate"] >= 400000]       # slow ones take long and need no tight program
     right = [[program(run.describe, text, role) for role in run.ROLES] for _, text in sheets]
-    os.environ["WORST"] = "1"
     bad = False
-    for what, file, *changes in FAULTS:
+    for plays, env, (what, file, *changes) in [(PLAYS, {"WORST": "1"}, x) for x in FAULTS] + [(MORE, run.HARD, x) for x in RARE]:
         run.describe = compiler(file, *changes)
         run.Limit = run.describe.Limit
         todo = [sheet for sheet, want in zip(sheets, right) if not file or
                 any(got and got != old for got, old in zip((program(run.describe, sheet[1], role) for role in run.ROLES), want))]
         with ThreadPoolExecutor(os.cpu_count()) as pool:
-            wrong = [why for why in pool.map(goes, todo) if why]
+            wrong = [why for why in pool.map(lambda x: goes(x, plays, env), todo) if why]
         print(f"fault {what}, {len(wrong)} of {len(todo)} protocols go wrong", flush=True)
-        if not file:
+        if not file or "-v" in sys.argv:
             print("\n".join(wrong))
         bad |= bool(wrong) != bool(file)
     sys.exit(bad)
