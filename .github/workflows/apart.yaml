@@ -1,0 +1,23 @@
+name: apart
+
+# proves how close two turns of a host come, with host port and proof of branch link
+on:
+  push:
+    branches: [turns]
+    paths:
+      - formal/apart*
+      - .github/workflows/apart.yaml
+
+jobs:
+  prove:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: git fetch -q --depth 1 origin link && git checkout -q FETCH_HEAD -- src formal/host_props.svh formal/trace.py
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: cd formal && sby -f apart.sby
+      - if: failure()
+        run: for task in prove faster cover; do python3 formal/trace.py formal/apart_$task || true; done
