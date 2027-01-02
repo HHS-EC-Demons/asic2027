@@ -8,6 +8,7 @@ on:
       - .github/workflows/rest.yaml
       - formal/rest.py
       - formal/still.py
+      - formal/plant_rest.py
       - formal/equal.py
       - resting.py
 
