@@ -9,19 +9,44 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 1
       matrix:
-        what: [pins 1, exact 1, spot 1, spot 2, pins 2, exact 2, pins 3, exact 3]
+        what: [true 1, learned 1, learned 2]
     steps:
       - uses: actions/checkout@v7
       - run: |
           git log -1 --format=%h
           set -- ${{ matrix.what }}
-          if [ $1 = spot ]; then
+          if [ $1 = true ]; then
             invented/build.sh
-            time python3 -u invented/spot.py $2 2 300 2,5,6,7 $(sed 's/:=.*/:0:1000/; s/^whole1:.*/whole1:0:2000/; s/^whole2:.*/whole2:0:30000/' invented/spots.txt)
+            for some in "wire1 8000 --tight" "whole1 2000" $(grep -o '^[0-9a-f]\{64\}' invented/plan); do
+              set -- $some
+              time PINS=1 python3 -u invented/run.py play $1 ${2:-1000} --fast $3 --out part-${1:0:8}.json | grep -v "^works\|^stopped" || true
+            done
+            python3 invented/run.py table part-*.json
+            python3 - <<'P'
+          import collections, glob, json, sys
+          sys.path[:0] = ["invented", "tools"]
+          import describe, draw
+          count = collections.Counter()
+          for name in glob.glob("part-*.json"):
+              for r in map(json.loads, open(name)):
+                  text = draw.text(draw.draw(r["seed"], r["id"]))
+                  for role in "controller", "device":
+                      kind = "stopped"
+                      for some, tries in ("simple", (0,)), ("tight", describe.TRIES):
+                          try:
+                              describe.write(text, role, tries)
+                              kind = some
+                              break
+                          except describe.Limit:
+                              pass
+                      count[name[5:13], role, kind, "wrong" if kind != "stopped" and r.get(role, "none") else "right"] += 1
+          for what, n in sorted(count.items()):
+              print("pins", *what, n)
+          P
           else
             learn/build.sh
-            time python3 -u learn/run.py play pins1 12500 --least 400000 --tight $([ $1 = exact ] || echo --pins) --part $2/3 --out heard.json
+            time python3 -u learn/run.py play pins1 1000 --least 400000 --pins --part $2/2 --out heard.json
             python3 learn/run.py table heard.json
           fi
