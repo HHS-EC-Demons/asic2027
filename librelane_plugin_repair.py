@@ -1,5 +1,5 @@
 """
-LibreLane plugin with four repair steps.
+LibreLane plugin with repair steps, a clock tree and a second pass of placement.
 
 RepairDesign and RepairRoutedDesign, after placement and after global routing,
 repair slow edges without a buffer on every small net. The cell library limits
@@ -93,6 +93,34 @@ def own_margin(step, path, theirs):
     return path
 
 
+LEGAL = "source $::env(SCRIPTS_DIR)/openroad/common/dpl.tcl\n"
+# swaps and moves legal cells for shorter wires
+SHORTER = "improve_placement\noptimize_mirroring\ncheck_placement -verbose\n"
+
+
+def improve(step, path):
+    """a copy of a LibreLane script which looks for shorter wires once its cells are legal"""
+    text = open(path).read()
+    if text.count(LEGAL) != 1:
+        raise ValueError(f"no legal placement in {path}")
+    path = os.path.join(step.step_dir, "improve.tcl")
+    with open(path, "w") as f:
+        f.write(text.replace(LEGAL, LEGAL + SHORTER))
+    return path
+
+
+@Step.factory.register()
+class PlaceShorter(OpenROAD.DetailedPlacement):
+    id = "Project.PlaceShorter"
+    name = "Detailed Placement With Shorter Wires"
+    config_vars = OpenROAD.DetailedPlacement.config_vars + [
+        Variable("IMPROVE_PLACED", bool, "Whether legal cells move once more for shorter wires.", default=False)]
+
+    def get_script_path(self):
+        path = super().get_script_path()
+        return improve(self, path) if self.config["IMPROVE_PLACED"] else path
+
+
 MARGIN = Variable("REPAIR_HOLD_SETUP_MARGIN", List[Decimal], "Setup slack that each pass of hold repair leaves.", units="ns",
                   default=[Decimal("0.5")])
 
@@ -111,7 +139,9 @@ class RepairTiming(OpenROAD.ResizerTimingPostGRT):
 class RepairPlacedTiming(OpenROAD.ResizerTimingPostCTS):
     id = "Project.RepairPlacedTiming"
     name = "Repair Timing Before Routing With a Setup Margin for Hold Repair"
-    config_vars = OpenROAD.ResizerTimingPostCTS.config_vars + [MARGIN]
+    config_vars = OpenROAD.ResizerTimingPostCTS.config_vars + [
+        MARGIN, Variable("IMPROVE_REPAIRED", bool, "Whether cells move for shorter wires once hold repair is done.", default=False)]
 
     def get_script_path(self):
-        return own_margin(self, super().get_script_path(), "PL_RESIZER_SETUP_SLACK_MARGIN")
+        path = own_margin(self, super().get_script_path(), "PL_RESIZER_SETUP_SLACK_MARGIN")
+        return improve(self, path) if self.config["IMPROVE_REPAIRED"] else path
