@@ -30,7 +30,7 @@ function page(sheet, role) {
 
 // numbers both compilers hold
 const numbers = (file, name) => new RegExp(`^(?:export )?(?:const )?${name} = ([^#/;\\n]*)`, "m").exec(readFileSync(join(ROOT, file), "utf8"))[1].match(/\d[\de_.]*/g).map((n) => Number(n.replaceAll("_", ""))).join(" to ");
-for (const [file, name, other = name] of [["describe", "MEMORY", "FREE"], ["describe", "TAPE"], ["describe", "HOST"], ["lines", "CLK"], ["lines", "LONGEST"], ["lines", "WINDOW"], ["lines", "AFTER"]]) {
+for (const [file, name, other = name] of [["describe", "MEMORY", "FREE"], ["describe", "TAPE"], ["describe", "HOST"], ["describe", "TURN"], ["lines", "CLK"], ["lines", "LONGEST"], ["lines", "WINDOW"], ["lines", "AFTER"]]) {
   check(name, numbers(`tools/${file}.py`, name), numbers(`web/describe/${file}.js`, other));
 }
 

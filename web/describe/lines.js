@@ -73,6 +73,7 @@ class Line {
     [this.rest, this.mark] = this.low ? ["d0", "d1"] : ["d1", "d0"];
     this.lsb = s.lowFirst ? "lsb" : "";
     this.watch = hear; // shows whether a line rests
+    this.spare = b.tight ? 0 : 9; // clocks a level may still begin late if a host takes turns
     this.setup();
   }
 
@@ -124,11 +125,6 @@ class Line {
       if (!best || pace > best.pace || (pace === best.pace && room > best.room)) best = { pace, room, p, q };
     }
     Object.assign(this, { pace: best.pace, p: best.p, q: best.q });
-  }
-
-  // whether a level may begin a clock late
-  patient() {
-    return !this.b.tight && this.spare >= 1;
   }
 
   // bits a frame may stay at rest, within and at its end, 0 if nobody knows
@@ -404,7 +400,6 @@ Object.assign(Line.prototype, {
   mixedIn: false, // bits alternate between two delays
   mixedOut: false,
   chains: false, // a next number is loaded before a last bit has ended
-  spare: 9, // clocks a level may still be off
   pace: null, // highest speed of our tape, if a program counts each clock, or 0 if no sample fits
 });
 
@@ -601,7 +596,7 @@ class Halves extends Line {
     this.ahead = this.T - half(this.T); // from a middle to next bit
     this.density = 2 / this.t;
     this.whole(this.T, this.t, this.t / 2);
-    this.whole(this.ahead, this.t / 2, this.t / 2);
+    for (const clocks of [this.ahead, half(this.T)]) this.whole(clocks, this.t / 2, this.t / 2);
     this.p = round(this.t * 0.75);
     this.q = round(this.t / 2);
     if (!this.b.tight) return;
@@ -825,6 +820,7 @@ class Pulse extends Line {
     this.edgeOn = this.byMark ? "fall" : "rise";
     this.each = `${this.edgeOn}: ; p: get`;
     this.sends = s.pulse.map((k) => round(k * t));
+    for (const k of [...s.pulse, ...s.lead]) this.whole(round(k * t), k * t, t);
     const most = this.byMark ? max(m0 + s0, m1 + s1) : max(s0, s1) + max(m0, s.stop);
     this.pause = max(most * (1 + s.error) * t - this.sample + this.level * t / 2, (s.stop + 0.5) * t);
     this.density = 2 / (min(m0 + s0, m1 + s1) * t);
@@ -1092,7 +1088,7 @@ class Clocked extends Line {
     this.out = `${this.shift}: put`;
     this.ahead = this.T;
     this.whole(this.T - half(this.T), this.t / 2, this.t / 2);
-    this.spare = 9; // a bit changes with an edge of this clock
+    this.spare = 0; // an edge of this clock waits for nobody
     this.density = 3 / this.t;
     this.tail = 0;
     this.hold = max(2, round(0.92 * this.T) - 3); // a last bit lasts so long, and 3 clocks go by on both ways

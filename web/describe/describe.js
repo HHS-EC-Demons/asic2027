@@ -9,6 +9,7 @@ export { Limit, Mistake, Sheet };
 const FREE = [288, 512]; // words of memory for a program, pages of slots nobody uses
 const TAPE = 480; // changes our tape holds, less a few
 const HOST = 260; // clocks a host takes for a word once a queue is full
+const TURN = 36; // fewest clocks between two turns it takes at our memory, formal/apart.sby proves this
 const ACTS = { "+": "add", "-": "sub", "^": "xor" };
 // a device with a clock leaves its tape one edge before its answer, or before a last bit of a request
 const EARLY = 2, LAND = 3, TRIES = [0, 1, EARLY, LAND];
@@ -1188,18 +1189,33 @@ function delays(m, count) {
 function timing(m, counts) {
   const { s, code: { density } } = m, used = new Map();
   let count, made, took;
-  let behind = 0, ops = 0, host = false, queue = 0, worst = 0, { speed } = m, line = 0, start = 0, spawned = 0, left = null;
-  const hurry = !m.code.patient(); // a host may take one turn at our memory, which costs a clock
+  let behind = 0, queue = 0, worst = 0, { speed } = m, line = 0, start = 0, spawned = 0, left = null;
+  let ops, turns, next; // instructions from here on, turns a host may take at our memory, and an instruction which may meet a next one
+  const begin = () => {
+    ops = turns = next = 0;
+  };
+  // clocks since a last event, and how many of these went to a host
   const spent = () => {
-    const clocks = behind + 5 + 3 * ops + Number(host && hurry);
-    ops = 0;
-    host = false;
-    return clocks;
+    const now = { clocks: behind + 5 + 3 * ops + turns, turns };
+    begin();
+    return now;
+  };
+  // an event is due so many clocks after one before or at any time, and a level which begins late still ends on time
+  const meet = (first, what, clocks) => {
+    const now = spent(), due = first === "left" ? left : first;
+    if (due !== null && now.clocks - min(now.turns, m.code.spare) > due) {
+      stop(`too fast, ${what} ${fixed(due)} clocks after one before and our program needs ${fixed(now.clocks)}`);
+    }
+    behind = 0;
+    if (due !== null) turns = max(0, now.clocks - max(due, clocks));
   };
   const acts = {
     op({ shared }) {
+      if (shared && ops >= next) {
+        turns += 1;
+        next = ops + ceil((TURN - 1) / 3); // a turn costs a clock, and an instruction takes 3
+      }
       ops += 1;
-      host ||= shared;
     },
     loop({ field, steps, first }) {
       for (let i = s.words(field, count) - first; i > 0; i--) if (walk(steps)) return true;
@@ -1233,39 +1249,35 @@ function timing(m, counts) {
     },
     hear({ clocks, quiet }) {
       line += clocks * (1 - s.error);
-      const late = spent();
+      const late = spent().clocks;
       worst = max(worst, late);
       let share = 1 / speed;
       if (quiet !== true) share += (speed > 1 ? 3 : 2) * (quiet || density); // each change takes time of its own
       behind = max(0, late - clocks * (1 - s.error) * (1 - share));
     },
     drive({ first, clocks }) {
-      acts.turn({ first }, "a next bit is due");
+      meet(first, "a next bit is due", clocks);
       line += clocks;
     },
     left({ clocks }) { // a next event is due so many clocks after one before
       left = clocks;
     },
-    turn({ first }, what = "an answer may come") {
-      const clocks = spent(), due = first === "left" ? left : first;
-      if (due !== null && clocks > due) {
-        stop(`too fast, ${what} ${fixed(due)} clocks after one before and our program needs ${fixed(clocks)}`);
-      }
-      behind = 0;
+    turn({ first }) {
+      meet(first, "an answer may come", Infinity);
     },
     leave() { // what our program is behind would shift all that follows
       if (behind > 1) stop(`too fast, our program is ${fixed(behind)} clocks behind when an answer is due`);
-      ops = 0;
-      host = false;
+      begin();
     },
     free() {
-      behind = ops = 0;
-      host = false;
+      behind = 0;
+      begin();
     },
     end: () => true,
   };
   const walk = (steps) => steps.some((step) => acts[step.kind]?.(step));
 
+  begin();
   const ends = [];
   for (count of counts) {
     ({ made, took } = making(m, count));
