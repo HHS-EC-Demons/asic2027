@@ -358,7 +358,7 @@ module core #(
     end else begin
       x_v <= d_v & (d_host | ~die[d_tid]);
       x_host <= d_host;
-      for (i = 0; i < N; i = i + 1) x_at[i] <= d_v & ~d_host & ~die[i] & (d_tid == i[3:0]);
+      x_at <= {N{d_v & ~d_host}} & ~die & ({{(N - 1) {1'b0}}, 1'b1} << d_tid);
       x_copy <= d_copy;
       if (d_v) begin
         x_tid <= d_tid;
@@ -676,7 +676,7 @@ module core #(
       m_mem <= is_ld | y_pull;
       m_host <= x_v & x_host & ~x_copy;
       m_copy <= x_copy;
-      m_over <= (t_hs == 2'd2) & ~x_io;
+      m_over <= (hs[x_tid*2+:2] == 2'd2) & ~x_io;  // for a host as well
       if (x_v) begin
         m_tid <= x_tid;
         m_dst <= y_fork ? 4'd0 : is_dec ? x_insn[20:17] : x_insn[24:21];

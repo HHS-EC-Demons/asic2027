@@ -29,7 +29,7 @@ FAULTS = [
     ("core.v", "{4'b1000, 5'd2}", "{4'b0000, 5'd2}"),
     ("core.v", "(roots[i*4+:4] == t_root) & ~x_at[i]", "(roots[i*4+:4] == t_root)"),
     ("core.v", "x_at[g] & alive[g]", "x_at[g]"),
-    ("core.v", "d_v & ~d_host & ~die[i]", "d_v & ~d_host"),
+    ("core.v", "{N{d_v & ~d_host}} & ~die &", "{N{d_v & ~d_host}} &"),
     ("core.v", "(alive[i] | fill[i]) &", "alive[i] &"),
     ("core.v", "x_a[15:8] == x_b[15:8]", "x_a[15:9] == x_b[15:9]"),
     ("thread.v", "sum_m[6] | (&sum_m[5:0] & sum_l[6])", "sum_m[6]"),
