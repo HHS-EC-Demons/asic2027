@@ -81,7 +81,7 @@ Slots take turns, so a program is slow while all others compute. `test_busy` pla
 
 ## Two of our chips
 
-Our [Lab](https://asic2027.netlify.app/lab.html#view=programs) joins two of our chips, each with a program of its own. It holds 105 such talks with 157 of our 170 programs, every word arrives as said, and both chips speak in 61 of these. In [one talk](https://asic2027.netlify.app/lab.html#view=programs&pair=Eight+protocols+at+once) both chips speak UART, SPI, I2C, PS/2, SWD, JTAG, DMX512 and PPM with each other at once, on 17 wires for 1.5 ms, from plans `programs/eight_a.txt` and `programs/eight_b.txt`.
+Our [Lab](https://asic2027.netlify.app/lab.html#view=programs) joins two of our chips, each with a program of its own. It holds 105 such talks with 157 of our programs, every word arrives as said, and both chips speak in 61 of these. In [one talk](https://asic2027.netlify.app/lab.html#view=programs&pair=Eight+protocols+at+once) both chips speak UART, SPI, I2C, PS/2, SWD, JTAG, DMX512 and PPM with each other at once, on 17 wires for 1.5 ms, from plans `programs/eight_a.txt` and `programs/eight_b.txt`.
 
 `web/test/duo.mjs` plays all talks on our source and compares what both hosts hear. Most models of partners in `test/` are patient, so these talks found faults which our tests had missed, listed in [mistakes.md](mistakes.md).
 

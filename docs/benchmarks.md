@@ -33,7 +33,7 @@ Ours is ahead in 15 benchmarks, another design is ahead in 7, 6 are level and 5 
 | reload | 0 edges, 20 reloads beside two waves and a uart, edges moved | 0 clocks, no edge of a sound moved during five reloads, [Lyrebird][12] in a layout | same |
 | reload time | 203 us, 46 instructions come from a host at 7.5 Mbit/s and start | none published |  |
 | programs at once | [14](../src/top.v), threads on one shared pipeline | 14, threads on one shared pipeline, [Moirai][13] | same |
-| programs | [170](../programs), programs | 345, programs, [Loom][14] | theirs |
+| programs | [173](../programs), programs | 345, programs, [Loom][14] | theirs |
 | first run | [13 of 33](../docs/unseen.csv), first programs of unfamiliar protocols which needed no repair, while 16 did and 4 only failed in a wrong test | 24 of 24, invented exchanges, [protocol-emulator][15] on an FPGA | counted apart |
 | last run | [33 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52546938012), unfamiliar protocols after repairs on finished gates | 48 of 48, 16 known and 32 invented, [Lyrebird][12] in simulation | counted apart |
 | decoders | [123 of 123](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52618907139), protocol decoders of sigrok's library, each reads pins of our chip and says what our tests expect | 82 of 82, protocols of sigrok's library in an order drawn by a public number after its chip was final, each also while a debugger halts it, [Fermata][16] in simulation | counted apart |
