@@ -18,10 +18,10 @@ jobs:
             python3 -B -c "
           import sys
           sys.path[:0] = ['board']
+          import bench
           import tight
           tight.CONTROL = 1
           sys.argv = ['bench.py', '--board', 'pair', '--model', 'board/build/plain/plain', 'quiet', '--only', 'tight', '--numbers', '$k/24', '--seed', '2', '--log', 'some$k.log']
-          import bench
           sys.exit(bench.main())
           " > said$k.txt 2>&1 &
           done
