@@ -18,6 +18,6 @@ while IFS='|' read -r name src set <&3; do
   ./tt/tt_tool.py --create-user-config --pdk $PDK > user.log 2>&1 || tail -20 user.log
   timeout 320m ./tt/tt_tool.py --harden --pdk $PDK > harden.log 2>&1 || tail -40 harden.log
   solid/try.sh "$(echo "$step" | tr A-Z. a-z-)" 4 > report.txt 2>&1
-  grep -vE "^ +[0-9.]+ +[0-9.]+ [a-z]" report.txt | head -${LINES_EACH:-75}
+  grep -vE "^ +[0-9.]+ +[0-9.]+ [a-z]" report.txt | head -${LINES_EACH:-100}
   mkdir -p logs; cp harden.log "logs/$name.log"; cp report.txt "logs/$name.txt"
 done 3<&0 < /dev/null

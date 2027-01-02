@@ -23,4 +23,5 @@ docker run --rm -v "$PWD:$PWD" -w "$PWD" -v /home/runner:/home/runner \
   -e LIBS="$ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_slow_1p08V_125C.lib ${ram}32_c2_bm_bist_slow_1p08V_125C.lib ${ram}16_c2_bm_bist_slow_1p08V_125C.lib" \
   $wires -e SDC="$(jq -r .sdc "$at/state_out.json")" -e MOST="${2:-4}" -e OUT=paths.json \
   ghcr.io/librelane/librelane:3.1.0 $tool -no_splash -exit solid/paths.tcl
+python3 solid/edges.py run "$(jq -r .odb "$at/state_out.json")" "$(jq -r .sdc "$at/state_out.json")" $spef || true
 python3 solid/paths.py paths.json "$net" "${2:-4}"
