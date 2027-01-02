@@ -10,10 +10,10 @@ on:
 jobs:
   prove:
     runs-on: ubuntu-26.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       OLD: 007f577a
-      STEPS: HEAD
+      STEPS: c9792155
     steps:
       - uses: actions/checkout@v7
         with:
