@@ -14,11 +14,14 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 5
       matrix:
         include:
-          - { name: bits_high, src: 'ae2ea515', to: RepairTiming, set: '{"REPAIR_SETUP_MARGIN": [3.4]}' }
-          - { name: bits_steps, src: 'ae2ea515', to: RepairTiming }
+          - { name: link, src: defde598, to: RepairTiming }
+          - { name: link_still, src: defde598, to: RepairTiming, set: '{"IMPROVE_REPAIRED": false}' }
+          - { name: link_59, src: defde598, to: RepairTiming, set: '{"PL_TARGET_DENSITY_PCT": 59}' }
+          - { name: link_61, src: defde598, to: RepairTiming, set: '{"PL_TARGET_DENSITY_PCT": 61}' }
+          - { name: link_3028, src: defde598, to: RepairTiming, set: '{"PL_RESIZER_SETUP_SLACK_MARGIN": 3.0, "GRT_RESIZER_SETUP_SLACK_MARGIN": 2.8, "REPAIR_HOLD_SETUP_MARGIN": [3.5, 3.0, 2.5, 2.0, 1.5, 0.8]}' }
     env:
       PDK: ihp-sg13cmos5l
       ALL: '{}'
