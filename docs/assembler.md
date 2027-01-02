@@ -123,6 +123,8 @@ i2c_regs  uio2=uio0 uio3=uio1
 joining stopped, uart_tx and ws2812_tx both drive uo0, write uo0=uo1 behind ws2812_tx
 ```
 
+A new thread takes a lowest free slot, so private pages behind a last thread of your plan are free words too. `threads=2` behind a program says how many threads this program takes at most, for one such as `can` whose `fork` you ruled out with a fixed rate.
+
 `programs/eight.txt` fills a whole chip, and in a test `await start_all(c, *join.plan(text))` starts a plan. `programs/eight_a.txt` and `programs/eight_b.txt` fill two chips which speak eight protocols with each other, and you can watch both and change each line at https://asic2027.netlify.app/lab.html#view=programs&pair=Eight+protocols+at+once. `join.py` sees no word behind a pointer such as `[z]`, so it prints `more` there and you have to keep such words apart. It does not judge rates either, which `tools/pace.py` below does for a whole plan.
 
 ## How fast a program may run
@@ -148,7 +150,7 @@ beside 13 threads which fork
   an outside clock may run at 0.280 MHz
 ```
 
-Then come lines of a path which decides, so you know which instructions to move or to save. [pace.csv](pace.csv) holds these numbers for all our programs, with an empty cell where a program has no such delay or clock. 41 of 170 have a delay which may be too short beside 13 others, so give such a program a slower rate or fewer neighbours.
+Then come lines of a path which decides, so you know which instructions to move or to save. [pace.csv](pace.csv) holds these numbers for all our programs, with an empty cell where a program has no such delay or clock. 42 of 173 have a delay which may be too short beside 13 others, so give such a program a slower rate or fewer neighbours.
 
 `pace.py` follows each path from an event to a next `do`. With n instructions between, a burst is ready 5 + 3 n clocks after an event alone, and at most 18 + 16 n beside any 13 threads. Threads which never rest take fixed turns and leave us 17 + 14 n clocks, while threads which wake in step can all go first again and again. Beside threads which fork again and again a wait takes up to twice as long.
 
