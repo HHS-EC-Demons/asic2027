@@ -1,6 +1,6 @@
 # Protocols nobody planned
 
-A public lottery draws 1,000 wire protocols, and our chip has to play both sides of each. We did this twice, and each time our rules were in our repo before this lottery number existed.
+A public lottery draws 1,000 wire protocols, and our chip has to play both sides of each. We did this twice in simulation and once [on a real FPGA](board.md#result-of-two-chips-on-a-real-board), and each time our rules were [on GitHub](draws.md) before this lottery number existed.
 
 ## Result
 

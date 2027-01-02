@@ -18,7 +18,7 @@ Try our chip in [your browser](https://asic2027.netlify.app), or begin with a [t
 | **962&nbsp;of&nbsp;1,000** | protocols which a public lottery drew work in both roles, 38 stop at a timing limit and none is wrong, after 947, 50 and 3 in a first draw, [invented](docs/invented.md) | source |
 | **946&nbsp;of&nbsp;1,000** | languages from another public draw, which our chip hears on three real boards, a program on a host learns from this recording alone, and our chip then speaks on either side. 42 stop at a limit of our compiler, 11 fail and our learner crashed on 1, [board](docs/board.md#result-of-this-draw) and [Lab](https://asic2027.netlify.app/lab.html#view=invent&learn=1&seed=7) | FPGA board |
 | **951&nbsp;of&nbsp;1,000** | protocols from one more public draw, which two of our chips speak with each other inside one FPGA at a first try, 49 stop at a limit of our compiler and none is wrong, [board](docs/board.md#result-of-two-chips-on-a-real-board) | FPGA board |
-| **8&nbsp;protocols** | at once on one chip, where nine programs talk for 6.8 ms on all 19 wires with no wrong byte and no late event, [protocols](docs/protocols.md) | source, gates |
+| **8&nbsp;protocols** | at once on one chip, UART, SPI, I2C, PS/2, SWD, JTAG, an LED strip and a motor encoder, where nine programs talk for 6.8 ms on all 19 wires with no wrong byte and no late event, [protocols](docs/protocols.md) | source, gates |
 | **105&nbsp;talks** | between two of our chips in your browser, with programs you can edit, and both chips speak in 61 of these, [Lab](https://asic2027.netlify.app/lab.html#view=programs) | source |
 | **180&nbsp;of&nbsp;180** | pings of stock Linux come back over 10BASE-T Ethernet, Linux takes our chip for a USB and a PS/2 keyboard, and OpenOCD and five cores by other people swap data with our chip, [partners](docs/partners.md) | source |
 | **136&nbsp;of&nbsp;136** | cases for all 123 protocol decoders of sigrok read our pins as we meant, word by word, [catalogue](docs/catalogue.md) | source, gates for 48 cases |
@@ -28,7 +28,7 @@ Try our chip in [your browser](https://asic2027.netlify.app), or begin with a [t
 | **Any&nbsp;program** | keeps a copy with rivals away from every pin, proven for all 14 threads and a run of any length, and a second chip in [Hardcaml](docs/hardcaml.md) is proven equal to ours | proof |
 | **60&nbsp;MHz** | for all 14 threads in Tiny Tapeout's flow and precheck | layout |
 
-Source and gates here are simulations, gates come from our finished layout, and [a proof](formal/equal.py) shows both equal for any input. No chip is made yet. Read about [architecture](docs/architecture.md), [instructions](docs/isa.md), our [assembler](docs/assembler.md), [languages in ten lines](docs/describe.md), [day one](docs/demoboard.md) with a finished chip and [mistakes](docs/mistakes.md) with what found each.
+Source and gates here are simulations, gates come from our finished layout, and [a proof](formal/equal.py) shows both equal for any input. No chip is made yet. Read about [architecture](docs/architecture.md), [instructions](docs/isa.md), our [assembler](docs/assembler.md), [languages in ten lines](docs/describe.md), [day one](docs/demoboard.md) with a finished chip, [mistakes](docs/mistakes.md) with what found each, and [public draws](docs/draws.md) with when our rules were on GitHub.
 
 ## Install
 
@@ -52,5 +52,6 @@ cd test && make -B GATES=yes                                 # final gates, need
 cd formal && sby -f core.sby prove                           # proofs, needs oss-cad-suite
 python3 formal/plant.py                                      # plant bugs, each must break a proof
 python3 tools/claims.py                                      # compare our numbers with logs of their runs
+python3 tools/draws.py                                       # when GitHub got our rules of each public draw
 python3 demoboard/pack.py                                    # files for a finished chip on a demo board
 ```

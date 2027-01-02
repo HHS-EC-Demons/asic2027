@@ -59,7 +59,7 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 
 ## Eight protocols at once
 
-`test_together` loads nine programs into one chip, and these fill all 14 threads, all 19 wires, all 8 queues, all 4 wires on chip and 381 of 512 instructions. Each partner is a separate model with times of its own. All talk for 6.8 ms, and our test fails on any wrong byte, any event which starts late and any wire which two sides drive against each other. This test passes [on our source](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52845017967) and [on our finished gates](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52845027630), with equal counts.
+`test_together` loads nine programs into one chip, and these fill all 14 threads, all 19 wires, all 8 queues, all 4 wires on chip and 381 of 512 instructions. Each partner is a separate model with times of its own. All talk for 6.8 ms, and our test fails on any wrong byte, any event which starts late and any wire which two sides drive against each other. This test passes [on our source](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52845017967) and [on our finished gates](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52845027630), with equal counts. CAN, USB and Ethernet take no part, since `can`, `usb_kbd` and `eth` hold 306, 253 and 352 instructions, so no two of these fit into one chip at once.
 
 | Program | Role | Rate | Threads | Instructions | In this test |
 |---|---|---|---|---|---|
@@ -191,7 +191,7 @@ Nobody picked these 33 protocols. Sigrok's library holds 131 decoders at commit 
 | name no protocol | 6 | `counter`, `guess_bitrate`, `jitter`, `numbers_and_state`, `signature`, `timing` |
 | left out by us | 1 | `seven_segment` reads a display whose wires hold still levels, and `led_digits` came later with [sigrok's catalogue](catalogue.md) |
 
-We wrote this rule and this list down before we froze our source, but published neither, so only times of our commits show an order. Our first program came 23 minutes after b997d14 and our last one 2 hours and 15 minutes after.
+We wrote this rule and this list down before we froze our source, but published neither. [GitHub's record](https://github.com/HHS-EC-Demons/asic2027/activity) has our frozen source on December 27, 2026, 04:09:56 UTC, our first program 22 minutes later and our last one 2 hours and 14 minutes later.
 
 | First version | Protocols |
 |---|---|
@@ -235,7 +235,7 @@ No repair touched our chip. [unseen.csv](unseen.csv) has a first run of each on 
 | PDI, XMEGA debug port | both | `pdi_host`, `pdi_target` | 12 kHz to 5 MHz | `test_avr_pdi` |
 | MCS-48 program memory bus | cpu side and memory of 1 Kbyte | `mcs48_cpu`, `mcs48_mem` | 2.5 us for each byte, as at 6 MHz | `test_mcs48` |
 | cJTAG, OScan1 | host and front of a tap | `cjtag_host`, `cjtag_tap` | 0.5 to 3 MHz | `test_cjtag` |
-| SD card, 1 and 4 data wires | host | `sdmode_host` | 0.4, 5 and 10 MHz | `test_sdmode` |
+| SD card, 1 and 4 data wires | host | `sdmode_host` | 0.4, 5 and 10 MHz, a card allows [25 MHz](https://docs.amd.com/r/en-US/am011-versal-acap-trm/Speed-Modes) at its default speed | `test_sdmode` |
 
 ## Written for sigrok's catalogue
 
