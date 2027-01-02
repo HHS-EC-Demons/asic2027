@@ -1,4 +1,4 @@
-name: near
+name: near   # a helper, which goes once all plays are done
 on:
   push:
     branches: [turns]
