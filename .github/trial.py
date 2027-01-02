@@ -34,6 +34,9 @@ def put(words):
         elif key == "apart":            # stop or all, whose registers a placer does not pull together
             config["PLACE_APART"] = "*stop_*" if value == "stop" else "*"
             steps["OpenROAD.GlobalPlacement"] = "Project.PlaceApart"
+        elif key == "improve":          # first, last or both placements get shorter wires
+            config |= {"IMPROVE_PLACED": value != "last", "IMPROVE_REPAIRED": value != "first"}
+            steps["OpenROAD.DetailedPlacement"] = "Project.PlaceShorter"
         else:
             config[key] = json.loads(value)
     json.dump(config, open("src/config.json", "w"), indent=2)
