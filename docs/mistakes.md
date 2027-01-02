@@ -12,10 +12,10 @@ Our tests had passed with every mistake in our first two tables, so a second col
 | Our host port changed `miso` on a fall of sck, so at 7.5 MHz a bit lost its way with 20 ns in pads | our simulated host had no pads | reading our pin times beside our finished layout, then [a run with pads](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53157166767) | [a bit leaves one edge sooner](https://github.com/HHS-EC-Demons/asic2027/commit/839c0692), and [our rate test adds 10 and 20 ns](https://github.com/HHS-EC-Demons/asic2027/commit/9bebd101) |
 | This change let a host go twice as fast, and then a tape read which a host had cut short could overwrite a status word | our tests cut frames at half this rate | a proof of our host port beside any host | [a new command drops an old read](https://github.com/HHS-EC-Demons/asic2027/commit/03cd43b9), and [a test cuts tape reads at this rate](https://github.com/HHS-EC-Demons/asic2027/commit/cd67f5cd) |
 
-After we first froze our source at b997d14, 31 commits repaired rare faults in our chip. This command prints 32, since one more took us from 16 to 14 threads.
+After we first froze our source at b997d14, 31 commits repaired rare faults in our chip and one took us from 16 to 14 threads. 12 more then made our host port faster and paths inside our chip shorter, and a proof of 8,973 results in [run 53298396572](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53298396572) shows for any state that our nine changes for shorter paths alter nothing. This command prints all 44.
 
 ```
-git log --oneline b997d14..6501428 -- 'src/*.v'
+git log --oneline b997d14..HEAD -- 'src/*.v'
 ```
 
 ## In our programs

@@ -713,3 +713,4 @@ architecture.md,and cells move once more for shorter wires | 6 | 294 |,532539766
 architecture.md,"One layout with an overflow of 2,458",53159480931,^try,find,^Total\s+583303\s.* / (\d+)\s*$,
 architecture.md,still had 231 wiring violations,53162443496,^try,find,Number of violations = (\d+)\.\s*$,
 protocols.md,"100 ppm off with 7 ns of jitter, 8% off without",53335782312,\(test_eth\),find,"^OFF hears a sender up to (\d+) ppm faster, hears a sender up to (\d+) ppm slower",0.0001
+mistakes.md,"a proof of 8,973 results in [run 53298396572]",53298396572,^prove$,find,"^PROVED all (\d+) results equal, for any input and from any state, with 14 slots",
