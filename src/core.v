@@ -96,9 +96,9 @@ module core #(
   reg x_out;       // room in `io`
   reg x_more;      // free slots
   reg [4:0] x_n;   // this many, with its own
+  reg [N-1:0] x_at;  // one bit for each slot, its thread has an instruction here
 
-  wire x_go = x_v & ~x_host;
-  wire x_live = x_go & alive[x_tid];
+  wire x_live = |(x_at & alive);
   wire x_wait, x_toh, x_ok, x_bad;
   wire [2:0] x_kind, x_ch;
   reg [8:0] x_pcn;
@@ -123,7 +123,7 @@ module core #(
   generate
     for (g = 0; g < N; g = g + 1) begin : slot
       wire mine = m_copy ? fill[g] : (m_tid == g[3:0]);  // all copies fill at once
-      wire here = x_go & alive[g] & (x_tid == g[3:0]);  // same as x_live, but sooner
+      wire here = x_at[g] & alive[g];  // same as x_live, but sooner
       thread #(
           .ID(g[3:0])
       ) t (
@@ -354,9 +354,11 @@ module core #(
       x_insn <= 32'd0;
       {x_a, x_b, x_cx, x_cy} <= 64'd0;
       {x_port, x_lone, x_out, x_more, x_n} <= {4'b1000, 5'd2};
+      x_at <= {N{1'b0}};
     end else begin
       x_v <= d_v & (d_host | ~die[d_tid]);
       x_host <= d_host;
+      x_at <= {N{d_v & ~d_host}} & ~die & ({{(N - 1) {1'b0}}, 1'b1} << d_tid);
       x_copy <= d_copy;
       if (d_v) begin
         x_tid <= d_tid;
@@ -391,13 +393,22 @@ module core #(
   wire is_claim = is_br & x_insn[29];
   wire is_dec = is_br & ~x_insn[29] & (x_insn[28:26] == 3'd6);
 
-  wire t_run = run[x_tid], t_rf = rf[x_tid];
+  // all of these matter only for a thread that is here
+  wire t_run = |(x_at & run), t_rf = |(x_at & rf);
   // whether a rival lives or is on its way, asked for one thread only, since alive comes late
-  wire [3:0] t_root = roots[x_tid*4+:4];
+  reg [3:0] t_root;
+  reg [1:0] t_hs;
+  always @* begin
+    t_root = 4'd0;
+    t_hs = 2'd0;
+    for (i = 0; i < N; i = i + 1) begin
+      t_root = t_root | (roots[i*4+:4] & {4{x_at[i]}});
+      t_hs = t_hs | (hs[i*2+:2] & {2{x_at[i]}});
+    end
+  end
   reg [N-1:0] rivals;
-  always @* for (i = 0; i < N; i = i + 1) rivals[i] = (alive[i] | fill[i]) & (roots[i*4+:4] == t_root) & (x_tid != i[3:0]);
+  always @* for (i = 0; i < N; i = i + 1) rivals[i] = (alive[i] | fill[i]) & (roots[i*4+:4] == t_root) & ~x_at[i];
   wire t_solo = ~|rivals;
-  wire [1:0] t_hs = hs[x_tid*2+:2];
   wire own = x_insn[9];  // private page, and no sum leaves it
   wire [8:0] ea = x_b[8:0] + x_insn[8:0];
   wire [2:0] qn = x_insn[2:0];
@@ -413,7 +424,7 @@ module core #(
   wire b_out = x_out & ~x_io & ((t_hs == 2'd1) | ((t_hs == 2'd2) & t_run));
   // anything a rival could see waits for a lone survivor
   wire b_solo = ~t_solo & x_lone;
-  wire b_past = y_pin & ~pin_ok[x_tid];
+  wire b_past = y_pin & ~|(x_at & pin_ok);
   wire b_some = y_pull & ~s_some[qn];
   wire b_room = y_push & ~s_room[qn];
   // a stop would miss new copies, and a start goes before any fork
@@ -665,7 +676,7 @@ module core #(
       m_mem <= is_ld | y_pull;
       m_host <= x_v & x_host & ~x_copy;
       m_copy <= x_copy;
-      m_over <= (t_hs == 2'd2) & ~x_io;
+      m_over <= (hs[x_tid*2+:2] == 2'd2) & ~x_io;  // for a host as well
       if (x_v) begin
         m_tid <= x_tid;
         m_dst <= y_fork ? 4'd0 : is_dec ? x_insn[20:17] : x_insn[24:21];
