@@ -12,7 +12,10 @@ repair setup margins of its own. A register may have both a long and a short
 path, and with one margin for both repairs it gets no delay cell even where
 slow silicon has time left. Hold repair runs once for each margin, largest
 first, so a delay cell only goes on a long path if no other place is left.
+RepairTiming can also repair edges, setup and hold again at its end, as all
+wires have new ways by then.
 """
+import dataclasses
 import os
 import re
 from decimal import Decimal
@@ -125,14 +128,64 @@ MARGIN = Variable("REPAIR_HOLD_SETUP_MARGIN", List[Decimal], "Setup slack that e
                   default=[Decimal("0.5")])
 
 
+def below_limits(step):
+    """gives a step copies of memory libraries with a share of their edge and load limits, since finished wires get longer than a guess"""
+    share, macros = float(step.config["REPAIR_MEMORY_SHARE"]), {}
+    for name, macro in step.config["MACROS"].items():
+        libs = {}
+        for corner, paths in macro.lib.items():
+            libs[corner] = []
+            for path in paths:
+                text, found = re.subn(r'(max_(?:transition|capacitance)\s*:\s*"?)([\d.]+)', lambda m: f"{m[1]}{float(m[2]) * share:.4f}", open(path).read())
+                if not found:
+                    raise ValueError(f"no limits in {path}")
+                copy = os.path.join(step.step_dir, os.path.basename(path))
+                with open(copy, "w") as f:
+                    f.write(text)
+                libs[corner].append(type(path)(copy))
+        macros[name] = dataclasses.replace(macro, lib=libs)
+    step.config = step.config.copy(MACROS=macros)
+
+
+# timing repair gives all wires new ways at its end, so some edges get slow again, and here only wires of repaired nets change
+LAST = """
+estimate_parasitics -global_routing
+log_cmd repair_design -verbose -slew_margin $::env(GRT_DESIGN_REPAIR_MAX_SLEW_PCT) -cap_margin $::env(GRT_DESIGN_REPAIR_MAX_CAP_PCT)
+TIMES
+global_route -start_incremental -allow_congestion
+source $::env(SCRIPTS_DIR)/openroad/common/dpl.tcl
+global_route -end_incremental -allow_congestion -verbose
+write_guide $::env(STEP_DIR)/after_grt.guide
+"""
+
+
 @Step.factory.register()
 class RepairTiming(OpenROAD.ResizerTimingPostGRT):
     id = "Project.RepairTiming"
     name = "Repair Timing With a Setup Margin for Hold Repair"
-    config_vars = OpenROAD.ResizerTimingPostGRT.config_vars + [MARGIN]
+    config_vars = OpenROAD.ResizerTimingPostGRT.config_vars + [
+        v for v in OpenROAD.RepairDesignPostGRT.config_vars if v.name in ("GRT_DESIGN_REPAIR_MAX_SLEW_PCT", "GRT_DESIGN_REPAIR_MAX_CAP_PCT")] + [
+        MARGIN, FANOUT,
+        Variable("REPAIR_LAST", int, "How often edges and timing get repaired again once all wires have new ways.", default=0),
+        Variable("REPAIR_LAST_HOLD_MARGIN", Decimal, "Hold slack these last repairs go for.", units="ns", default=Decimal("0.08")),
+        Variable("REPAIR_MEMORY_SHARE", Decimal, "Share of edge and load limits at memory pins these last repairs go for.", default=Decimal("1"))]
 
     def get_script_path(self):
-        return own_margin(self, super().get_script_path(), "GRT_RESIZER_SETUP_SLACK_MARGIN")
+        path = own_margin(self, super().get_script_path(), "GRT_RESIZER_SETUP_SLACK_MARGIN")
+        text, end = open(path).read(), "\nwrite_views"
+        times = re.search(r"^if \{ \$::env\(GRT_RESIZER_FIX_HOLD_FIRST\).*?^\}$", text, re.M | re.S)
+        if not times or text.count(end) != 1:
+            raise ValueError(f"no place for last repairs in {path}")
+        last = LAST.replace("TIMES", times[0]) * self.config["REPAIR_LAST"]
+        with open(path, "w") as f:
+            f.write(text.replace(end, "\nlappend hold_args -hold_margin $::env(REPAIR_LAST_HOLD_MARGIN)\n" + last + end))
+        return path
+
+    def run(self, state_in, **kwargs):
+        if self.config["REPAIR_LAST"]:
+            more_loads(self)
+            below_limits(self)
+        return super().run(state_in, **kwargs)
 
 
 @Step.factory.register()
