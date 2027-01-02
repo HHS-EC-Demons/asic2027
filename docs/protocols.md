@@ -191,7 +191,7 @@ Nobody picked these 33 protocols. Sigrok's library holds 131 decoders at commit 
 | name no protocol | 6 | `counter`, `guess_bitrate`, `jitter`, `numbers_and_state`, `signature`, `timing` |
 | left out by us | 1 | `seven_segment` reads a display whose wires hold still levels, and `led_digits` came later with [sigrok's catalogue](catalogue.md) |
 
-We wrote this rule and this list down before we froze our source, but published neither, so only times of our commits show an order. Our first program came 23 minutes after b997d14 and our last one 2 hours and 15 minutes after.
+We wrote this rule and this list down before we froze our source, but published neither. [GitHub's record](https://github.com/HHS-EC-Demons/asic2027/activity) has our frozen source on December 27, 2026, 04:09:56 UTC, our first program 22 minutes later and our last one 2 hours and 14 minutes later.
 
 | First version | Protocols |
 |---|---|

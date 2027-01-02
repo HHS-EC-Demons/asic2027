@@ -28,7 +28,7 @@ Try our chip in [your browser](https://asic2027.netlify.app), or begin with a [t
 | **Any&nbsp;program** | keeps a copy with rivals away from every pin, proven for all 14 threads and a run of any length, and a second chip in [Hardcaml](docs/hardcaml.md) is proven equal to ours | proof |
 | **60&nbsp;MHz** | for all 14 threads in Tiny Tapeout's flow and precheck | layout |
 
-Source and gates here are simulations, gates come from our finished layout, and [a proof](formal/equal.py) shows both equal for any input. No chip is made yet. Read about [architecture](docs/architecture.md), [instructions](docs/isa.md), our [assembler](docs/assembler.md), [languages in ten lines](docs/describe.md), [day one](docs/demoboard.md) with a finished chip and [mistakes](docs/mistakes.md) with what found each.
+Source and gates here are simulations, gates come from our finished layout, and [a proof](formal/equal.py) shows both equal for any input. No chip is made yet. Read about [architecture](docs/architecture.md), [instructions](docs/isa.md), our [assembler](docs/assembler.md), [languages in ten lines](docs/describe.md), [day one](docs/demoboard.md) with a finished chip, [mistakes](docs/mistakes.md) with what found each, and [public draws](docs/draws.md) with when our rules were on GitHub.
 
 ## Install
 
@@ -52,5 +52,6 @@ cd test && make -B GATES=yes                                 # final gates, need
 cd formal && sby -f core.sby prove                           # proofs, needs oss-cad-suite
 python3 formal/plant.py                                      # plant bugs, each must break a proof
 python3 tools/claims.py                                      # compare our numbers with logs of their runs
+python3 tools/draws.py                                       # when GitHub got our rules of each public draw
 python3 demoboard/pack.py                                    # files for a finished chip on a demo board
 ```
