@@ -23,7 +23,7 @@ import pair  # noqa: E402
 import tight  # noqa: E402
 
 path, *more = sys.argv[1:]
-FAULTS = {(107, "controller"): "simple", (107, "device"): "word", (119, "controller"): "silent", (119, "device"): "read"}
+FAULTS = {(107, "device"): "word", (119, "controller"): "silent", (119, "device"): "read", (802, "device"): "simple"}
 SAID = {"simple": "wrong", "word": "wrong", "silent": "missing", "read": "wrong"}
 RIGHT = [210]
 sys.argv = ["bench.py", "--log", path, "--only", "tight", "--numbers", ",".join(map(str, sorted({n for n, _ in FAULTS} | set(RIGHT)))), *more]
@@ -47,12 +47,14 @@ class Planted(tight.Wires):
         return super().runs(judge, q)
 
     def once(self, q, data, poly):
-        seen, words = super().once(q, [(at, [w ^ (self.fault == "read" and at + i == 5) for i, w in enumerate(some)]) for at, some in data], poly)
+        seen, words = super().once(q, data, poly)
         return seen, [words[0] ^ 1, *words[1:]] if self.fault == "word" and words else words
 
     def asked(self, some):
         if self.fault == "silent":
             some.remove(ears.framed(0x60, 0, 0))
+        if self.fault == "read":
+            some[2:2] = [ears.framed(0x20, 0, 5, *(self.image[5] ^ 1).to_bytes(2, "big"))]
         return super().asked(some)
 
 
