@@ -8,20 +8,31 @@ on:
       - .github/workflows/quick.yaml
 
 jobs:
+  look:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install -q librelane==3.1.0
+          at=$(python3 -c 'import librelane, os; print(os.path.dirname(librelane.__file__))')
+          cat $at/scripts/openroad/cts.tcl $at/scripts/openroad/rsz_timing_postgrt.tcl $at/scripts/openroad/rsz_timing_postcts.tcl
+          grep -nE -A 6 '"(CTS|PL_RESIZER|GRT_RESIZER|GRT_DESIGN|DESIGN_REPAIR|PL_TIMING|RSZ)_[A-Z_]*"' $at/steps/openroad.py
+          grep -n -A 45 'def __substitute_step' $at/flows/sequential.py
+
   try:
     name: ${{ matrix.name }}
     runs-on: ubuntu-26.04
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 4
       matrix:
         include:
-          - { name: count, src: 50f28e12 }
-          - { name: early, src: b81a1f3c }
-          - { name: halves, src: bca03a2c }
-          - { name: early_timed, src: b81a1f3c, set: '{"PL_TIMING_DRIVEN": 1}' }
-          - { name: early_slew, src: b81a1f3c, set: '{"MAX_TRANSITION_CONSTRAINT": 0.8}' }
+          - { name: bits, src: 45e146b9, to: RepairTiming }
+          - { name: early_again, src: b81a1f3c, to: RepairAgain, set: '{"meta": {"substituting_steps": {"+Project.RepairTiming": "Project.RepairAgain"}}}' }
+          - { name: early_level, src: b81a1f3c, to: RepairTiming, set: '{"CTS_BALANCE_LEVELS": 1, "CTS_OBSTRUCTION_AWARE": 1}' }
     env:
       PDK: ihp-sg13cmos5l
       ALL: '{"REPAIR_HOLD_SETUP_MARGIN": [3.5, 3.0, 2.5, 2.0, 1.5, 0.8], "PL_RESIZER_SETUP_SLACK_MARGIN": 3, "GRT_RESIZER_SETUP_SLACK_MARGIN": 2.8}'
@@ -39,7 +50,7 @@ jobs:
           python-version: '3.11'
           cache: pip
       - run: pip install -q -r tt/requirements.txt librelane==3.1.0
-      - run: echo '${{ matrix.name }}|${{ matrix.src }}|${{ matrix.set }}' | solid/trials.sh RepairTiming "$ALL"
+      - run: echo '${{ matrix.name }}|${{ matrix.src }}|${{ matrix.set }}' | solid/trials.sh ${{ matrix.to }} "$ALL"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
