@@ -41,6 +41,7 @@ import line  # noqa: E402
 import look  # noqa: E402
 import lottery  # noqa: E402
 import pair  # noqa: E402
+import tight  # noqa: E402
 
 # programs this script loads, each with its constants that hold a time, given for 60 mhz
 PROGRAMS = {
@@ -165,8 +166,8 @@ class Run:
         self.held = {}          # program words our chip holds
         self.links = {}         # fpga pin to pins of a pi
         self.pairs = []         # two fpga pins on one wire
-        self.minutes = 8        # for pair, learn and each lottery
-        self.numbers = ""       # of protocols for pair or learn, all if empty
+        self.minutes = 8        # for pair, learn, tight and each lottery
+        self.numbers = ""       # of protocols for pair, learn or tight, all if empty
         self.draw = ""          # randomness of a later round, for a draw no simulation has played
         self.alone = lambda: None       # raises line.Lost once somebody else works here
 
@@ -1979,4 +1980,45 @@ def learn(r):
     r.b.free()
     n = len(play.rows)
     need(n and play.count("learned") >= 0.9 * n and not play.count("broken") and not play.missed(), play.said())
+    return play.said()
+
+
+# ---------------------------------------------------------------- programs which need each clock
+
+@check("tight", "our chip takes each side of a protocol at 400,000 bits/s or more for which our compiler has no simpler program than a tight one, against our player over wires inside this FPGA, while our host reads memory, each level change comes in time, each word is right and none is missing, and one program of ten plays once more beside eight more threads, which has to fail", limit=60)
+def quick(r):
+    if r.board["name"] not in ("acorn", "pair") or r.b.khz != 60000:
+        raise Skip("needs our chip at 60 MHz behind a serial line at 1 Mbaud, and pins which end inside its FPGA, as on an Acorn")
+    if not r.minutes:
+        raise Skip("--minutes is 0")
+    r.held.clear()
+    begin, told = r.port.now(), 1
+
+    def over():
+        """true once --minutes are over, and once a minute a line for whoever reads along"""
+        nonlocal told
+        minutes = (r.port.now() - begin) / 60
+        if r.real and minutes > told:
+            told += 1
+            print("tight,", play.said(), flush=True)
+            r.alone()
+        return r.real and minutes > r.minutes
+
+    with tempfile.TemporaryDirectory(prefix="tight") as folder:
+        root = ears.unpacked(asset, folder) if os.path.isfile(HERE) else os.path.join(HERE, "..")
+        play = tight.Play(r, root, dict(os.environ, PYTHONPYCACHEPREFIX=os.path.join(folder, "cache")), tight.rows(asset("tight.csv").decode()))
+        need(play.todo, "none of these numbers has a tight program")
+        try:
+            play.play(over)
+        except line.Lost as e:
+            r.log("ended early,", e)
+            need(False, f"ended early, {e}, {play.said()}")
+        finally:
+            play.close()
+            for row in play.table():
+                r.log(row)
+            r.log("tight took", round((r.port.now() - begin) / 60, 2), "minutes, serial line lost bytes", play.wires.torn, "times")
+        print(*play.table(), sep="\n", flush=True)
+    r.b.free()
+    need(play.right(), play.said())
     return play.said()
