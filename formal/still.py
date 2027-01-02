@@ -3,7 +3,8 @@
 """proves that no register moves on a clock its gate would stop, for any input and from any state
 
 librelane_plugin_nest.py puts one clock gate in front of registers which rest together, and resting.py knows these by name.
-Here each of them has to keep its level whenever that gate's signal is low.
+Here each of them has to keep its level whenever that gate's signal is low. A number of a slot past our last one reads
+a level nobody set, which may do anything, and equal.py proves that no such number ever comes.
 
 usage still.py RTL [all], with all if our source itself holds each register of a slot without a thread
 """
@@ -29,18 +30,17 @@ def main(folder, restless=False):
             stop(f"{flop} has two signals, {found}")
         homes[found.pop()].append(flop) if found else lone.append(flop)
     net.tie({f: (f, 0, f) for f in net.flops})
-    unset = net.add([], 0)  # a level nobody set may be any
-    del net.made[unset]
-    net.free[unset] = "unset", 0
-    for out, (pins, table) in net.made.items():
-        net.made[out] = [unset if pin == "x" else pin for pin in pins], table
+    net.want |= {home: (wires[home], 0) for home in homes if home in wires}
+    net.doubt()
     needs = {}
     for home, flops in sorted(homes.items()):
         if home not in wires:
             stop(f"no signal {home}")
+        if wires[home] in net.sure:
+            stop(f"{home} may read a level nobody set")
         for flop in flops:
             moves = net.add([net.flops[flop].q, net.flops[flop].next], 0b0110)
-            needs[flop] = net.add([moves, wires[home]], 0b1101)
+            needs[flop] = net.add([moves, wires[home], net.sure.get(net.flops[flop].next, "1")], 0b11011111)
     print(len(net.flops), "registers,", len(net.flops) - len(lone), "behind", len(homes), "signals,", len(lone), "always have a clock")
     roll = random.Random(1)
     inputs = {name: levels(roll) for name in shared(net, net)}
