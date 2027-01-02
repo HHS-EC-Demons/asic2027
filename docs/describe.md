@@ -138,4 +138,6 @@ A program starts at word 0. Polynomial 0 is printed by describe.py if there is a
 
 A host reads one value in about 260 clocks, and our chip holds 16 of these, so a device which hears short words back to back at high rates needs a pause now and then.
 
+A host may use memory and queues while a program runs. Each such turn holds one instruction up for a clock, if this instruction wants memory at this same moment. Two turns come [at least 36 clocks apart](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53303949780), and our compiler leaves time for as many as fit into each stretch of a program. It leaves no time for other threads, for loading a next program or for reading registers, so a program with [tight times](invented.md#programs-for-tight-times) needs our chip for itself until it is done.
+
 In `clock` a silent device reads as an answer of 0s if its wire rests low, and a check with neither `init` nor `xor` is 0 for 0s too, so a controller then gives 0 as after a good exchange, which an `init` other than 0 prevents.

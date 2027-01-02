@@ -241,4 +241,4 @@ Tape status holds bit 11 input lost, bit 10 play is live, bit 9 mark still valid
 
 Data addresses 0x200 to 0x3FF reach tape. A tape word holds new levels in bits 15 to 12, and bits 10 to 0 count clocks since last change, times 64 when bit 11 is set.
 
-Each word read takes 24 clocks of sck. First 8 return zeros and a flag bit last, and 16 data bits follow. Flag and data are 0 when a queue was empty. Threads go first at data memory, but a host gets each of its words within 3 clocks. Tape has no such rule, so flag is 0 and data means nothing when its wires changed on every clock since a word of it began, and a write there may get lost.
+Each word read takes 24 clocks of sck. First 8 return zeros and a flag bit last, and 16 data bits follow. Flag and data are 0 when a queue was empty. Threads go first at data memory, but a host gets each of its words within 3 clocks, so an instruction which wants memory may wait a clock for a host, and [at most once in 36 clocks](../formal/apart.sby). Tape has no such rule, so flag is 0 and data means nothing when its wires changed on every clock since a word of it began, and a write there may get lost.
