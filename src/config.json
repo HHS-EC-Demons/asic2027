@@ -157,6 +157,8 @@
   "RUN_POST_GRT_RESIZER_TIMING": 1,
   "//": "Slow edges get repaired once more with routed lengths",
   "RUN_POST_GRT_DESIGN_REPAIR": 1,
+  "//": "Diodes go in after detailed routing until no wire collects too much charge, 3 rounds once left one",
+  "DRT_ANTENNA_REPAIR_ITERS": 8,
   "RUN_IRDROP_REPORT": 0,
   "LAYERS_RC": {
     "*": {
