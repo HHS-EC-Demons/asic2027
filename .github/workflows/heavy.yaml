@@ -34,13 +34,11 @@ jobs:
           pdk_name: ihp-sg13cmos5l
           pdk_version: ${{ env.PDK_VERSION }}
           pdk_root: /home/runner/pdk
-      - run: mkdir -p solid/out && python3 solid/check.py timing
+      - run: |
+          for f in $(find made -name antenna_summary.rpt -o -name antenna.rpt | sort); do echo "== $f"; grep -aE "VIOL|PAR|│|net" $f | head -12; done
+          mkdir -p solid/out && python3 -m venv v && v/bin/pip install -q klayout
+      - run: v/bin/python solid/check.py antenna
       - if: ${{ !cancelled() }}
-        run: |
-          ref=/home/runner/pdk/ihp-sg13cmos5l/libs.ref
-          top=tt_um_hhs_asic2027
-          docker run --rm -v $PWD:/w -w /w -v /home/runner/pdk:/home/runner/pdk \
-            -e LIBS="$ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_slow_1p08V_125C.lib $ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x32_c2_bm_bist_slow_1p08V_125C.lib $ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x16_c2_bm_bist_slow_1p08V_125C.lib" \
-            -e NET=$AT/nl/$top.nl.v -e SDC=$AT/sdc/$top.sdc -e SPEF=$AT/spef/nom/$top.nom.spef -e MOST=4 -e OUT=paths.json \
-            ghcr.io/librelane/librelane:3.1.0 sta -no_splash -exit solid/paths.tcl
-          python3 solid/paths.py paths.json $AT/nl/$top.nl.v 4 | head -60
+        run: v/bin/python solid/check.py enable
+      - if: ${{ !cancelled() }}
+        run: v/bin/python solid/check.py supply
