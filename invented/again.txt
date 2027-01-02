@@ -98,3 +98,18 @@ tight9 7960
 tight9 18985
 tight9 10935
 tight10 11815
+# clocked devices whose words go out as one stream
+clock1 133
+clock1 505
+clock1 2500
+clock1 5243
+clock1 1387
+clock1 5174
+clock1 3313
+clock1 1408
+clock1 540
+clock1 4188
+clock1 3359
+clock1 3278
+clock1 1568
+clock1 3075
