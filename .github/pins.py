@@ -70,6 +70,8 @@ def main():
                 past = [line.split() for line in body.splitlines() if "VIOLATED" in line]
                 ours = [line for line in past if ".ram/" in line[0]]
                 print(f"{corner} {limit} {len(past)} past, {len(ours)} at memories", " ".join(f"{x[0].rsplit('/', 1)[1]}={x[2]}" for x in ours[:40]))
+                print("   others", " ".join(f"{x[0]}={x[2]} over {x[1]}" for x in past if x not in ours)[:300])
+            print("\n".join(re.findall(r"^(?:SLACK|no slack).*", text, re.M)))
 
 
 if __name__ == "__main__":

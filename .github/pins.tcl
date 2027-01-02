@@ -52,3 +52,6 @@ foreach corner {slow typ fast} {
   }
 }
 puts "LIMIT end end"
+foreach corner {slow typ fast} {
+  if { [catch { puts "SLACK $corner [worst_slack -max -corner $corner] [worst_slack -min -corner $corner]" } why] } { puts "no slack, $why" }
+}
