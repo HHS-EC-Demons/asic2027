@@ -45,14 +45,10 @@ jobs:
           export PDK_ROOT=$(ls -d /home/runner/.ciel/ciel/ihp-sg13/versions/* | head -1)
           ls $PDK_ROOT
           .github/mend.sh <<'W'
-          as_is Project.RepairTiming 41
-          last Project.RepairTiming 41 REPAIR_LAST=1
-          last_half Project.RepairTiming 41 REPAIR_LAST=1 REPAIR_MACRO_SHARE=0.5
-          last2_half Project.RepairTiming 41 REPAIR_LAST=2 REPAIR_MACRO_SHARE=0.5
-          routed_half Project.RepairRoutedDesign 38 REPAIR_MACRO_SHARE=0.5
-          routed_half_last Project.RepairRoutedDesign 38 REPAIR_MACRO_SHARE=0.5 REPAIR_LAST=1
-          last_third Project.RepairTiming 41 REPAIR_LAST=1 REPAIR_MACRO_SHARE=0.33
-          last_half_way Project.RepairTiming 41 REPAIR_LAST=1 REPAIR_MACRO_SHARE=0.5 REPAIR_LAST_WORDS=-reroute
+          once_third Project.RepairTiming 41 REPAIR_LAST=1 REPAIR_MACRO_SHARE=0.33
+          twice Project.RepairTiming 41 REPAIR_LAST=2
+          twice_half Project.RepairTiming 41 REPAIR_LAST=2 REPAIR_MACRO_SHARE=0.5
+          twice_third Project.RepairTiming 41 REPAIR_LAST=2 REPAIR_MACRO_SHARE=0.33
           W
       - uses: actions/upload-artifact@v7
         if: always()
