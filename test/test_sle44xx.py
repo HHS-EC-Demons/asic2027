@@ -268,6 +268,34 @@ async def sle44xx_reader(dut):
 
 
 @cocotb.test()
+@cocotb.parametrize(seed=[0, 1, 2])
+async def pulse_at_each_look(dut, seed):
+    """a pulse of 50 ns in each cycle, right where our reader may look at its data wire, changes no bit and no count"""
+    c = await fresh(dut)
+    b = Board(c)
+    m = Card(b)
+    cocotb.start_soon(b.run())
+    await c.run("sle44xx_read")
+    cocotb.start_soon(m.run())
+    r = random.Random(seed)
+
+    async def pulse():
+        while True:
+            await b.fall(m.clk)
+            # clk rises 10 us after its fall and is high for 10 us
+            await Timer(r.choice([10_000, 15_000]) + r.randrange(-100, 400, 10), "ns")
+            c.set_uio(m.io, 1 - b.level[m.io])
+            await Timer(50, "ns")
+            c.set_uio(m.io, b.level[m.io])
+
+    cocotb.start_soon(pulse())
+    await c.push(0, [0, 0x20 << 8 | READ, 3 << 8, 0x40 << 8 | UPDATE, 0])
+    assert await c.drain(1, 8, 20000) == FIRST + m.main[0x20:0x23] + [2]
+    await c.push(0, [SAFE, 3])
+    assert await c.drain(1, 1, 20000) == [124]
+
+
+@cocotb.test()
 async def sle44xx_no_card(dut):
     c = await fresh(dut)
     b = Board(c)
