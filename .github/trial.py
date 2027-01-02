@@ -27,8 +27,9 @@ def put(words):
             steps["OpenROAD.CTS"] = "Project.ClockTree"
         elif key == "direct":
             config["CLOCK_GATE_FANOUT"] = int(value)
-        elif key == "stop":
-            config["SLOTS_HOLD"] = value == "all"
+        elif key == "stop":             # some or all, and flat leaves other clock gates alone
+            config["SLOTS_HOLD"] = value.startswith("all")
+            config["CLOCK_NEST"] = not value.endswith("flat")
             steps["+Yosys.Synthesis"] = "Project.NestClocks"
         else:
             config[key] = json.loads(value)

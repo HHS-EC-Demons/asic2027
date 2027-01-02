@@ -24,7 +24,7 @@ from resting import group
 GATE = "sg13cmos5l_lgcp_1"
 
 
-def nest(text, restless=False, least=4):
+def nest(text, restless=False, least=4, deep=True):
     """a netlist with these clock gates, and how many registers and gates each of them stops"""
     cells = list(re.finditer(r"^  (sg13cmos5l_\w+)\s+(\\\S+ |\S+)\s*\(\n(.*?)^  \);", text, re.M | re.S))
     after, flops, gates = collections.defaultdict(list), [], {}
@@ -58,7 +58,7 @@ def nest(text, restless=False, least=4):
             homes[pins["CLK"]].add(home)
     counts = {home: [len(there), 0] for home, there in behind.items()}
     for clock, (cell, pins) in gates.items():
-        if len(homes[clock]) == 1 and pins["CLK"] == "clk" and (home := homes[clock].pop()):
+        if deep and len(homes[clock]) == 1 and pins["CLK"] == "clk" and (home := homes[clock].pop()):
             behind[home].append(cell)
             counts.setdefault(home, [0, 0])[1] += 1
     edits, new = [], ""
@@ -83,10 +83,11 @@ class NestClocks(Step):
     name = "One Clock Gate in Front of Registers Which Rest Together"
     inputs = [DesignFormat.NETLIST]
     outputs = [DesignFormat.NETLIST]
-    config_vars = [Variable("SLOTS_HOLD", bool, "Whether no register at all moves in a slot without a thread.", default=False)]
+    config_vars = [Variable("SLOTS_HOLD", bool, "Whether no register at all moves in a slot without a thread.", default=False),
+                   Variable("CLOCK_NEST", bool, "Whether clock gates stop as well, not only registers without one.", default=True)]
 
     def run(self, state_in, **kwargs):
-        text, counts, lone = nest(open(state_in[DesignFormat.NETLIST]).read(), self.config["SLOTS_HOLD"])
+        text, counts, lone = nest(open(state_in[DesignFormat.NETLIST]).read(), self.config["SLOTS_HOLD"], deep=self.config["CLOCK_NEST"])
         for home, (flops, gates) in sorted(counts.items()):
             print(f"{home} stops {flops} registers and {gates} clock gates")
         print("always clocked", sum(lone.values()), ", ".join(f"{n} {name}" for name, n in lone.most_common()))
