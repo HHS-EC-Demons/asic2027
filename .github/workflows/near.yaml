@@ -15,6 +15,35 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v7
-      - run: gh run download 53250802517 -n bench -D invented/obj && chmod +x invented/obj/bench
+      - run: |                  # a host port twice as fast, with a host which uses all of this
+          git fetch -q --depth 1 origin link && git checkout -q FETCH_HEAD -- src && git log -1 --format=%h FETCH_HEAD
+          sed -i 's/HALF = 4/HALF = 2/' invented/line.h && grep -n 'HALF = 2' invented/line.h
+          invented/build.sh
       - run: python3 invented/run.py again
-      - run: python3 -u invented/faults.py
+      - if: ${{ !cancelled() }}   # programs with no clock to spare for a second turn of a host
+        run: |
+          python3 -B - <<'END'
+          import collections, os, sys
+          from concurrent.futures import ThreadPoolExecutor
+          sys.path.insert(0, "invented")
+          import draw, run
+          for seed, i in (("b8a3cd3816618bda737778eb3dd8aa78b74b0bd2e328d5334394e8ad3027cc07", 700), ("whole2", 1985), ("whole2", 2500), ("whole2", 4538)):
+              text = draw.text(draw.draw(seed, i))
+              for worst in (False, True):
+                  if worst:
+                      os.environ["WORST"] = "1"
+                  else:
+                      os.environ.pop("WORST", None)
+                  with ThreadPoolExecutor(4) as pool:
+                      all_ = list(pool.map(lambda k: run.bench(k, text, {}), range(1000)))
+                  for role in run.ROLES:
+                      print(seed[:12], i, "worst" if worst else "any", role, collections.Counter(run.outcome(r, role) for r in all_).most_common(3), flush=True)
+          END
+      - if: ${{ !cancelled() }}
+        run: |
+          for seed in f0ebcb8c1cecf41385ffd8e2b34037549fad5b035d2374b947ac23c2adcc5cb6 db86780581eaf96b28e1b967ddad882f26f1af0efc7fd0506983def40c628511 \
+              b8a3cd3816618bda737778eb3dd8aa78b74b0bd2e328d5334394e8ad3027cc07 839c5990d290b5aac2424315e7afaf6e924890627284cdf8aa10cde2cdd11afc; do
+            python3 -u invented/run.py play $seed 1000 --tight --out part$((++n)).json
+          done
+          python3 -u invented/run.py play link1 8000 --fast --tight --worst --out part5.json
+          python3 invented/run.py table part*.json
