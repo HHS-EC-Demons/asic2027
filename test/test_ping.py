@@ -155,8 +155,12 @@ async def takes_a_new_address(dut):
 @cocotb.test(timeout_time=60, timeout_unit="ms")
 async def keeps_its_link_up(dut):
     """link pulses 8 to 24 ms apart, also while frames for others come"""
-    c, link = await begin(dut)
-    log = cocotb.start_soon(eth.watch(c, 19_000_000_000))
+    c = await fresh(dut)
+    c.set_ui(0, 0)
+    log = cocotb.start_soon(eth.watch(c, 19_000_000_000))      # a first pulse comes at once
+    await c.run("ping")
+    await Timer(20, "us")
+    link = Link(c)
     for _ in range(16):
         await link.ask(eth.packet(who(ip=[10, 0, 0, 9])))
         await Timer(1, "ms")
