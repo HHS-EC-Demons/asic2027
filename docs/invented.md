@@ -100,10 +100,22 @@ Tight programs had practice of their own, on all 180 from above and on two new s
 | [seven repairs and measured distances](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53179499396) | 2,496 | 1,138 | 1,345 | 13 |
 | [a host's turn counted too](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53238653706) | 2,416 | 1,078 | 1,333 | 5 |
 | [eight repairs](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53248465556) | 2,403 | 1,251 | 1,152 | 0 |
+| [all nine](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53250802517) | 2,415 | 1,240 | 1,175 | 0 |
+
+This last run also played each protocol of two more new seeds, and our compiler as of December 31, 2026 got all of these too.
+
+| New seeds | Protocols | Works, before and now | Stopped, before and now | Wrong, before and now |
+|---|---|---|---|---|
+| any rate | 2,000 | 1,879, 1,940 | 121, 60 | 0, 0 |
+| 400,000 bits a second or more | 8,886 | 7,507, 8,201 | 1,378, 685 | 1, 0 |
+
+No program which worked before stops or goes wrong now. Our older compiler got one of these protocols wrong, and our new one names a limit there, see [mistakes.md](mistakes.md).
 
 [`faults.py`](../invented/faults.py) plants 28 faults in our compiler, one at a time, and each makes an old example [go wrong](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53259097293).
 
 Our learner gains from this too. We drew 130 languages from a new seed where our older compiler stops. [In simulation](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53256173174) our chip heard all 130 and now speaks 121 on both sides and 6 on one side, and our learner gave up on 3.
+
+Two of our chips also spoke [313 tight protocols](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53281420365) with each other, all 100 from above and 213 of a new seed, with clocks as far apart as allowed. Each message came through, and each level changed where [our page](https://asic2027.netlify.app/lab.html#view=invent) draws it. A chip which learned a language by ear on our page keeps simple programs, since [20 of 313](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53279315064) lost a message or were learned wrongly with tight ones.
 
 ## Rules of our second draw
 
