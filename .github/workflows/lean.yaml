@@ -15,9 +15,14 @@ jobs:
       fail-fast: false
       max-parallel: 8
       matrix:
-        density: [60, 62, 58, 64, 56, 66]
-        src: [{ at: a0e89364, stop: '' }, { at: 7788c8d5, stop: some }]
-        tree: ['', 16]
+        density: [60, 62]
+        try:
+          - { at: a0e89364, tree: 16 }
+          - { at: a0e89364, tree: 16, direct: 20 }
+          - { at: 7788c8d5, stop: some }
+          - { at: 7788c8d5, stop: some, tree: 16 }
+          - { at: 7788c8d5, stop: some, tree: 16, direct: 20 }
+          - { at: e0d88180, stop: all, tree: 16, direct: 20 }
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -41,8 +46,8 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -qy ./iverilog_13.0-1_amd64.deb
           sed -i 's|src/config_merged.json"$|src/config_merged.json --to Project.RepairTiming"|' tt/project.py
           grep -c "to Project.RepairTiming" tt/project.py
-          git checkout -q ${{ matrix.src.at }} -- src
-          python3 .github/trial.py set density=${{ matrix.density }} tree=${{ matrix.tree }} stop=${{ matrix.src.stop }}
+          git checkout -q ${{ matrix.try.at }} -- src
+          python3 .github/trial.py set density=${{ matrix.density }} tree=${{ matrix.try.tree }} direct=${{ matrix.try.direct }} stop=${{ matrix.try.stop }}
       - name: run
         run: |
           ./tt/tt_tool.py --create-user-config --pdk $PDK
@@ -55,7 +60,7 @@ jobs:
           wait $flow || tail -40 harden.log
       - name: report
         run: |
-          grep -hE " stops [0-9]+ registers|^always clocked" harden.log || true
+          grep -hE " stops [0-9]+ registers|^always clocked|without a buffer" harden.log || true
           grep -hE "Converted [0-9]+ FFs|Created [0-9]+ clock buffers|Chip area for module|sequential elements" harden.log | sort | uniq -c | sort -rn | head -30
           grep -hE "^ *final \|" harden.log
           grep -hA 14 "Final congestion report" harden.log | tail -15
@@ -70,5 +75,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: lean-${{ matrix.src.at }}-${{ matrix.density }}-${{ matrix.tree }}-${{ matrix.src.stop }}
+          name: lean-${{ matrix.try.at }}-${{ matrix.density }}-${{ matrix.try.tree }}-${{ matrix.try.direct }}-${{ matrix.try.stop }}
           path: harden.log
