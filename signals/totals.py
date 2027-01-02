@@ -78,7 +78,7 @@ def main():
     tell("known now", len(rs), len(fine))
     tell("known at first", len(rs), sum(not r["group"] and not int(r["missing"] or 0) and not int(r["wrong"] or 0) for r in old))
     tell("known messages", *(sum(int(r[k] or 0) for r in rs) for k in ("missing", "messages", "wrong")))
-    for name in ("made", "made_third", "blind", "blind_lottery", "blind_fourth", "blind_lottery_fourth", "pairs_third", "pairs_fourth", "second_lottery",
+    for name in ("made", "made_third", "blind", "blind_lottery", "blind_fourth", "blind_lottery_fourth", "pairs_third", "pairs_fourth", "second_lottery", "third_lottery",
                  "blind_fifth", "blind_lottery_fifth", "pairs_fifth", "second_lottery_fifth"):
         rs = rows(name + ".csv")
         if rs:

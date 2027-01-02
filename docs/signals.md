@@ -6,6 +6,7 @@ Other people recorded these signals from real devices with logic analyzers, and 
 |---|---|---|---|---|
 | [devices drawn by a public lottery](#larger-blind-test) after our program was final, made by a script of ours | 8,640 | 8,475 | 164 | 1 |
 | devices drawn by [a second public lottery](#second-public-lottery) after we repaired this program, played once | 10,560 | 10,282 | 278 | 0 |
+| devices drawn by [a third public lottery](#third-public-lottery) after our program and our chip had changed again, played once | 11,520 | 11,272 | 246 | 2 |
 | [an earlier blind test](#made-traffic) with waves by this script | 864 | 850 | 14 | 0 |
 | [recordings of real devices](#nine-protocols), before any tuning | 320 | 195 | 123 | 2 |
 | these recordings again, after we tuned our program on all 320 | 320 | 212 | 108 | 0 |
@@ -662,6 +663,45 @@ Since our second lottery we changed our program, and our chip got a faster host 
 gh workflow run blind.yaml -f first=round35368012 -f count=240 -f kinds=uart,spi,i2c,usb,eth,jtag,swd,ps2,can,text,pairs,reads -f worn=yes
 ```
 
+This round drew [b8474e38...](https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/35368012), so 3091680824 is a first seed, and [run 53323815964](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53323815964) had started 9 minutes before.
+
+| traffic | cases | right | no name | wrong | middle time from rest | middle time in mid traffic | longest time | every later word right | of these from a first word on |
+|---|---|---|---|---|---|---|---|---|---|
+| uart | 960 | 934 | 25 | 1 | 4 ms | 3.6 ms | 49.8 ms | 923 | 403 |
+| spi | 960 | 930 | 30 | 0 | 2.52 ms | 2.08 ms | 48.6 ms | 823 | 111 |
+| i2c | 960 | 938 | 22 | 0 | 1.49 ms | 2.27 ms | 47 ms | 933 | 421 |
+| usb | 960 | 960 | 0 | 0 | 1.07 ms | 0.955 ms | 2.85 ms | 960 | 480 |
+| ethernet | 960 | 960 | 0 | 0 | 0.714 ms | 0.52 ms | 19 ms | 955 | 293 |
+| jtag | 960 | 960 | 0 | 0 | 0.702 ms | 0.283 ms | 14.5 ms | 960 | 436 |
+| swd | 960 | 960 | 0 | 0 | 0.76 ms | 0.548 ms | 30.6 ms | 955 | 375 |
+| ps2 | 960 | 957 | 3 | 0 | 6.48 ms | 6.4 ms | 43.4 ms | 957 | 478 |
+| can | 960 | 958 | 1 | 1 | 1.81 ms | 2.39 ms | 36.6 ms | 958 | 474 |
+| i2c, reads | 960 | 960 | 0 | 0 | 1.7 ms | 1.29 ms | 12 ms | 960 | 456 |
+| uart, lines of text | 700 | 675 | 25 | 0 | 4.29 ms | 5.39 ms | 881 ms | 673 | 261 |
+| uart, lines of text without rests | 260 | 254 | 6 | 0 | 3.61 ms | 6.27 ms | 872 ms | 254 | 81 |
+| uart, bytes with two fixed bits | 648 | 620 | 28 | 0 | 4.08 ms | 3.92 ms | 1,671 ms | 613 | 229 |
+| uart, bytes with two fixed bits, without rests | 312 | 206 | 106 | 0 | 2.37 ms | 4.13 ms | 1,564 ms | 204 | 110 |
+| all | 11,520 | 11,272 | 246 | 2 | 1.74 ms | 1.74 ms | 1,671 ms | 11,128 | 4,608 |
+
+| starts from | free wires | cases | right | no name | wrong |
+|---|---|---|---|---|---|
+| rest | still | 2,400 | 2,386 | 14 | 0 |
+| rest | noise | 2,400 | 2,363 | 37 | 0 |
+| rest | none | 960 | 948 | 12 | 0 |
+| mid traffic | still | 2,400 | 2,334 | 66 | 0 |
+| mid traffic | noise | 2,400 | 2,299 | 99 | 2 |
+| mid traffic | none | 960 | 942 | 18 | 0 |
+
+Two names are wrong, and both are i2c on free wires which change by chance. Beside a can bus at 250 kbit/s, seed 3091680886, our chip took two such free wires for i2c after 2.28 ms. An upside down uart at 1 Mbaud, seed 3091680856, passed for a clock of i2c after 0.53 ms, with a free wire as data. Practice had shown such a uart before we froze our program, as told in [round five](#round-five), and we had no repair for this.
+
+Our nine protocols alone have 8,557 right names of 8,640, 81 missing ones and both wrong ones. Memory of our chip held random bits before each case.
+
+Of all 246 missing names 106 belong to bytes with two fixed bits and no rest, which also fit upside down, and 136 have noise on free wires. Slow lines hold few bytes in 40 ms, so 23 of 30 spi cases without a name run at 100 kHz and 20 of 22 such i2c cases at 50 kHz.
+
+144 right names came with a word nobody sent or with traffic which stopped, 101 of these on spi at 5 MHz and 5 on swd at 10 MHz for [reasons given above](#made-traffic).
+
+If more such cases follow, right names lie between 97.5 and 98.2 percent, missing names between 1.8 and 2.5 percent and wrong names below 0.07 percent, each with 95 percent confidence.
+
 ## Traffic of our own tests
 
 Tests of our library hold traffic of every other protocol we have a program for, so wires of each test go to uio0 to uio3 in a random order, again and again for 40 ms, and only our nine protocols should get a name.
@@ -758,6 +798,7 @@ Each table comes from one of these files, which name every recording, wire order
 | [others_third.csv](signals/others_third.csv) | traffic of our own tests by nine.s of round three | [52405404128](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52405404128) |
 | [fresh_played.csv](signals/fresh_played.csv) | recordings by strangers, played once by nine.s of round three | [52463446788](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52463446788) |
 | [second_lottery.csv](signals/second_lottery.csv) | made traffic from seeds of a second public lottery, played once by nine.s of round four | [52860180058](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52860180058) |
+| [third_lottery.csv](signals/third_lottery.csv) | made traffic from seeds of a third public lottery, played once by our final nine.s on our final source | [53323815964](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53323815964) |
 | [nine_fourth.csv](signals/nine_fourth.csv) | fourth round of nine.s, commit a9a14c1 | [52797928414](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52797928414) |
 | [fresh_again.csv](signals/fresh_again.csv) | these recordings by strangers again by nine.s of round four | [52889876675](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52889876675) |
 | [blind_fourth.csv](signals/blind_fourth.csv) | cases of blind.csv by nine.s of round four | [52830023474](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52830023474) |
