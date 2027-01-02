@@ -157,18 +157,18 @@ def main(text):
     seen.clear()
     for key in NAMES:
         tap(key)
-    wrong = [(n, got) for n, got in zip([(n, v) for n in NAMES for v in (1, 0)], seen) if n != got]
-    print(f"linux calls {len(NAMES)} keys by their right names, as {CODES} has them" if not wrong and len(seen) == 2 * len(NAMES) else
-          f"{len(seen)} changes of keys, wrong {wrong[:5]}")
-
-    light = []
-    for on in 1, 0, 1:
-        os.write(events, struct.pack("qqHHiqqHHi", 0, 0, 0x11, 1, on, 0, 0, 0, 0, 0))       # caps lock's light
-        step(40)
-        light.append(k.lights & 4)
-    print(f"linux turned a light on, off and on, our keyboard got {light}, late {desk.late()}, wires driven apart {desk.clashes}")
+    n, wrong = len(seen), [(want, got) for want, got in zip([(name, v) for name in NAMES for v in (1, 0)], seen) if want != got]
+    print(f"linux calls {len(NAMES)} keys by their right names, as {CODES} has them" if not wrong and n == 2 * len(NAMES) else
+          f"{n} changes of keys, wrong {wrong[:5]}")
+    step(40)
+    light = [k.lights]                  # a light for each lock key, which linux turns on by itself
+    for key in "caps", "num", "scroll":
+        tap(key)                        # and off again, so nothing stays locked behind us
+    step(40)
+    light.append(k.lights)
+    print(f"linux turned three lights on and then off, our keyboard got {light}, late {desk.late()}, wires driven apart {desk.clashes}")
     print(f"{desk.now * CLOCK / 1e9:.0f} ms of our chip")
-    return typed != text or bool(wrong) or len(seen) != 2 * len(NAMES) or light != [4, 0, 4] or desk.late() or desk.clashes
+    return typed != text or bool(wrong) or n != 2 * len(NAMES) or light != [7, 0] or desk.late() or desk.clashes
 
 
 if __name__ == "__main__":
