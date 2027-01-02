@@ -114,17 +114,27 @@ class Line {
     return 0.3 * this.t - off;
   }
 
-  // picks p and q so that our tape may play fast, a level lasts up to most bits, and with more a next sample belongs to another level
-  aim(most, more) {
+  // whole clocks from an edge to a first sample, more than one and fewer than another, if each next one comes p later
+  // a level lasts up to most bits, and with more a next sample belongs to another level
+  bounds(p, most, more) {
     const { t, s: { error: e } } = this;
+    return [max(...range(1, most + Number(more)).map((k) => ceil(k * t * (1 + e) + 0.2 * t) - k * p)),
+      min(...range(0, most).map((k) => floor((k + 1) * t * (1 - e) - 0.2 * t) - k * p))];
+  }
+
+  // picks p and q so that our tape may play fast
+  aim(most, more) {
     let best = null;
-    for (const p of [floor(t), floor(t) + 1]) {
-      const soon = max(...range(1, most + Number(more)).map((k) => ceil(k * t * (1 + e) + 0.2 * t) - k * p));
-      const last = min(...range(0, most).map((k) => floor((k + 1) * t * (1 - e) - 0.2 * t) - k * p));
-      const [pace, q] = between(soon, last), room = last - soon;
+    for (const p of [floor(this.t), floor(this.t) + 1]) {
+      const [soon, last] = this.bounds(p, most, more), [pace, q] = between(soon, last), room = last - soon;
       if (!best || pace > best.pace || (pace === best.pace && room > best.room)) best = { pace, room, p, q };
     }
     Object.assign(this, { pace: best.pace, p: best.p, q: best.q });
+  }
+
+  // a sample of a simple program, or sooner if a next level change would come too close to it on our tape
+  away(at, last) {
+    return min(at, last - AFTER.get(this.speed()));
   }
 
   // bits a frame may stay at rest, within and at its end, 0 if nobody knows
@@ -417,6 +427,7 @@ class Plain extends Line {
     if (!this.b.tight) {
       this.whole(this.T, this.t, this.t);
       this.whole(run * this.T, run * this.t, this.t);
+      this.q = this.away(this.q, this.bounds(this.T, run, true)[1]);
       return;
     }
     this.aim(run, true);
@@ -599,9 +610,12 @@ class Halves extends Line {
     for (const clocks of [this.ahead, half(this.T)]) this.whole(clocks, this.t / 2, this.t / 2);
     this.p = round(this.t * 0.75);
     this.q = round(this.t / 2);
-    if (!this.b.tight) return;
-    const { t, s: { error: e } } = this; // a sample stands between two edges half a bit apart
-    [this.pace, this.p] = between(ceil(t / 2 * (1 + e) + 0.1 * t), floor(t * (1 - e) - 0.1 * t));
+    const { t, s: { error: e } } = this, last = floor(t * (1 - e) - 0.1 * t);
+    if (!this.b.tight) {
+      this.p = this.away(this.p, last);
+      return;
+    }
+    [this.pace, this.p] = between(ceil(t / 2 * (1 + e) + 0.1 * t), last); // a sample stands between two edges half a bit apart
     this.q = round(1.25 * t) - this.p; // an edge is missing if it is so late, wherever a sample stands
   }
 
@@ -689,18 +703,21 @@ class Uart extends Line {
     this.ahead = this.T;
     this.want = this.low;
     const n = s.char + (s.parity !== null) + 1; // samples after a first one, in whole clocks
-    if (this.b.tight) this.aim(n + 1, false);
-    this.tail = (n + s.stop) * t - this.q - n * this.p;
     this.density = 1 / t;
     this.out = this.low ? "p: putn" : "p: put";
     this.pause = (s.stop + 1) * t;
     const run = this.still()[1];
     if (this.b.tight) {
+      this.aim(n + 1, false);
       this.ways();
-      return;
+    } else {
+      this.whole(this.T, t, t);
+      this.whole(run * this.T, run * t, t);
+      // a last sample is for a stop bit, and a next character begins behind all of these
+      const last = floor((n + s.stop) * t * (1 - s.error) - 0.2 * t) - n * this.p;
+      this.q = this.away(this.q, min(this.bounds(this.p, n, true)[1], last));
     }
-    this.whole(this.T, t, t);
-    this.whole(run * this.T, run * t, t);
+    this.tail = (n + s.stop) * t - this.q - n * this.p;
   }
 
   // delays for a start bit, for parts of a character and for stop bits, so that no level is too long or too short
@@ -821,6 +838,7 @@ class Pulse extends Line {
     this.each = `${this.edgeOn}: ; p: get`;
     this.sends = s.pulse.map((k) => round(k * t));
     for (const k of [...s.pulse, ...s.lead]) this.whole(round(k * t), k * t, t);
+    this.sample = this.away(this.sample, floor((a + 2 * this.near) * t * (1 - s.error) - 0.2 * t));
     const most = this.byMark ? max(m0 + s0, m1 + s1) : max(s0, s1) + max(m0, s.stop);
     this.pause = max(most * (1 + s.error) * t - this.sample + this.level * t / 2, (s.stop + 0.5) * t);
     this.density = 2 / (min(m0 + s0, m1 + s1) * t);

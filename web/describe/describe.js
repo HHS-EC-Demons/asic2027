@@ -1157,13 +1157,13 @@ function hearReply(m, off) {
 }
 
 // ---- time ----
-// when a second thread has made each word of an answer, in clocks since its start, and how long all takes
+// instructions a second thread has run once each word of an answer is made, and how many it runs in all
 function making(m, count) {
   const made = new Map();
   let took = 0;
   const walk = (steps) => {
     for (const step of steps) {
-      if (step.kind === "op") took += 3;
+      if (step.kind === "op") took += 1;
       else if (step.kind === "made") made.set(step.field, [...(made.get(step.field) ?? []), took]);
       else if (step.kind === "loop") for (let i = m.s.words(step.field, count) - step.first; i > 0; i--) walk(step.steps);
     }
@@ -1189,25 +1189,40 @@ function delays(m, count) {
 function timing(m, counts) {
   const { s, code: { density } } = m, used = new Map();
   let count, made, took;
-  let behind = 0, queue = 0, worst = 0, { speed } = m, line = 0, start = 0, spawned = 0, left = null;
-  let ops, turns, next; // instructions from here on, turns a host may take at our memory, and an instruction which may meet a next one
-  const begin = () => {
+  let behind = 0, queue = 0, worst = 0, { speed } = m, line = 0, start = 0, left = null;
+  let spawned = null, job = 0, bursts = 0;
+  let late, ops, turns, next; // instructions from here on, turns a host may take at our memory, and an instruction which may meet a next one
+  const begin = (clocks = 0) => {
+    late = clocks;
     ops = turns = next = 0;
   };
-  // clocks since a last event, and how many of these went to a host
+  // clocks a second thread takes at most, as each burst of ours may cost it one, and each turn of a host
+  const side = (n) => {
+    const clocks = 3 * n + bursts + 1;
+    return clocks + floor((clocks + TURN) / (TURN - 1));
+  };
+  // clocks since a last event, and how many of these went to a host or to another thread of ours
   const spent = () => {
-    const now = { clocks: behind + 5 + 3 * ops + turns, turns };
+    let waits = turns;
+    if (spawned !== null && line < spawned + side(job)) {
+      waits = 2 + floor(3 * ops / TURN); // both threads may want one clock, and a turn may meet either
+    } else if (m.role === "controller" && s.code === "clock") {
+      waits += 1 + floor(3 * (ops + waits + 3) / m.code.T); // a thread for our clock runs 3 instructions in each period
+    }
+    waits += late;
+    const now = { clocks: behind + 5 + 3 * ops + waits, waits };
+    bursts += 1;
     begin();
     return now;
   };
   // an event is due so many clocks after one before or at any time, and a level which begins late still ends on time
   const meet = (first, what, clocks) => {
     const now = spent(), due = first === "left" ? left : first;
-    if (due !== null && now.clocks - min(now.turns, m.code.spare) > due) {
+    if (due !== null && now.clocks - min(now.waits, m.code.spare) > due) {
       stop(`too fast, ${what} ${fixed(due)} clocks after one before and our program needs ${fixed(now.clocks)}`);
     }
     behind = 0;
-    if (due !== null) turns = max(0, now.clocks - max(due, clocks));
+    if (due !== null) begin(max(0, now.clocks - max(due, clocks)));
   };
   const acts = {
     op({ shared }) {
@@ -1229,16 +1244,18 @@ function timing(m, counts) {
       if (queue > 16) behind += HOST;
     },
     spawn() { // a thread rests for 10 clocks, and a new one starts after up to 26
-      spawned = line + behind + 5 + 3 * ops + 26;
+      spawned = line + behind + 5 + 3 * ops + turns + 26;
       ops += 3;
+      job = took;
+      bursts = 0;
     },
     asked() {
-      if (took > line - start) stop(`too fast, an answer takes ${took} clocks to make and a next request may come sooner`);
+      if (took && side(took) > line - start) stop(`too fast, an answer takes ${side(took)} clocks to make and a next request may come sooner`);
     },
     need({ field }) {
       const at = used.get(field) ?? 0, words = made.get(field) ?? [];
       if (words.length <= at) return;
-      const due = spawned + words[at];
+      const due = spawned + side(words[at]);
       used.set(field, at + 1);
       if (due > line) stop(`too fast, a word of an answer is due ${fixed(due - line)} clocks before it is made`);
     },
@@ -1248,12 +1265,12 @@ function timing(m, counts) {
       behind = max(0, behind - clocks * (1 - s.error) * (1 - 1 / speed));
     },
     hear({ clocks, quiet }) {
+      const now = spent().clocks;
       line += clocks * (1 - s.error);
-      const late = spent().clocks;
-      worst = max(worst, late);
+      worst = max(worst, now);
       let share = 1 / speed;
       if (quiet !== true) share += (speed > 1 ? 3 : 2) * (quiet || density); // each change takes time of its own
-      behind = max(0, late - clocks * (1 - s.error) * (1 - share));
+      behind = max(0, now - clocks * (1 - s.error) * (1 - share));
     },
     drive({ first, clocks }) {
       meet(first, "a next bit is due", clocks);
