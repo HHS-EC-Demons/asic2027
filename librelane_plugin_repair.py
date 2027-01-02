@@ -166,6 +166,7 @@ class RepairTiming(OpenROAD.ResizerTimingPostGRT):
         v for v in OpenROAD.RepairDesignPostGRT.config_vars if v.name in ("GRT_DESIGN_REPAIR_MAX_SLEW_PCT", "GRT_DESIGN_REPAIR_MAX_CAP_PCT")] + [
         MARGIN, FANOUT,
         Variable("REPAIR_LAST", int, "How often edges and timing get repaired again once all wires have new ways.", default=0),
+        Variable("REPAIR_LAST_SETUP_MARGIN", Decimal | None, "Setup slack these last repairs go for, or that of this step if not set.", units="ns"),
         Variable("REPAIR_LAST_HOLD_MARGIN", Decimal, "Hold slack these last repairs go for.", units="ns", default=Decimal("0.08")),
         Variable("REPAIR_MEMORY_SHARE", Decimal, "Share of edge and load limits at memory pins these last repairs go for.", default=Decimal("1"))]
 
@@ -176,8 +177,12 @@ class RepairTiming(OpenROAD.ResizerTimingPostGRT):
         if not times or text.count(end) != 1:
             raise ValueError(f"no place for last repairs in {path}")
         last = LAST.replace("TIMES", times[0]) * self.config["REPAIR_LAST"]
+        margins = """
+append_if_exists_argument setup_args REPAIR_LAST_SETUP_MARGIN -setup_margin
+lappend hold_args -hold_margin $::env(REPAIR_LAST_HOLD_MARGIN)
+"""
         with open(path, "w") as f:
-            f.write(text.replace(end, "\nlappend hold_args -hold_margin $::env(REPAIR_LAST_HOLD_MARGIN)\n" + last + end))
+            f.write(text.replace(end, margins + last + end))
         return path
 
     def run(self, state_in, **kwargs):
