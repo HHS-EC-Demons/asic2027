@@ -5,13 +5,13 @@ RepairDesign and RepairRoutedDesign, after placement and after global routing,
 repair slow edges without a buffer on every small net. The cell library limits
 each output to 8 loads, so a normal repair adds thousands of buffers, and wires
 to them fill Metal3. These steps give repair a copy of the library with a higher
-limit. Its limits on edges and load stay.
+limit. Its limits on edges and load stay. RepairTiming can repair edges again
+at its end, as all wires have new ways by then.
 
 RepairPlacedTiming and RepairTiming, before and after global routing, give hold
 repair a setup margin of its own. A register may have both a long and a short
 path, and with one margin for both repairs it gets no delay cell even where
-slow silicon has time left. RepairTiming can also repair edges, setup and hold
-again at its end, as all wires have new ways by then.
+slow silicon has time left.
 """
 import dataclasses
 import os
