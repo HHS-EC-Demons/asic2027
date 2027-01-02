@@ -22,6 +22,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
+      - name: repair steps and settings of slim
+        run: git fetch -q --depth 1 origin slim && git checkout FETCH_HEAD -- librelane_plugin_repair.py src && git rev-parse FETCH_HEAD
       - uses: actions/checkout@v7
         with:
           repository: TinyTapeout/tt-support-tools
@@ -45,10 +47,10 @@ jobs:
           export PDK_ROOT=$(ls -d /home/runner/.ciel/ciel/ihp-sg13/versions/* | head -1)
           ls $PDK_ROOT
           .github/mend.sh <<'W'
-          once_third Project.RepairTiming 41 REPAIR_LAST=1 REPAIR_MACRO_SHARE=0.33
-          twice_third Project.RepairTiming 41 REPAIR_LAST=2 REPAIR_MACRO_SHARE=0.33
-          once_quarter Project.RepairTiming 41 REPAIR_LAST=1 REPAIR_MACRO_SHARE=0.25
-          stay_third_once Project.RepairTiming 41 REPAIR_STAY=true REPAIR_LAST=1 REPAIR_MACRO_SHARE=0.33
+          off Project.RepairTiming 41
+          twice_third Project.RepairTiming 41 REPAIR_LAST=2 REPAIR_MEMORY_SHARE=0.33
+          twice_third_hold Project.RepairTiming 41 REPAIR_LAST=2 REPAIR_MEMORY_SHARE=0.33 REPAIR_LAST_HOLD_MARGIN=0.12
+          twice_quarter Project.RepairTiming 41 REPAIR_LAST=2 REPAIR_MEMORY_SHARE=0.25
           W
       - uses: actions/upload-artifact@v7
         if: always()
