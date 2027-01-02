@@ -2,13 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """repeats every test our docs claim for finished gates, on any layout by its run of gds.yaml, needs gh with a login
 
-python3 tools/gates.py 52412428710              # names all of them with their minutes, and starts none
-python3 tools/gates.py 52412428710 go           # starts them all at once on this branch
-python3 tools/gates.py 52412428710 go 8         # keeps to 8 runners, and ends once all have started
-python3 tools/gates.py 52412428710 table        # what each gave so far
-python3 tools/gates.py 52412428710 go 8 flash   # only those with this word, also for a list or a table
+python3 tools/gates.py 52412428710                 # names all of them with their minutes, and starts none
+python3 tools/gates.py 52412428710 go              # starts them all at once
+python3 tools/gates.py 52412428710 go 8            # keeps its own runs to 8 runners, and ends once all have started
+python3 tools/gates.py 52412428710 go on main      # takes tests of branch main
+python3 tools/gates.py 52412428710 table           # what each gave so far
+python3 tools/gates.py 52412428710 go 8 flash slow # only those with these words in their names, also for a list or a table
 
-runs/gates_52412428710.json keeps their numbers, so a second go leaves alone what passed or
+Slow, typ and fast are corners whose delays gates take, and plain gates have none.
+Any branch may have made a layout. Tests come from a branch on GitHub, this checkout's own one without a name
+after `on`, and it has to hold this script's workflows and the source this layout was made from, so go compares
+both sources first. runs/gates_52412428710.json keeps numbers of runs. A second go leaves alone what passed or
 still runs, and starts again what failed or was cancelled.
 """
 import concurrent.futures
@@ -36,14 +40,14 @@ PROBE = {"jtag": 37, "swd_port|spi_flash": 42, "i2c_devices|nobody": 32, "whole_
 def plan():
     """name, workflow, its inputs, runners it takes, minutes until it ends with enough of them, minutes of all of them"""
     def test(mins, sets, only="", corner="", host=""):
-        words = ["host and uart" if sets == "test" else sets.replace("test_", ""), only, host and f"host={host}", corner or "no delays"]
+        words = ["host and uart" if sets == "test" else sets.replace("test_", ""), only, host and f"host={host}", corner or "plain"]
         n = len(sets.split())
         return " ".join(filter(None, words)), "test", dict(sets=sets, only=only, corner=corner, host=host), n, mins, mins * n
 
     for corner in CORNERS:
         yield from (test(mins, sets, only, corner, host) for sets, only, host, mins in EACH)
     yield from (test(mins, sets, only, "slow") for sets, only, mins in SLOW)
-    yield "all others no delays", "test", dict(sets="-test_delays -test_probe"), 145, 90, 2400
+    yield "all others plain", "test", dict(sets="-test_delays -test_probe"), 145, 90, 2400
     yield from (test(mins, "test_probe", only) for only, mins in PROBE.items())
     yield from ((f"rates host link {c}", "bench", dict(only="host link", corner=c), 8, 18, 105) for c in CORNERS)
     yield "rates host link source", "bench", dict(only="host link", layout=""), 8, 2, 9
@@ -78,9 +82,16 @@ def busy(run, n):
     return n if len(mine) <= n else min(n, sum(j[2] != "completed" for j in mine))
 
 
-def go(layout, todo, file, most):
+def source(commit):
+    """names of our source files in a commit, each with its hash"""
+    return {tuple(line.split()) for line in ask("api", f"repos/{REPO}/contents/src?ref={commit}", "--jq", '.[]|select(.name|endswith(".v"))|.name+" "+.sha', tries=4).splitlines()}
+
+
+def go(layout, todo, file, most, branch):
     """starts what has not passed yet, and with a limit waits for free runners before each"""
-    branch = subprocess.check_output(["git", "rev-parse", "--abbrev-ref", "HEAD"], text=True).strip()
+    made = ask("api", f"repos/{REPO}/actions/runs/{layout}", "--jq", ".head_sha", tries=4).strip()
+    if other := source(made) ^ source(branch):
+        sys.exit(f"{branch} has another source than this layout in {', '.join(sorted({name for name, _ in other}))}, so name its branch after on")
     runs = json.loads(file.read_text()) if file.exists() else {}
     for name, flow, inputs, n, *_ in todo:
         if name in runs:
@@ -137,10 +148,17 @@ def main():
     layout, *words = sys.argv[1:]
     what = words.pop(0) if words and words[0] in ("go", "table") else "list"
     most = int(words.pop(0)) if what == "go" and words and words[0].isdigit() else 0
-    todo = [one for one in plan() if all(word in one[0] for word in words)]
+    if "on" in words:
+        _, branch = words[(at := words.index("on")):at + 2]
+        del words[at:at + 2]
+    else:
+        branch = subprocess.check_output(["git", "rev-parse", "--abbrev-ref", "HEAD"], text=True).strip()
+    todo = [one for one in plan() if set(words) <= set(one[0].split())]
+    if not todo:
+        sys.exit("no test has all of these words")
     file = pathlib.Path(__file__).parent.parent / "runs" / f"gates_{layout}.json"
     if what == "go":
-        return go(layout, todo, file, most)
+        return go(layout, todo, file, most, branch)
     if what == "table":
         return table(todo, file)
     for name, _, _, n, mins, every in todo:
