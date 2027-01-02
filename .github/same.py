@@ -1,10 +1,11 @@
 """says whether two finished layouts are one chip, same.py FOLDER FOLDER
 
-Gates, pins and shapes have to be equal. Dates inside a gds file may differ, since each build writes its own.
+Gates, pins, shapes and loads of wires have to be equal. Dates inside a file may differ, since each build writes its own.
 """
 
 import hashlib
 import pathlib
+import re
 import struct
 import sys
 
@@ -29,7 +30,8 @@ def files(folder):
     for path in sorted(pathlib.Path(folder).rglob("*")):
         if path.suffix in (".gds", ".lef", ".v", ".spef"):
             data = path.read_bytes()
-            found[path.name] = shapes(data) if path.suffix == ".gds" else hashlib.sha256(data).hexdigest()
+            text = re.sub(rb'(?m)^\*DATE .*$', b"", data) if path.suffix == ".spef" else data
+            found[path.name] = shapes(data) if path.suffix == ".gds" else hashlib.sha256(text).hexdigest()
             print(f"{folder} {path.name} {len(data)} bytes {found[path.name]}")
     return found
 
