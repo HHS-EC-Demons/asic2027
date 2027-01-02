@@ -903,6 +903,12 @@ class Pulse(Line):
         b.lose("p", "x", "y", *(["q"] if marks else []))
         self.space, self.left = min(left), max(left)
 
+    def marks(self):
+        """q holds a mark if all last equally long"""
+        m0, _, m1, _ = self.sends
+        if m0 == m1:
+            self.b.set("q", m0)
+
     def bits(self, n, load):
         """n bits of y go out, x counts all but a last one, and `load` gets a next number while a last mark stands"""
         b, (m0, s0, m1, s1) = self.b, self.sends
@@ -930,8 +936,7 @@ class Pulse(Line):
             self.space = min(ways[0][1] - 3, ways[1][1])        # this jump counts here
             b.path.append(("left", self.space))
             b.lines.append(f"{on}:")
-        if m0 == m1:
-            b.set("q", m0)
+        self.marks()
         if n > 1:
             top, path = b.name("bit"), b.path
             b.lines.append(f"{top}:")

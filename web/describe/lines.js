@@ -982,6 +982,11 @@ class Pulse extends Line {
     this.left = max(...left);
   }
 
+  marks() {
+    const [m0, , m1] = this.sends;
+    if (m0 === m1) this.b.set("q", m0); // all marks last equally long
+  }
+
   // n bits of y go out, x counts all but a last one, and load gets a next number while a last mark stands
   bits(n, load) {
     const { b, s: { lowFirst } } = this, [m0, s0, m1, s1] = this.sends, near = s1 < s0; // a shorter space comes last, so it needs no jump
@@ -1006,7 +1011,7 @@ class Pulse extends Line {
       b.path.push({ kind: "left", clocks: this.space });
       b.lines.push(`${on}:`);
     };
-    if (m0 === m1) b.set("q", m0);
+    this.marks();
     if (n > 1) {
       const top = b.name("bit"), { path } = b;
       b.lines.push(`${top}:`);
