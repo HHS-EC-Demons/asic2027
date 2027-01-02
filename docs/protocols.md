@@ -235,7 +235,7 @@ No repair touched our chip. [unseen.csv](unseen.csv) has a first run of each on 
 | PDI, XMEGA debug port | both | `pdi_host`, `pdi_target` | 12 kHz to 5 MHz | `test_avr_pdi` |
 | MCS-48 program memory bus | cpu side and memory of 1 Kbyte | `mcs48_cpu`, `mcs48_mem` | 2.5 us for each byte, as at 6 MHz | `test_mcs48` |
 | cJTAG, OScan1 | host and front of a tap | `cjtag_host`, `cjtag_tap` | 0.5 to 3 MHz | `test_cjtag` |
-| SD card, 1 and 4 data wires | host | `sdmode_host` | 0.4, 5 and 10 MHz | `test_sdmode` |
+| SD card, 1 and 4 data wires | host | `sdmode_host` | 0.4, 5 and 10 MHz, a card allows [25 MHz](https://docs.amd.com/r/en-US/am011-versal-acap-trm/Speed-Modes) at its default speed | `test_sdmode` |
 
 ## Written for sigrok's catalogue
 
