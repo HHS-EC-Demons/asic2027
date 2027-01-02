@@ -29,6 +29,8 @@ PARTS = {
         ("core.v", "y_fork = is_sys & (fn == 4'd1)", "y_fork = 1'b0"),
         ("core.v", "y_cut = is_sys & (fn == 4'd2)", "y_cut = 1'b0"),
         ("core.v", "y_solo = is_sys & (fn == 4'd3)", "y_solo = 1'b0"),
+        ("core.v", "d_fork = d_sys & (d_fn == 4'd1)", "d_fork = 1'b0"),
+        ("core.v", "wire t_solo = ~|rivals;", "wire t_solo = 1'b1;"),
         ("family.v", "solo[t] = ~|same[t];", "solo[t] = 1'b1;"),
         ("family.v", "(refute[t] & (others | lower))", "1'b0"),
         ("family.v", "(cut & ~refute[cut_id] & (cut_id != t[3:0]) & same[t][cut_id])", "1'b0"),
@@ -39,7 +41,7 @@ PARTS = {
         ("thread.v", "wire stale = m_limit & is_edge & hit & (|ago[15:0]);", "wire stale = 1'b0;"),
         ("thread.v", "wire over = (m_limit & is_edge & hit & ~fire0) | stale;", "wire over = 1'b0;"),
         ("thread.v", "wire moved = is_edge & (cur[2:0] == 3'd5) & (raw ^ ls);", "wire moved = 1'b0;"),
-        ("core.v", "assign x_bad  = (x_read & is_claim & ~cond) | (x_tape & x_insn[0] & ~t_ok);", "assign x_bad = 1'b0;"),
+        ("core.v", "assign x_bad  = (~b_in & is_claim & ~cond) | (x_tape & x_insn[0] & ~t_ok);", "assign x_bad = 1'b0;"),
         ("core.v", "3'd6: d_b = {c_guard, c_h};", "3'd6: d_b = 16'd0;"),
     ],
 }

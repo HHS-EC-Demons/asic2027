@@ -25,18 +25,21 @@ RULES = {
     "stay": ("no copy stays if all fail", "family.v", DIE, "refute[t]"),
     "drop": ("a last copy keeps its pending pin change", "thread.v", "wire fell = live_on & ~solo;", "wire fell = 1'b0;"),
     "pins": ("copies with rivals drive pins", "core.v", "act = solo & (~taped | {N{t_live}});", "act = ~taped | {N{t_live}};"),
-    "shared": ("copies with rivals write queues and memory", "core.v", "wire b_solo = ~t_solo & (", "wire b_solo = 1'b0 & ("),
+    "shared": ("copies with rivals write queues and memory", "core.v", "wire b_solo = ~t_solo & x_lone;", "wire b_solo = 1'b0;",
+               "core.v", "y_push & t_solo &", "y_push &", "core.v", "y_pull & t_solo &", "y_pull &",
+               "core.v", "~b_free & t_solo;", "~b_free;"),
 }
 
 
 def take(rule):
     if rule == "none":
         return
-    _, file, was, now = RULES[rule]
-    path = HERE / "src" / file
-    text = path.read_text()
-    assert text.count(was) == 1, f"{file} holds this line {text.count(was)} times"
-    path.write_text(text.replace(was, now))
+    _, *edits = RULES[rule]
+    for file, was, now in zip(*[iter(edits)] * 3):
+        path = HERE / "src" / file
+        text = path.read_text()
+        assert text.count(was) == 1, f"{file} holds `{was}` {text.count(was)} times"
+        path.write_text(text.replace(was, now))
 
 
 def verdict(job):
