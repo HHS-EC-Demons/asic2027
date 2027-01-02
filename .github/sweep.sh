@@ -5,6 +5,7 @@ flow() {                        # folder, density, more words for librelane
   out=runs/$1
   density=$2
   shift 2
+  mkdir -p "$out"
   env -u PDK_ROOT python -m librelane --docker-no-tty --dockerized --pdk "$PDK" --run-tag try --force-run-dir "$out" --hide-progress-bar \
     -c "PL_TARGET_DENSITY_PCT=$density" "$@" src/config_merged.json < /dev/null
 }

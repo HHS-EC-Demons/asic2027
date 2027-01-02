@@ -14,6 +14,7 @@ proc way { net } {
   return [expr { $gates eq "" ? "none" : $gates }]
 }
 set arrival [expr { [info commands report_arrival] eq "" ? "report_arrivals" : "report_arrival" }]
+set said "no registers"
 foreach clock [all_registers -clock_pins] {
   set term [sta::sta_to_db_pin $clock]
   set name [[[$term getInst] getMaster] getName]
@@ -25,10 +26,11 @@ foreach clock [all_registers -clock_pins] {
     continue
   }
   with_output_to_variable said { $arrival $clock }
-  if { [regexp {r ([-0-9.]+):([-0-9.]+)} $said - early late] } { lappend times($kind) $late }
+  if { [regexp {r (-?\d[\d.]*):(-?\d[\d.]*)} $said - early late] } { lappend times($kind) $late }
 }
 foreach kind [lsort [array names times]] {
   set all [lsort -real $times($kind)]
   set n [llength $all]
   puts "CLOCK $kind $n registers, first [lindex $all 0] middle [lindex $all [expr $n / 2]] last [lindex $all end] ns"
 }
+if { ![array size times] } { puts "CLOCK unknown, $said" }

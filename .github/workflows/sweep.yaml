@@ -51,6 +51,7 @@ jobs:
       - name: layouts
         run: |
           export PDK_ROOT=$(ls -d /home/runner/.ciel/ciel/ihp-sg13/versions/* | head -1)
+          LOADS= power/early.sh $(jq -r '.nl, .odb, .sdc' $(ls runs/wokwi/*/state_out.json | sort -V | tail -1)) | grep -E "^(worst slack|CLOCK)"
           .github/sweep.sh 1000 ${{ matrix.try.density }}
       - name: time
         if: always()
