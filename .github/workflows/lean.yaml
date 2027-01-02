@@ -15,14 +15,19 @@ jobs:
       fail-fast: false
       max-parallel: 8
       matrix:
-        density: [60, 62]
         try:
-          - { at: a0e89364, tree: 16 }
-          - { at: a0e89364, tree: 16, direct: 20 }
-          - { at: 7788c8d5, stop: some }
-          - { at: 7788c8d5, stop: some, tree: 16 }
-          - { at: 7788c8d5, stop: some, tree: 16, direct: 20 }
-          - { at: e0d88180, stop: all, tree: 16, direct: 20 }
+          - { density: 58, at: a0e89364, tree: 16 }
+          - { density: 60, at: 7788c8d5, stop: some-flat, tree: 16 }
+          - { density: 60, at: e0d88180, stop: all-flat, tree: 16 }
+          - { density: 58, at: e0d88180, stop: all-flat, tree: 16 }
+          - { density: 58, at: 7788c8d5, stop: some-flat, tree: 16 }
+          - { density: 57, at: a0e89364, tree: 16 }
+          - { density: 59, at: a0e89364, tree: 16 }
+          - { density: 60, at: a0e89364 }
+          - { density: 57, at: e0d88180, stop: all-flat, tree: 16 }
+          - { density: 59, at: e0d88180, stop: all-flat, tree: 16 }
+          - { density: 60, at: e0d88180, stop: all-flat }
+          - { density: 58, at: e0d88180, stop: all-flat }
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -47,7 +52,7 @@ jobs:
           sed -i 's|src/config_merged.json"$|src/config_merged.json --to Project.RepairTiming"|' tt/project.py
           grep -c "to Project.RepairTiming" tt/project.py
           git checkout -q ${{ matrix.try.at }} -- src
-          python3 .github/trial.py set density=${{ matrix.density }} tree=${{ matrix.try.tree }} direct=${{ matrix.try.direct }} stop=${{ matrix.try.stop }}
+          python3 .github/trial.py set density=${{ matrix.try.density }} tree=${{ matrix.try.tree }} direct=${{ matrix.try.direct }} stop=${{ matrix.try.stop }}
       - name: run
         run: |
           ./tt/tt_tool.py --create-user-config --pdk $PDK
@@ -60,20 +65,26 @@ jobs:
           wait $flow || tail -40 harden.log
       - name: report
         run: |
-          grep -hE " stops [0-9]+ registers|^always clocked|without a buffer" harden.log || true
+          set +e
+          grep -hE " stops [0-9]+ registers|^always clocked|without a buffer" harden.log
           grep -hE "Converted [0-9]+ FFs|Created [0-9]+ clock buffers|Chip area for module|sequential elements" harden.log | sort | uniq -c | sort -rn | head -30
           grep -hE "^ *final \|" harden.log
+          grep -hE "CTS-0?[0-9]+" harden.log | grep -vE "Created|Clock net|Sinks|Leaf buffers|wire length|Path depth|has [0-9]+ sinks|Skipping" | cut -c1-150 | sort | uniq -c | sort -rn | head -40
+          grep -hE "^(Setup|Hold) TNS|Inserted|hold buffers" harden.log | head
           grep -hA 14 "Final congestion report" harden.log | tail -15
           grep -hA 14 "Cell type report" harden.log | tail -15
           python3 .github/trial.py show harden.log
       - name: slack and power
         run: |
           at=$(ls -d runs/wokwi/*-project-repairtiming)
+          mkdir made && cp $(jq -r .nl $at/state_out.json) made/gates.v
           export PDK_ROOT=$(ls -d /home/runner/.ciel/ciel/ihp-sg13/versions/* | head -1)
           if python3 .github/trial.py full harden.log 1000; then export LOADS=; fi
           power/early.sh $(jq -r .nl $at/state_out.json) $(jq -r .odb $at/state_out.json) $(jq -r .sdc $at/state_out.json)
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: lean-${{ matrix.try.at }}-${{ matrix.density }}-${{ matrix.try.tree }}-${{ matrix.try.direct }}-${{ matrix.try.stop }}
-          path: harden.log
+          name: lean-${{ matrix.try.at }}-${{ matrix.try.density }}-${{ matrix.try.tree }}-${{ matrix.try.direct }}-${{ matrix.try.stop }}
+          path: |
+            harden.log
+            made
